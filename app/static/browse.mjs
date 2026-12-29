@@ -1,3 +1,4 @@
+import { invitationFor } from './invitations.mjs';
 // Pure, deterministic catalog presentation. Never relax server filters.
 const bands=['3-4','5-8','9-12','13-17','adults'];
 const lower=[3,5,9,13],upper=[4,8,12,17];
@@ -35,7 +36,7 @@ function relevance(x,term){
 export function browseItems(items,{category='',collection='',term='',sort='catalog',rank=new Map()}={}){
   term=term.trim().toLowerCase();
   const result=items.filter(x=>(!category||x.category===category)&&inCollection(x,collection)&&
-    [x.title,x.description,...x.materials].some(value=>value.toLowerCase().includes(term)));
+    [x.title,x.description,invitationFor(x),...x.materials].some(value=>value.toLowerCase().includes(term)));
   // JS sort is stable; catalog order breaks otherwise equal scores.
   if(sort==='shortest')result.sort((a,b)=>total(a)===total(b)?0:total(a)-total(b));
   if(sort==='recent')result.sort((a,b)=>b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id));

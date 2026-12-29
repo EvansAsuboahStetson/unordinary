@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 180" stroke="#22212d" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none">
 <rect width="420" height="180" fill="#f8c4e6" stroke="none"/>
-<ellipse cx="210" cy="158" rx="113" ry="7" fill="#22212d" opacity=".12" stroke="none"/>
-<path fill="white" d="M69 42q2 13 12 15-10 3-12 16-2-13-12-16 10-2 12-15ZM349 28q1 10 9 12-8 2-9 12-2-10-10-12 8-2 10-12Z"/>
-<path d="M49 125l-12-3M355 127l11-6m-10 14 13-1"/>
+<path fill="#fff8e5" opacity=".46" stroke="none" d="M0 127Q83 83 155 145T420 99V180H0Z"/>
 <g transform="translate(157 82) rotate(-12) scale(0.88)"><path d="M-47-30Q-47-42-33-42H33Q47-42 47-28V19Q47 32 33 32H-4L-24 48V32H-33Q-47 32-47 18Z" fill="#fff6dc"/><path d="M-21-15H18M-21 0H28M-21 15H4"/></g>
 <g transform="translate(260 105) rotate(6) scale(0.92)"><g fill="#fff6dc"><rect x="-62" y="-30" width="48" height="57" rx="9" transform="rotate(-12 -38 0)"/><rect x="-24" y="-36" width="48" height="63" rx="9" fill="#ffd374"/><rect x="17" y="-27" width="48" height="56" rx="9" transform="rotate(12 40 0)"/></g><path d="M-51 14l13-29 12 29m-20-9h15M-10 16v-31H5q15 9 0 16q18 9 0 15ZM53-14Q29-24 28 1Q29 25 52 14" fill="none" stroke-width="4"/></g>
 </svg>

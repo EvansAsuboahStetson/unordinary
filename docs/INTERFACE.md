@@ -34,3 +34,15 @@ References from Dribbble include [WanderPulse](https://dribbble.com/shots/278914
 ## Discovery refinement (Phase 2.6)
 
 Keep the original illustrated hero and three-column catalog. Add four quick collection tiles, a sort control, compact suggested-age and setup chips, and a clear card action. Bookmark is a separate 44px button with a stable accessible name and pressed state, never nested inside the open action. Only show direct visible variation counts. All editorial covers are local artwork. Clear filters resets category, quick collection, search, sort and submitted constraints, not household preferences. Preserve filter state and return focus on in-app Back. See DISCOVERY_REFINEMENT.md.
+
+## Discovery card revision
+
+Keep the default grid order and responsive breakpoints. Give each activity a short invitation while retaining the original description in detail and search. Keep the title, age, setup, seated availability and play facts readable at 320px. Make the whole card open details, with a separate bookmark and a visible focus ring. Show only verified direct reinvention counts. Replace repeated sparkles and floating shadows with activity-specific illustrations, including scenes for the six featured examples. Preserve the illustrated daily feature and quick collections. No account, storage or moderation changes.
+
+Check that a matching seed shows its invitation, a remix cannot inherit it by title, and the original description remains searchable. Test bookmarks, detail navigation, filtering and narrow layouts.
+
+### Local review
+
+Verified the card heading hit area, separate bookmark, original detail text, search, and grid widths of 320, 390, 820 and 1360 pixels. All four JavaScript tests passed. With an H.264-capable test encoder, 127 Python tests passed and three media socket tests exceeded the system path length. All seven media worker tests passed on rerun with a shorter temporary directory. The test client issued one deprecation warning.
+
+Author review found no new remote content or ownership changes. Invitations use fixed editorial IDs with text-only rendering, and covers remain local SVG assets. Independent code and security review tools were unavailable. Keep this branch in draft pending review.

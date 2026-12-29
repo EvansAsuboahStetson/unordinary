@@ -1,3 +1,4 @@
+import { invitationFor } from './invitations.mjs';
 import { browseItems, compactAge, directCountLabel } from './browse.mjs';
 import { bindHousehold, boundFetch } from './household-context.js';
 import { videoPanel, uploadVideo, validateVideo } from './video.js';
@@ -34,7 +35,7 @@ function card(x, pending=false, discover=false){
   if (discover) {
     const badge = node('span', categoryNames[x.category], 'kind '+x.category);
     const place = {indoors:'Indoors', outdoors:'Outdoors', either:'Anywhere'}[x.setting];
-    el.append(badge);
+    content.append(badge);
     const facts = node('div', undefined, 'facts');
     const players = x.min_players === x.max_players ? x.min_players : x.min_players+'–'+x.max_players;
     for (const [key, value] of [['time',x.minutes+' min'],['players',players+(x.max_players===1?' player':' people')],['place',place]]) {
@@ -42,7 +43,9 @@ function card(x, pending=false, discover=false){
       fact.append($('#preview-'+key).previousElementSibling.cloneNode(true), value);
       facts.append(fact);
     }
-    content.append(node('h3', x.title), node('p', x.description,'card-description'), facts);
+    const heading = node('div', undefined, 'card-heading');
+    heading.append(node('h3', x.title));
+    content.append(heading, node('p', invitationFor(x),'card-description'), facts);
     const chips=node('div',undefined,'card-chips');
     const s=x.suitability;
     const age=node('span',compactAge(s?.age_bands),'card-chip');age.title='Suggested age guidance; check the full activity details.';chips.append(age);
@@ -63,11 +66,10 @@ function card(x, pending=false, discover=false){
     const open = content.querySelector('.view');
     open.setAttribute('aria-label','View experience '+x.title);
     open.dataset.openId=x.id;
-    open.textContent = 'Explore experience →';
-    const footer=node('div',undefined,'card-footer');
-    const count=directCountLabel(directCounts.get(x.id));
-    if(count)footer.append(node('p',count,'reinvention-note'));
-    footer.append(open);content.append(footer);
+    open.textContent = '→';
+    content.querySelector('.card-heading').append(open);
+    const count = directCountLabel(directCounts.get(x.id));
+    if (count) content.append(node('p', count, 'reinvention-note'));
     el.append(makeSaveButton(x,true,$('#browse-status')));
   }
   el.append(art(x),content);return el;

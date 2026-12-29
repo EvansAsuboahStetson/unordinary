@@ -29,3 +29,14 @@ test('age labels are truthful for contiguous and noncontiguous bands',()=>{
   assert.equal(directCountLabel(1),'1 reinvention');
   assert.equal(directCountLabel(3),'3 reinventions');
 });
+
+import { invitationFor } from '../app/static/invitations.mjs';
+test('editorial copy is searchable alongside instructions and never assigned by title', () => {
+  const seed = {id:'shadow-safari',title:'Shadow Safari',description:'Look at familiar surfaces.',materials:[]};
+  const remix = {...seed,id:'custom',description:'Use the garden wall.'};
+  assert.match(invitationFor(seed), /creatures/);
+  assert.equal(invitationFor(remix), remix.description);
+  for (const term of ['creatures','surfaces']) {
+    assert.deepEqual(browseItems([seed,remix],{term}),[seed]);
+  }
+});

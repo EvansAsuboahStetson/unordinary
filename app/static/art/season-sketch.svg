@@ -1,9 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 180" stroke="#22212d" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none">
-<rect width="420" height="180" fill="#c8e4c1" stroke="none"/>
-<ellipse cx="210" cy="158" rx="113" ry="7" fill="#22212d" opacity=".12" stroke="none"/>
-<path fill="white" d="M69 42q2 13 12 15-10 3-12 16-2-13-12-16 10-2 12-15ZM349 28q1 10 9 12-8 2-9 12-2-10-10-12 8-2 10-12Z"/>
-<path d="M49 125l-12-3M355 127l11-6m-10 14 13-1"/>
-<g transform="translate(171 87) rotate(-7) scale(1.02)"><path d="M-48-58H22L46-33V58H-48Z" fill="#fff6dc"/><path d="M22-58V-33H46" fill="#ffd374"/><path d="M-30-14H28M-30 3H17M-30 20H27"/></g>
-<g transform="translate(190 80) rotate(-3) scale(0.46)"><path d="M-47 40Q-59-42 49-45Q63 40-47 40Z" fill="#9bd5a5"/><path d="M-47 40L36-33M-16 12L-29-20M6-8L35 7M20-21L7-36" stroke-width="3"/></g>
-<g transform="translate(273 100) rotate(8) scale(0.92)"><g transform="rotate(34)"><path d="M-10-55H10V40L0 58L-10 40Z" fill="#ffd374"/><path d="M-10-55H10V-42H-10ZM-10 40L0 58L10 40Z" fill="#ff805d"/><path d="M0-42V40"/></g></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 180" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#b8d5b1" d="M0 0H420V180H0Z"/>
+<path fill="#729f82" d="M0 144L291 0H420V180H0Z"/>
+<g transform="rotate(-9 193 90)">
+<rect x="93" y="23" width="209" height="161" rx="9" fill="#264c43"/>
+<rect x="91" y="15" width="205" height="157" rx="6" fill="#fff5db"/>
+<path d="M109 15V172" stroke="#dbb7a3" stroke-width="2"/>
+<path fill="#f08b46" d="M160 130Q92 44 230 44Q244 132 160 130"/>
+<path stroke="#8b4136" stroke-width="3" d="M139 147L214 59M171 111L201 106M184 93L181 67M152 131L151 95"/>
+<path stroke="#c4c99b" stroke-width="4" d="M245 41H274M245 50H267M210 145H273"/>
+</g>
+<path fill="#ffcc51" stroke="#39352f" stroke-width="2.5" d="M217 127L229 104L324 25L340 43L243 121Z"/>
+<path stroke="#39352f" stroke-width="3" d="M229 104L243 121M315 33L330 50M217 127L224 117L228 123Z"/>
+<path fill="#ac5c43" d="M420 98L359 68L331 52Q315 48 300 66L270 89Q265 102 285 100L310 87L298 115Q290 135 317 139L351 131L397 174Z"/>
+<path fill="#ec794e" d="M420 88L378 74L350 146L399 180H420Z"/>
+<path fill="#285747" d="M0 0Q70 0 73 63Q12 77 0 0M0 170Q19 83 72 99Q68 151 0 170"/>
 </svg>

@@ -672,3 +672,23 @@ def test_quick_save_failure_does_not_change_confirmed_state(browser_page,live_se
     expect(bookmark).to_have_attribute('aria-pressed','true')
     bookmark.click()
     expect(bookmark).to_have_attribute('aria-pressed','false')
+
+
+def test_discovery_invitation_layout(browser_page):
+    p = browser_page
+    search = p.get_by_role('searchbox', name='Search activities')
+    search.fill('familiar outdoor surfaces')
+    card = p.locator('#cards article').first
+    expect(card.locator('h3')).to_have_text('Shadow Safari')
+    expect(card.locator('.card-description')).to_contain_text('creatures')
+    search.fill('')
+    for width in (320, 390, 820, 1360):
+        p.set_viewport_size({'width': width, 'height': 900})
+        assert p.locator('#cards').evaluate('el => el.scrollWidth <= el.clientWidth')
+        assert p.locator('#cards article').evaluate_all(
+            'cards => cards.every(c => c.scrollWidth <= c.clientWidth)')
+    card = p.locator('#cards article').filter(has_text='Shadow Safari').first
+    card.scroll_into_view_if_needed()
+    heading = card.locator('h3').bounding_box()
+    p.mouse.click(heading['x'] + 10, heading['y'] + 10)
+    expect(p.locator('#detail')).to_contain_text('familiar outdoor surfaces')
