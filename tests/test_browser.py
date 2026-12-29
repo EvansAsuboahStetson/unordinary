@@ -125,3 +125,25 @@ def test_empty_filters_and_recovery(browser_page):
     p.get_by_role('button', name='Clear filters').click()
     expect(p.locator('#cards article')).to_have_count(9)
     expect(p.get_by_role('button', name='Surprise me')).to_be_enabled()
+
+def test_video_upload_in_create_form(browser_page,tmp_path):
+    p=browser_page
+    clip=tmp_path/'demo.mp4'
+    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=red:s=64x64:r=24','-t','2','-c:v','libx264','-pix_fmt','yuv420p',str(clip)],check=True)
+    p.locator('nav [data-page=create]').click()
+    expect(p.get_by_role('heading',name='Video demonstration (optional)')).to_be_visible()
+    p.get_by_label('Experience name').fill('Video workshop test')
+    p.get_by_label('Describe it').fill('A simple activity to demonstrate our new game.')
+    p.get_by_label('Instructions (one step per line)').fill('Choose a place to play.\nTake turns playing the game.')
+    p.get_by_label('Safety and supervision notes').fill('Adult supervision is required.')
+    p.get_by_label('Choose an optional video').set_input_files(str(clip))
+    p.locator('#create-video-consent').check()
+    p.get_by_role('button',name='Submit for review').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review with your private video',timeout=90000)
+    expect(p.locator('#draft-video video')).to_be_visible(timeout=10000)
+    p.get_by_role('button',name='My collection').click()
+    card=p.locator('article').filter(has=p.get_by_role('heading',name='Video workshop test'))
+    card.get_by_role('button',name='Video demonstration').click()
+    expect(card.locator('video')).to_be_visible(timeout=10000)
+    p.get_by_role('button',name='Discover',exact=True).click()
+    expect(p.get_by_role('heading',name='Video workshop test')).to_have_count(0)

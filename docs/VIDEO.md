@@ -1,0 +1,28 @@
+# Video demonstrations — local pilot v0.2
+
+**Goal:** let a household show an activity in a short silent clip without turning discovery into a passive video feed.
+
+- Editorial experience: attach an optional local "We tried it" clip.
+- Pending original: attach a "Show how it works" clip after saving the draft.
+- Pending remix: attach a "Show your reinvention" clip while preserving the original ancestry.
+- View, replace or remove one clip per experience. Pending deletion cascades to its clip. Failed encoding does not overwrite a saved clip.
+- Retain written instructions and safety notes. No autoplay, feed, rankings, public clip links or recordings of children's identifying details. Adult confirmation is procedural, not identity verification.
+
+## Local API
+
+| Method | Route | Behavior |
+|---|---|---|
+| GET | /api/local/videos/{experience_id} | local metadata and kind |
+| PUT | /api/local/videos/{experience_id} | raw clip body, adult confirmation header, validate and normalize |
+| GET | /api/local/videos/{experience_id}/content | silent MP4, single-range seeking |
+| DELETE | /api/local/videos/{experience_id} | adult-confirmed removal |
+
+Content stays out of discovery, public detail and lineage responses. Local endpoints share the pilot's workspace; they are NOT authenticated. Audio and source metadata are discarded, but visible identifiers may remain. Never deploy this pilot as a multi-user service.
+
+## Engineering boundaries
+
+Use FFmpeg/ffprobe locally with demuxer and protocol restrictions, timeouts, two processing slots, bounded input, dimensions and output; save normalized bytes atomically in SQLite. Quota checks run in the write transaction. Database deletion is logical deletion, not forensic erasure of backups or free pages. Existing Docker volume persists clips. Encoding is request-scoped; no distributed queue yet. For production, require authenticated household-scoped authorization, direct object storage uploads to quarantine, sandboxed workers and strict quotas, content review, consent/withdrawal, retention/deletion processes, audited publishing, and operational monitoring. Do not expose raw uploads or allow child DMs.
+
+## Deferred
+
+In-app camera recorder/trim, approved community playback on public activity pages, multiple contributions per experience, video DNA montage, public passport/homecoming and moderation console. These require a validated product and trust architecture, not just additional UI.

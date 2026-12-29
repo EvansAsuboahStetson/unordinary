@@ -4,7 +4,7 @@ A working mobile-first **local pilot** of a real-world activity discovery and re
 
 ## Run locally
 
-Requires Python 3.13 and a browser. From this directory:
+Requires Python 3.13, FFmpeg (including ffprobe), and a browser. On macOS install FFmpeg with `brew install ffmpeg`, or use Docker which installs it automatically. From this directory:
 
 ```sh
 python -m venv .venv
@@ -15,7 +15,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 
 Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
 
-Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. The Docker host port 8080 is bound to loopback and forwards to container port 8000. Stop any older local server using port 8080 before starting Docker. Docker configuration is provided but was not executed during this build.
+Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. Docker binds host port 8080 to loopback and forwards to container port 8000. Docker configuration is provided but was not executed during this build.
 
 **Do not expose this pilot to other users or the public internet.** It intentionally has one shared local workspace and no identity or authorization layer. Host/origin checks are defense-in-depth, not authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. The review queue has no publishing endpoint or reviewer UI yet.
 
@@ -29,6 +29,14 @@ Alternatively, with Docker Compose installed, run `docker compose up --build` an
 - Explore the editorial example of Experience DNA; keep unpublished submissions in a local queue and discard them.
 - Open a direct activity URL or display its link (local links are not accessible to people on another device).
 
+## Private video demonstrations (v0.2)
+
+- Open an activity and select **Add private video** under **We tried it**. On a phone, the file chooser may offer camera recording depending on the browser and device.
+- Choose an optional video directly in Create or Reinvent before submitting. The experience is saved first, then the clip is processed. If the clip fails, the draft is retained; retry below the form or in My collection → Awaiting review → Video demonstration.
+- Confirm the adult privacy guidance, choose an MP4, MOV or WebM clip (1–60 seconds, up to 20 MB), and save. Play, replace or remove the clip from the same panel.
+- Clips are normalized into silent MP4s, limited to 960 pixels on the longest side, and stored in the existing SQLite volume. No raw source is retained after processing. Source metadata and audio are removed, but visible identifying information is not automatically detected or redacted.
+- One local clip per experience; total normalized video content limited to 100 MB. No public sharing, automatic montages, in-app trimming or authenticated multi-household uploads. All local workspace users can access these clips. Do not expose the pilot publicly.
+
 ## Tests
 
 ```sh
@@ -38,7 +46,7 @@ python -m pytest -q
 node --check app/static/app.js
 ```
 
-For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py`.
+For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py`.
 
 Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tests passed including nine browser journeys. JavaScript syntax passed. See [verification limits](docs/TESTING.md) for remaining gates.
 

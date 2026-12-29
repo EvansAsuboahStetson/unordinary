@@ -7,14 +7,15 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
+from . import video
 
 STATIC=Path(__file__).parent/'static'
 def create_app(db_path: Path | None = None):
     store=Store(db_path or Path(os.getenv('UNORDINARY_DB','data/unordinary.sqlite3')))
     @asynccontextmanager
     async def lifespan(app):
-        store.initialize(); yield
-    app=FastAPI(title='Unordinary local pilot',version='0.1.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+        store.initialize(); video.initialize(store); yield
+    app=FastAPI(title='Unordinary local pilot',version='0.2.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     # This pilot has one local workspace, not multi-user authentication.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')
@@ -25,7 +26,7 @@ def create_app(db_path: Path | None = None):
             if origin and origin!=f'{request.url.scheme}://{request.url.netloc}':
                 return JSONResponse({'detail':'Cross-origin writes are not allowed.'},status_code=403)
         response=await call_next(request)
-        response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+        response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['Referrer-Policy']='no-referrer'
         response.headers['Cache-Control']='no-store'
@@ -58,6 +59,7 @@ def create_app(db_path: Path | None = None):
     def workshop(): return store.workshop()
     @app.get('/')
     def index(): return FileResponse(STATIC/'index.html')
+    app.include_router(video.router(store))
     app.mount('/static',StaticFiles(directory=STATIC),name='static')
     return app
 app=create_app()

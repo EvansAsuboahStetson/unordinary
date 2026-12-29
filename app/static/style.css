@@ -153,3 +153,35 @@ nav button{font-size:13px;padding:7px}
 .section-heading h2{font-size:22px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Video demonstration: scoped to the existing activity and workshop layouts. */
+.video-panel{border:1px solid var(--line,#d8d9cb);border-radius:20px;background:#fff;padding:18px;margin:20px 0;display:grid;gap:12px;min-width:0;max-width:100%;color:var(--ink)}
+.video-heading{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.video-heading h3{margin:0;font-size:22px;letter-spacing:-.035em}
+.video-panel .video-private{font-size:12px;color:var(--muted);font-weight:700}
+.video-panel .video-view{min-width:0}
+.video-panel video{display:block;width:100%;max-height:420px;background:#22212d;aspect-ratio:16/9;object-fit:contain;border-radius:13px}
+.video-panel .video-empty{display:flex;align-items:center;gap:12px;background:#eeeaff;border-radius:12px;padding:14px}
+.video-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--ink);border-radius:50%;font-size:15px;color:var(--ink)}
+.video-panel .video-rules,.video-panel .video-status{font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin:0;color:var(--muted)}
+.video-panel .video-status:empty{display:none}
+.video-panel .video-editor{display:grid;gap:12px}
+.video-panel .video-editor[hidden]{display:none}
+.video-panel input[type=file]{display:block;max-width:100%;width:100%;min-width:0;font-size:14px;padding:8px}
+.video-panel .video-confirmation{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5;font-weight:500}
+.video-panel .video-confirmation input{flex:0 0 20px;width:20px;height:20px;margin-top:2px;accent-color:var(--ink)}
+.video-panel .video-controls{display:flex;flex-wrap:wrap;gap:8px}
+.video-panel .video-controls button{min-height:44px;white-space:normal;text-align:left}
+.video-panel .video-controls button[hidden]{display:none}
+#draft-video{width:100%}
+.activity .video-panel{padding:12px;margin:8px 0;gap:9px}
+.activity .video-panel .video-controls button{padding:8px 12px}
+
+.create-video{display:grid;gap:12px;background:#f4f1ff;border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+.create-video h2{font-size:25px}
+.video-optional{font-weight:500;font-size:14px;color:var(--muted)}
+.create-video p{font-size:14px;color:var(--muted)}
+.create-video input[type=file]{width:100%;min-width:0;max-width:100%;padding:10px;background:white}
+.create-video .create-video-consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500}
+.create-video-consent input{flex:0 0 18px;width:18px;height:18px;margin-top:2px}
+#create-video-note:empty{display:none}

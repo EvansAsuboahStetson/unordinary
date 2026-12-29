@@ -1,0 +1,191 @@
+"""Private, local-workspace demonstration clips. Never publish these in discovery."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore
+import json
+import math
+import re
+import subprocess
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from starlette.concurrency import run_in_threadpool
+
+MAX_INPUT = 20 * 1024 * 1024
+MAX_CLIP = 12 * 1024 * 1024
+MAX_LIBRARY = 100 * 1024 * 1024
+MAX_SECONDS = 60
+# Bound simultaneous intake and encoding in this single-process local pilot.
+_slots = BoundedSemaphore(2)
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS video (
+ experience_id TEXT PRIMARY KEY REFERENCES experience(id) ON DELETE CASCADE,
+ duration REAL NOT NULL CHECK(duration > 0 AND duration <= 60.1),
+ content BLOB NOT NULL CHECK(length(content) > 0 AND length(content) <= 12582912)
+);
+"""
+
+
+def initialize(store):
+    with store.connection() as conn:
+        conn.execute(SCHEMA)
+
+
+def _process(args, timeout):
+    try:
+        return subprocess.run(args, check=True, capture_output=True, timeout=timeout).stdout
+    except FileNotFoundError as exc:
+        raise HTTPException(503, 'Video processing is unavailable. Install FFmpeg and ffprobe.') from exc
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(422, 'Could not process this video. Try another short MP4, MOV or WebM clip.') from exc
+
+
+def _probe(path):
+    try:
+        info = json.loads(_process([
+            'ffprobe', '-v', 'error', '-max_alloc', '134217728',
+            '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm',
+            '-show_entries', 'format=duration:stream=codec_type,width,height:stream_disposition=attached_pic',
+            '-of', 'json', str(path)], 10))
+        duration = float(info['format']['duration'])
+        streams = [s for s in info['streams'] if s['codec_type'] == 'video' and not s.get('disposition', {}).get('attached_pic')]
+        if len(streams) != 1 or not math.isfinite(duration):
+            raise ValueError('Invalid streams')
+        w, h = streams[0]['width'], streams[0]['height']
+        if not (2 <= w <= 4096 and 2 <= h <= 4096):
+            raise ValueError('Unsupported dimensions')
+        return duration
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(422, 'Choose a playable video with one video track, up to 4K.') from exc
+
+
+def normalize(source, target):
+    duration = _probe(source)
+    if not 1 <= duration <= MAX_SECONDS:
+        raise HTTPException(422, 'Choose a clip between 1 and 60 seconds.')
+    _process([
+        'ffmpeg', '-nostdin', '-v', 'error', '-max_alloc', '134217728',
+        '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm',
+        '-threads', '1', '-i', str(source), '-map', '0:V:0', '-an', '-sn', '-dn',
+        '-map_metadata', '-1', '-map_chapters', '-1', '-filter_threads', '1',
+        '-vf', "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+        '-r', '24', '-c:v', 'libx264', '-threads', '1', '-preset', 'fast', '-crf', '26',
+        '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-t', '60', '-fs', str(MAX_CLIP),
+        '-f', 'mp4', str(target)], 60)
+    size = target.stat().st_size
+    if not 0 < size <= MAX_CLIP:
+        raise HTTPException(422, 'Processed clip is too large. Try a shorter clip.')
+    encoded_duration = _probe(target)
+    if not 0 < encoded_duration <= 60.1 or abs(encoded_duration - duration) > 0.5:
+        raise HTTPException(422, 'The entire clip could not be processed. Try a shorter clip.')
+    return round(encoded_duration, 3), target.read_bytes()
+
+
+def _experience(conn, experience_id):
+    row = conn.execute('SELECT status,parent_id FROM experience WHERE id=?', (experience_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, 'Experience not found.')
+    return row
+
+
+def _kind(experience):
+    if experience['status'] == 'editorial':
+        return 'tried'
+    return 'remix' if experience['parent_id'] else 'demonstration'
+
+
+def metadata(store, experience_id):
+    with store.connection() as conn:
+        experience = _experience(conn, experience_id)
+        row = conn.execute('SELECT duration,length(content) AS size FROM video WHERE experience_id=?', (experience_id,)).fetchone()
+        return {'kind': _kind(experience), 'visibility': 'local_only', 'video': dict(row) if row else None}
+
+
+def save(store, experience_id, duration, content):
+    with store.connection() as conn:
+        # Serialize the quota check with replacement; deleting a pending parent cascades.
+        conn.execute('BEGIN IMMEDIATE')
+        _experience(conn, experience_id)
+        other = conn.execute('SELECT coalesce(sum(length(content)),0) FROM video WHERE experience_id<>?', (experience_id,)).fetchone()[0]
+        if other + len(content) > MAX_LIBRARY:
+            raise HTTPException(507, 'Local video storage is full. Remove a clip before uploading another.')
+        conn.execute('INSERT INTO video(experience_id,duration,content) VALUES(?,?,?) ON CONFLICT(experience_id) DO UPDATE SET duration=excluded.duration,content=excluded.content', (experience_id, duration, content))
+    return metadata(store, experience_id)
+
+
+def playback(content, range_header):
+    size = len(content)
+    headers = {'Accept-Ranges': 'bytes'}
+    if range_header is None:
+        return Response(content, media_type='video/mp4', headers=headers)
+    match = re.fullmatch(r'bytes=(\d{0,12})-(\d{0,12})', range_header)
+    if match and (match[1] or match[2]):
+        if not match[1]:
+            start, end = max(0, size - int(match[2])), size - 1
+        else:
+            start, end = int(match[1]), min(size - 1, int(match[2])) if match[2] else size - 1
+        if 0 <= start <= end < size:
+            headers['Content-Range'] = f'bytes {start}-{end}/{size}'
+            return Response(content[start:end+1], status_code=206, media_type='video/mp4', headers=headers)
+    headers['Content-Range'] = f'bytes */{size}'
+    return Response(status_code=416, headers=headers)
+
+
+def router(store):
+    api = APIRouter(prefix='/api/local/videos')
+
+    @api.get('/{experience_id}')
+    def get_metadata(experience_id: str):
+        return metadata(store, experience_id)
+
+    @api.put('/{experience_id}')
+    async def upload(experience_id: str, request: Request):
+        if request.headers.get('x-adult-confirmation') != 'yes':
+            raise HTTPException(403, 'An adult must confirm the video privacy guidance.')
+        if request.headers.get('content-type', '').split(';')[0] not in {'video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'}:
+            raise HTTPException(415, 'Upload an MP4, MOV or WebM video.')
+        await run_in_threadpool(metadata, store, experience_id)
+        try:
+            length = int(request.headers.get('content-length', '0'))
+        except ValueError:
+            raise HTTPException(400, 'Invalid content length.')
+        if length < 0:
+            raise HTTPException(400, 'Invalid content length.')
+        if length > MAX_INPUT:
+            raise HTTPException(413, 'Video must be 20 MB or less.')
+        if not _slots.acquire(blocking=False):
+            raise HTTPException(503, 'Video processing is busy. Try again shortly.')
+        try:
+            with TemporaryDirectory(prefix='unordinary-video-') as directory:
+                source, target = Path(directory)/'input', Path(directory)/'output.mp4'
+                total = 0
+                with source.open('wb') as handle:
+                    async for chunk in request.stream():
+                        total += len(chunk)
+                        if total > MAX_INPUT:
+                            raise HTTPException(413, 'Video must be 20 MB or less.')
+                        handle.write(chunk)
+                if total == 0:
+                    raise HTTPException(422, 'Choose a video first.')
+                duration, content = await run_in_threadpool(normalize, source, target)
+                return await run_in_threadpool(save, store, experience_id, duration, content)
+        finally:
+            _slots.release()
+
+    @api.get('/{experience_id}/content')
+    def stream(experience_id: str, request: Request):
+        with store.connection() as conn:
+            row = conn.execute('SELECT content FROM video WHERE experience_id=?', (experience_id,)).fetchone()
+            if row is None:
+                raise HTTPException(404, 'Video not found.')
+            return playback(row['content'], request.headers.get('range'))
+
+    @api.delete('/{experience_id}')
+    def delete(experience_id: str, request: Request):
+        if request.headers.get('x-adult-confirmation') != 'yes':
+            raise HTTPException(403, 'Adult confirmation required.')
+        with store.connection() as conn:
+            _experience(conn, experience_id)
+            conn.execute('DELETE FROM video WHERE experience_id=?', (experience_id,))
+        return {'deleted': True}
+
+    return api

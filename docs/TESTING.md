@@ -20,3 +20,7 @@ Review invalid/missing inputs, errors and atomic writes; require tests for succe
 ## Interface revision
 
 The [interface spec](INTERFACE.md) adds two browser tests for category selection, surprise, back navigation, empty states and recovery. Run the full suite with the browser installed. The 41-test result above refers to the earlier navigation revision.
+
+## Video demonstrations
+
+Added eight API test cases using synthetic FFmpeg clips: encoding and metadata/audio removal, byte ranges, pending privacy, adult confirmation, origin validation, upload size and quota, rejection of overlong clips, replacement failure preservation, cascade removal, and persistence. The previous development report recorded 42 backend/HTTP/video passes, but the current revision (including the form upload flow) must be verified separately. CI, browser integration and the updated Docker build have not been verified for this commit.
