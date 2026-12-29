@@ -1,22 +1,29 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import os
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi import Depends, FastAPI, Request, HTTPException
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
-from . import video, moderation, admin, origin
+from . import video, moderation, admin, origin, household, ownership
 
 STATIC=Path(__file__).parent/'static'
-def create_app(db_path: Path | None = None):
+def create_app(db_path: Path | None = None, *, household_auth: bool | None = None):
     store=Store(db_path or Path(os.getenv('UNORDINARY_DB','data/unordinary.sqlite3')))
+    enabled=household_auth if household_auth is not None else os.getenv('UNORDINARY_HOUSEHOLD_AUTH','1')!='0'
+    sessions=household.Sessions(store,enabled)
     @asynccontextmanager
     async def lifespan(app):
-        store.initialize(); video.initialize(store); yield
-    app=FastAPI(title='Unordinary local pilot',version='0.4.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
-    # This pilot has one local workspace, not multi-user authentication.
+        store.initialize(); video.initialize(store)
+        if not enabled:
+            with store.connection() as conn:
+                if conn.execute('SELECT 1 FROM household').fetchone():
+                    raise RuntimeError('Cannot disable household authentication on a database containing household accounts.')
+        yield
+    app=FastAPI(title='Unordinary local pilot',version='0.5.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+    # Local-only authenticated pilot; no public deployment or child accounts.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')
     async def secure_headers(request: Request, call_next):
@@ -44,29 +51,40 @@ def create_app(db_path: Path | None = None):
     @app.get('/api/experiences/{id}/lineage')
     def lineage(id: str): return store.lineage(id)
     @app.get('/api/local/experiences/{id}/origin')
-    def experience_origin(id: str): return origin.local_context(store,id)
+    def experience_origin(id: str,actor=Depends(sessions.require)): return origin.local_context(store,id,actor)
     @app.post('/api/experiences',status_code=201)
-    def submit(data: Submission): return store.submit(data)
+    def submit(data: Submission,actor=Depends(sessions.require)): return store.submit(data,actor=actor)
     @app.post('/api/experiences/{id}/remix',status_code=201)
-    def remix(id: str,data: Remix): return store.submit(data,id)
+    def remix(id: str,data: Remix,actor=Depends(sessions.require)): return store.submit(data,id,actor)
     @app.put('/api/experiences/{id}/saved')
-    def save(id: str): return store.mark(id,'saved')
+    def save(id: str,actor=Depends(sessions.require)): return store.mark(id,'saved',actor=actor)
     @app.delete('/api/experiences/{id}/saved')
-    def unsave(id: str): return store.mark(id,'saved',False)
+    def unsave(id: str,actor=Depends(sessions.require)): return store.mark(id,'saved',False,actor)
     @app.put('/api/experiences/{id}/completed')
-    def complete(id: str): return store.mark(id,'completed')
+    def complete(id: str,actor=Depends(sessions.require)): return store.mark(id,'completed',actor=actor)
     @app.put('/api/submissions/{id}')
-    def revise(id: str,data: moderation.Revision): return moderation.revise(store,id,data)
+    def revise(id: str,data: moderation.Revision,actor=Depends(sessions.require)): return moderation.revise(store,id,data,actor)
     @app.delete('/api/submissions/{id}')
-    def discard(id: str): return store.discard(id)
+    def discard(id: str,actor=Depends(sessions.require)): return store.discard(id,actor)
     @app.get('/api/workshop')
-    def workshop(): return store.workshop()
+    def workshop(actor=Depends(sessions.require)): return store.workshop(actor)
+    @app.post('/api/experiences/{id}/plays',status_code=201)
+    def record_play(id:str,data:ownership.Play,actor=Depends(sessions.require)):return ownership.record_play(store,actor,id,data)
+    @app.get('/api/plays')
+    def journal(limit:int=50,offset:int=0,actor=Depends(sessions.require)):
+        if not 1<=limit<=100 or not 0<=offset<=100000:raise HTTPException(422,'Invalid journal page.')
+        return ownership.journal(store,actor,limit,offset)
     @app.get('/')
-    def index(): return FileResponse(STATIC/'index.html')
+    def index(request:Request):
+        if enabled and sessions.identify(request) is None:return RedirectResponse('/account',status_code=303)
+        return FileResponse(STATIC/'index.html')
+    @app.get('/account')
+    def account():return FileResponse(STATIC/'account.html')
     @app.get('/admin')
     def admin_page(): return FileResponse(STATIC/'admin.html')
-    app.include_router(video.router(store))
-    app.include_router(admin.router(store,os.getenv('UNORDINARY_ADMIN_PASSWORD')))
+    app.include_router(sessions.router())
+    app.include_router(video.router(store,sessions.require))
+    app.include_router(admin.router(store,os.getenv('UNORDINARY_ADMIN_PASSWORD'),enabled))
     app.mount('/static',StaticFiles(directory=STATIC),name='static')
     return app
 app=create_app()

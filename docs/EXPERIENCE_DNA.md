@@ -4,7 +4,7 @@
 
 Every creation has an immutable parent ID (null for an original). Root and branches are derived from approved lineage, not duplicated. Each saved normalized video receives a new random, stable version ID; replacement never reuses the old identifier. Migration assigns IDs to existing current clips, but does not claim to know which version an older remix used.
 
-For new remixes, a server transaction checks the selected source is visible, validates the optional client source token (a digest of parent ID, text and clip ID), and records source video version ID and a source text digest. Existing API clients can omit the token; the server records the source at submission. Revisions cannot change the recorded source. No personal creator identity exists in the local pilot.
+For new remixes, a server transaction checks the selected source is visible, validates the optional client source token (a digest of parent ID, text and clip ID), and records source video version ID and a source text digest. Existing API clients can omit the token; the server records the source at submission. Revisions cannot change the recorded source. Household ownership is separate from public attribution; no individual child identity exists.
 
 ## Comparison states
 
@@ -14,7 +14,7 @@ For new remixes, a server transaction checks the selected source is visible, val
 - version_unavailable: recorded source clip was replaced or removed. Its ID is retained, not the footage.
 - source_hidden: the parent is not visible; no parent details or video are returned.
 
-Source text changes are also signaled. Historical video bytes are deliberately not archived; the one-clip storage quota and deletion semantics are unchanged. A versioned playback URL refuses to serve a different version. The local endpoint /api/local/experiences/{id}/origin only exposes visible experiences and their visible direct source. Local video access still shares the unauthenticated adult workspace.
+Source text changes are also signaled. Historical video bytes are deliberately not archived; the one-clip storage quota and deletion semantics are unchanged. A versioned playback URL refuses to serve a different version. The local endpoint /api/local/experiences/{id}/origin only exposes visible experiences and their visible direct source. Private video access is household-scoped. Other households see approved text but not private source clips. Moderators may inspect the exact personal editorial recording linked by a remix creator.
 
 ## Experience and admin UI
 

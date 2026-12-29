@@ -8,7 +8,7 @@ from threading import Lock
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from . import moderation, video, origin
+from . import moderation, video, origin, household, ownership
 
 COOKIE='unordinary_admin'
 TTL=8*60*60
@@ -56,7 +56,7 @@ class AdminSessions:
         if token and len(token)<=128:
             with self.lock: self.sessions.pop(self._digest(token),None)
 
-def router(store,password):
+def router(store,password,household_auth=False):
     sessions=AdminSessions(password)
     api=APIRouter(prefix='/api/admin')
     @api.post('/login')
@@ -73,6 +73,16 @@ def router(store,password):
         sessions.logout(request)
         response.delete_cookie(COOKIE,path='/api/admin',httponly=True,samesite='strict',secure=request.url.scheme=='https')
         return {'logged_out':True}
+    @api.get('/households')
+    def households(role=Depends(sessions.require)):
+        if not household_auth: return {'enabled':False,'households':[]}
+        with store.connection() as conn:
+            conn.execute('BEGIN')
+            return {'enabled':True,'households':[dict(r) for r in conn.execute('SELECT id,username,created_at FROM household ORDER BY created_at,id')],'legacy':ownership.legacy_status(conn)}
+    @api.post('/households',status_code=201)
+    def create_household(data:household.Provision,role=Depends(sessions.require)):
+        if not household_auth:raise HTTPException(403,'Household authentication is disabled.')
+        return household.provision(store,data)
     @api.get('/submissions')
     def queue(limit:int=50,offset:int=0,role=Depends(sessions.require)):
         if not 1<=limit<=100 or not 0<=offset<=100000:
@@ -95,7 +105,13 @@ def router(store,password):
             conn.execute('BEGIN')
             row=moderation.state(conn,id)
             parent=row['parent_id']
-            if not parent or origin.visible(conn,parent) is None:
+            parent_row=origin.visible(conn,parent) if parent else None
+            if parent_row is None:
                 raise HTTPException(404,'Source video not available.')
-            return video.playback(origin.versioned_bytes(conn,parent,version_id),request.headers.get('range'))
+            context=origin.describe(conn,row,store.decode_visible)
+            if not context['clip']:
+                raise HTTPException(404,'Source video not available.')
+            if context['clip']['version_id']!=version_id:
+                raise HTTPException(409,'That video version is no longer available.')
+            return video.playback(origin.versioned_bytes(conn,parent,version_id,origin.source_actor(conn,row,parent_row)),request.headers.get('range'))
     return api

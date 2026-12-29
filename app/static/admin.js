@@ -12,7 +12,7 @@ async function api(path,method='GET',body){
 }
 function notice(text,error=false){$('#notice').textContent=text;$('#notice').classList.toggle('review-error',error);}
 function showLogin(message=''){
-  ++epoch;$('#queue').hidden=true;$('#items').replaceChildren();$('#logout').hidden=true;$('#login-area').hidden=false;notice(message,!!message);
+  ++epoch;$('#queue').hidden=true;$('#items').replaceChildren();$('#household-admin').hidden=true;$('#household-list').replaceChildren();$('#provision-household').reset();$('#household-status').textContent='';$('#logout').hidden=true;$('#login-area').hidden=false;notice(message,!!message);
 }
 function check(text){const label=el('label',undefined,'checkline'),input=el('input');input.type='checkbox';label.append(input,el('span',text));return [label,input];}
 function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;}
@@ -70,6 +70,31 @@ function render(item){
   if(item.history.length){const list=el('ul');for(const entry of item.history)list.append(el('li',entry.created_at+' · '+entry.actor+' · '+entry.action+(entry.reason?' — '+entry.reason:'')));history.append(list);}else history.append(el('p','No previous decisions.'));
   card.append(history);return card;
 }
+async function loadHouseholds(seq){
+  const data=await api('/households');
+  if(seq!==epoch)return;
+  $('#household-admin').hidden=!data.enabled;
+  if(!data.enabled)return;
+  $('#household-list').replaceChildren(...data.households.map(x=>el('li',x.username)));
+  if(!data.households.length)$('#household-list').append(el('li','No accounts yet.'));
+  const legacy=data.legacy,form=$('#provision-household');
+  $('#legacy-claim-label').hidden=legacy.claimed;form.elements.claim_legacy.disabled=legacy.claimed;
+  if(legacy.claimed)form.elements.claim_legacy.checked=false;
+  $('#legacy-info').textContent=legacy.claimed?'Existing workspace assigned.':legacy.unassigned_drafts+' unassigned submissions · '+legacy.saved+' saved items · '+legacy.completed+' tried markers · '+legacy.editorial_clips+' private editorial clips. Assign only to their owner.';
+}
+$('#provision-household').addEventListener('submit',async e=>{
+  e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button'),seq=epoch;
+  if(btn.disabled)return;
+  const data={username:form.elements.username.value,password:form.elements.password.value,adult_confirmed:form.elements.adult_confirmed.checked,claim_legacy:form.elements.claim_legacy.checked&&!form.elements.claim_legacy.disabled};
+  btn.disabled=true;$('#household-status').textContent='Creating household…';
+  try{
+    const result=await api('/households','POST',data);
+    if(seq!==epoch)return;
+    form.reset();await loadHouseholds(seq);
+    $('#household-status').textContent='Created '+result.username+'. Use the chosen password on the household sign-in page.';
+  }catch(error){if(seq===epoch)$('#household-status').textContent=error.message;}
+  finally{btn.disabled=false;}
+});
 async function load(){
   const seq=++epoch;notice('Loading submissions…');$('#refresh').disabled=true;
   try{
@@ -77,7 +102,7 @@ async function load(){
     if(seq!==epoch)return;
     $('#login-area').hidden=true;$('#queue').hidden=false;$('#logout').hidden=false;
     $('#items').replaceChildren(...items.map(render));if(!items.length)$('#items').append(el('p','No submissions on this page.','empty'));
-    $('#page-number').textContent='Page '+(page+1);$('#prev').disabled=page===0;$('#next').disabled=items.length<SIZE;notice('');
+    $('#page-number').textContent='Page '+(page+1);$('#prev').disabled=page===0;$('#next').disabled=items.length<SIZE;notice('');await loadHouseholds(seq);
   }catch(e){if(seq!==epoch)return;if(e.status===401||e.status===503)showLogin(e.status===401?'':e.message);else notice(e.message,true);}
   finally{$('#refresh').disabled=false;}
 }

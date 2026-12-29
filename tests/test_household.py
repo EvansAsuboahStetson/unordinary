@@ -1,0 +1,226 @@
+import secrets
+import sqlite3
+import subprocess
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from app.main import create_app
+from app.household import COOKIE
+
+ADMIN=secrets.token_urlsafe(24)
+PASSWORD=secrets.token_urlsafe(20)
+DATA={'title':'Household relay','description':'A supervised activity with paper targets.','category':'game','setting':'indoors','mood':'playful','minutes':10,'min_players':2,'max_players':4,'materials':['paper'],'steps':['Choose a clear space.','Take turns passing the paper.'],'safety':'Use adult supervision and a clear space.'}
+HEADERS={'Content-Type':'video/mp4','X-Adult-Confirmation':'yes'}
+CHECKS={'safety_checked':True,'privacy_checked':True,'video_checked':True}
+
+@pytest.fixture(scope='module')
+def clip(tmp_path_factory):
+    path=tmp_path_factory.mktemp('household-video')/'demo.mp4'
+    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=blue:s=64x64:r=24','-t','2','-c:v','libx264','-pix_fmt','yuv420p',str(path)],check=True)
+    return path.read_bytes()
+
+def admin_login(c):
+    r=c.post('/api/admin/login',json={'password':ADMIN})
+    assert r.status_code==200,r.text
+
+def provision(c,username,claim=False):
+    r=c.post('/api/admin/households',json={'username':username,'password':PASSWORD,'adult_confirmed':True,'claim_legacy':claim})
+    assert r.status_code==201,r.text
+    return r.json()
+
+def login(c,username):
+    c.cookies.clear()
+    r=c.post('/api/household/login',json={'username':username,'password':PASSWORD})
+    assert r.status_code==200,r.text
+    assert 'HttpOnly' in r.headers['set-cookie']
+    assert 'SameSite=strict' in r.headers['set-cookie']
+    return r.json()
+
+def make(c,data=None,parent=None):
+    r=c.post('/api/experiences'+('/'+parent+'/remix' if parent else ''),json=data or DATA)
+    assert r.status_code==201,r.text
+    return r.json()['id']
+
+def review(c,id,action,reason=''):
+    entry=next(x for x in c.get('/api/admin/submissions').json() if x['id']==id)
+    data={'action':action,'version':entry['review_version'],'reason':reason,**CHECKS}
+    if entry['parent_id']:
+        data.update(relationship_checked=True,source_token=entry['origin']['source_token'])
+    r=c.post('/api/admin/submissions/'+id+'/decision',json=data)
+    assert r.status_code==200,r.text
+
+@pytest.fixture
+def client(tmp_path,monkeypatch):
+    monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD',ADMIN)
+    with TestClient(create_app(tmp_path/'household.sqlite',household_auth=True)) as c:
+        yield c
+
+def test_anonymous_requests_cannot_access_private_resources(client):
+    assert client.get('/',follow_redirects=False).headers['location']=='/account'
+    assert client.get('/account').status_code==200
+    assert client.get('/api/household/session').json()=={'enabled':True,'household':None}
+    assert client.get('/api/experiences').status_code==200
+    for method,path,body in [
+        ('GET','/api/workshop',None),('GET','/api/plays',None),
+        ('GET','/api/local/experiences/cup-kingdom/origin',None),
+        ('GET','/api/local/videos/cup-kingdom',None),
+        ('GET','/api/local/videos/cup-kingdom/content',None),
+        ('PUT','/api/experiences/cup-kingdom/saved',None),
+        ('DELETE','/api/experiences/cup-kingdom/saved',None),
+        ('PUT','/api/experiences/cup-kingdom/completed',None),
+        ('POST','/api/experiences',DATA),
+        ('POST','/api/experiences/cup-kingdom/remix',DATA|{'change_note':'Added a new rule.'}),
+        ('PUT','/api/submissions/not-owned',{'version':0,'experience':DATA}),
+        ('DELETE','/api/submissions/not-owned',None),
+        ('POST','/api/experiences/cup-kingdom/plays',{'id':str(uuid.uuid4()),'outcome':'completed'}),
+    ]:
+        assert client.request(method,path,json=body).status_code==401,(method,path)
+    assert client.put('/api/local/videos/cup-kingdom',content=b'x',headers=HEADERS).status_code==401
+    assert client.delete('/api/local/videos/cup-kingdom',headers=HEADERS).status_code==401
+    assert client.post('/api/admin/households',json={'username':'adult-one','password':PASSWORD,'adult_confirmed':True}).status_code==401
+
+def test_admin_provision_login_logout_and_roles(client):
+    admin_login(client)
+    assert client.post('/api/admin/households',json={'username':'kid-one','password':PASSWORD,'adult_confirmed':False}).status_code==422
+    provision(client,'Adult-One')
+    assert client.post('/api/admin/households',json={'username':'adult-one','password':PASSWORD,'adult_confirmed':True}).status_code==409
+    account=login(client,'ADULT-ONE')
+    assert account['username']=='adult-one'
+    assert client.get('/').status_code==200
+    assert client.get('/api/admin/submissions').status_code==401
+    assert client.get('/api/admin/households').status_code==401
+    assert client.post('/api/experiences',json=DATA,headers={'Origin':'https://elsewhere.example'}).status_code==403
+    token=client.cookies.get(COOKIE)
+    assert client.post('/api/household/logout').status_code==200
+    assert client.get('/api/workshop',headers={'Cookie':COOKIE+'='+token}).status_code==401
+
+def test_households_isolated_and_journal_records_distinct_sessions(client,clip):
+    admin_login(client)
+    provision(client,'family-a');provision(client,'family-b')
+    login(client,'family-a')
+    draft=make(client)
+    assert client.put('/api/local/videos/'+draft,content=clip,headers=HEADERS).status_code==200
+    assert client.put('/api/experiences/cup-kingdom/saved').status_code==200
+    assert client.put('/api/local/videos/cup-kingdom',content=clip,headers=HEADERS).status_code==200
+    version_a=client.get('/api/local/videos/cup-kingdom').json()['video']['version_id']
+    play={'id':str(uuid.uuid4()),'outcome':'completed','reflection':'Would play again.'}
+    r=client.post('/api/experiences/cup-kingdom/plays',json=play)
+    assert r.status_code==201,r.text
+    assert client.post('/api/experiences/cup-kingdom/plays',json=play).json()==r.json()
+    assert client.post('/api/experiences/cup-kingdom/plays',json=play|{'outcome':'stopped'}).status_code==409
+    assert client.post('/api/experiences/cup-kingdom/plays',json={'id':str(uuid.uuid4()),'outcome':'stopped'}).status_code==201
+    assert client.get('/api/plays').json()['stats']=={'sessions':2,'completed':1,'completed_days':1}
+    assert len(client.get('/api/workshop').json()['completed'])==1
+    login(client,'family-b')
+    assert client.get('/api/workshop').json()=={'saved':[],'completed':[],'pending':[],'published':[]}
+    assert client.get('/api/plays').json()['stats']=={'sessions':0,'completed':0,'completed_days':0}
+    assert client.get('/api/local/videos/'+draft).status_code==404
+    assert client.get('/api/local/videos/'+draft+'/content').status_code==404
+    assert client.put('/api/local/videos/'+draft,content=clip,headers=HEADERS).status_code==404
+    assert client.delete('/api/local/videos/'+draft,headers=HEADERS).status_code==404
+    assert client.put('/api/submissions/'+draft,json={'version':1,'experience':DATA}).status_code==404
+    assert client.delete('/api/submissions/'+draft).status_code==404
+    assert client.get('/api/local/videos/cup-kingdom').json()['video'] is None
+    assert client.get('/api/local/videos/cup-kingdom/content',params={'version_id':version_a}).status_code==404
+    assert client.put('/api/local/videos/cup-kingdom',content=clip,headers=HEADERS).status_code==200
+    version_b=client.get('/api/local/videos/cup-kingdom').json()['video']['version_id']
+    assert version_b!=version_a
+    assert client.delete('/api/local/videos/cup-kingdom',headers=HEADERS).status_code==200
+    login(client,'family-a')
+    assert client.get('/api/local/videos/cup-kingdom').json()['video']['version_id']==version_a
+    assert client.get('/api/workshop').json()['pending'][0]['id']==draft
+    assert next(x for x in client.get('/api/plays').json()['entries'] if x['id']==play['id'])['reflection']=='Would play again.'
+    admin_login(client)
+    review(client,draft,'approve')
+    login(client,'family-b')
+    assert client.get('/api/experiences/'+draft).status_code==200
+    assert client.get('/api/local/experiences/'+draft+'/origin').json()['clip'] is None
+    assert client.get('/api/local/videos/'+draft).json()['private_to_other'] is True
+    assert client.get('/api/local/videos/'+draft+'/content').status_code==404
+    assert client.put('/api/local/videos/'+draft,content=clip,headers=HEADERS).status_code==404
+    assert client.get('/api/workshop').json()['published']==[]
+    login(client,'family-a')
+    assert client.get('/api/local/videos/'+draft+'/content').status_code==200
+    assert client.get('/api/workshop').json()['published'][0]['id']==draft
+
+def test_cross_household_remix_does_not_share_private_source_video(client,clip):
+    admin_login(client);provision(client,'source-owner');provision(client,'other-family')
+    login(client,'source-owner')
+    parent=make(client)
+    assert client.put('/api/local/videos/'+parent,content=clip,headers=HEADERS).status_code==200
+    admin_login(client);review(client,parent,'approve')
+    login(client,'other-family')
+    context=client.get('/api/local/experiences/'+parent+'/origin').json()
+    assert context['clip'] is None
+    child=make(client,DATA|{'title':'Adapted game','change_note':'Added a different target.','source_token':context['source_token']},parent)
+    admin_login(client)
+    entry=next(x for x in client.get('/api/admin/submissions').json() if x['id']==child)
+    assert entry['origin']['status']=='no_video_at_creation'
+    assert entry['origin']['source_video_version_id'] is None
+    review(client,child,'approve')
+    login(client,'other-family')
+    context=client.get('/api/local/experiences/'+child+'/origin').json()['origin']
+    assert context['source']['id']==parent
+    assert context['clip'] is None
+    assert context['source_video_version_id'] is None
+
+def test_personal_editorial_source_only_available_for_exact_linked_version(client,clip):
+    admin_login(client);provision(client,'clip-owner');provision(client,'another-adult')
+    login(client,'clip-owner')
+    path='/api/local/videos/cup-kingdom'
+    assert client.put(path,content=clip,headers=HEADERS).status_code==200
+    context=client.get('/api/local/experiences/cup-kingdom/origin').json()
+    version=context['clip']['version_id']
+    child=make(client,DATA|{'change_note':'Added paper targets.','source_token':context['source_token']},'cup-kingdom')
+    admin_login(client)
+    endpoint='/api/admin/submissions/'+child+'/source-video'
+    assert client.get(endpoint,params={'version_id':version}).status_code==200
+    login(client,'clip-owner')
+    assert client.put(path,content=clip,headers=HEADERS).status_code==200
+    replacement=client.get(path).json()['video']['version_id']
+    admin_login(client)
+    assert client.get(endpoint,params={'version_id':replacement}).status_code==404
+    assert client.get(endpoint,params={'version_id':version}).status_code==404
+    review(client,child,'approve')
+    login(client,'another-adult')
+    source=client.get('/api/local/experiences/'+child+'/origin').json()['origin']
+    assert source['status']=='source_private' and source['clip'] is None
+
+def test_legacy_claim_preserves_records_and_does_not_invent_play_dates(tmp_path,monkeypatch,clip):
+    db=tmp_path/'legacy.sqlite'
+    monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD',ADMIN)
+    with TestClient(create_app(db,household_auth=False)) as c:
+        old=make(c)
+        assert c.put('/api/experiences/cup-kingdom/saved').status_code==200
+        assert c.put('/api/experiences/cup-kingdom/completed').status_code==200
+        assert c.put('/api/local/videos/cup-kingdom',content=clip,headers=HEADERS).status_code==200
+        version=c.get('/api/local/videos/cup-kingdom').json()['video']['version_id']
+        assert c.put('/api/local/videos/'+old,content=clip,headers=HEADERS).status_code==200
+    with TestClient(create_app(db,household_auth=True)) as c:
+        admin_login(c)
+        provision(c,'new-household')
+        login(c,'new-household')
+        assert c.get('/api/workshop').json()['pending']==[]
+        assert c.get('/api/local/videos/'+old+'/content').status_code==404
+        admin_login(c)
+        provision(c,'original-owner',True)
+        assert c.post('/api/admin/households',json={'username':'wrong-owner','password':PASSWORD,'adult_confirmed':True,'claim_legacy':True}).status_code==409
+        login(c,'original-owner')
+        w=c.get('/api/workshop').json()
+        assert w['pending'][0]['id']==old
+        assert w['saved'][0]['id']==w['completed'][0]['id']=='cup-kingdom'
+        assert c.get('/api/local/videos/cup-kingdom').json()['video']['version_id']==version
+        assert c.get('/api/local/videos/'+old+'/content').status_code==200
+        assert c.get('/api/plays').json()['stats']['sessions']==0
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT count(*) FROM household').fetchone()[0]==2
+        assert all(PASSWORD not in x[0] for x in conn.execute('SELECT password_hash FROM household'))
+    with pytest.raises(RuntimeError,match='Cannot disable household authentication'):
+        with TestClient(create_app(db,household_auth=False)):pass
+
+def test_login_throttling_and_revocation(client):
+    admin_login(client);provision(client,'adult-login')
+    for _ in range(8):
+        assert client.post('/api/household/login',json={'username':'adult-login','password':'incorrect-password-long'}).status_code==401
+    assert client.post('/api/household/login',json={'username':'adult-login','password':PASSWORD}).status_code==429

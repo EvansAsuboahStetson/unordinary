@@ -17,7 +17,7 @@ Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities an
 
 Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. Docker binds host port 8080 to loopback and forwards to container port 8000. The image runs as a non-root user and normalizes copied application permissions so a restrictive host umask cannot prevent Python imports. If a previous image fails with PermissionError on /app/app/main.py, pull the latest main and rebuild with `docker compose up -d --build --force-recreate`. Verify with `curl -fsS http://127.0.0.1:8080/api/health`. Do not remove the database volume.
 
-**Do not expose this pilot to other users or the public internet.** It intentionally has one shared local creator workspace, without household identity or ownership authorization. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
+**Do not expose this pilot to other users or the public internet.** The default adult-managed local pilot separates private creator workspaces with household sign-in and ownership checks. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
 
 ## Admin moderation (v0.3)
 
@@ -39,6 +39,16 @@ Use the password from `.env` to sign in at http://localhost:8080/admin (or use t
 
 Review the original instructions, safety notes and optional video. Approve & publish makes the activity visible in Explore; Request changes returns it with your reason and enables Edit and resubmit in My collection; Reject keeps it hidden; Unpublish hides an approved activity and its descendant remixes. The queue records moderator and creator actions. A reviewed video is locked until its activity is unpublished. Text screening suggestions are basic keyword/contact checks, not AI, video screening or a substitute for human review. See [moderation design](docs/MODERATION.md) for the local-only access model and limitations.
 
+## Household accounts and play journal (v0.5)
+
+After updating, open http://localhost:8080/admin and sign in with your existing administrator password. Under Households, create an adult-managed account with a unique username and a new password of at least 12 characters. For the original owner's account only, check **Assign my existing local workspace** to migrate existing drafts, videos, saved items and tried markers. This is an explicit one-time migration, not a first-login takeover.
+
+Sign in at http://localhost:8080/account with the new household credentials. Approved text and lineage remain discoverable; private clips and creator resources are household-scoped. Administrators may review submitted clips, including an exact personal editorial clip linked to a remix. Other households cannot access those clips.
+
+After actually playing an activity, select Log play session, choose completed or stopped, and optionally add a reflection. My collection shows recent sessions and distinct completed days (UTC). Historical tried markers are preserved without inventing dates.
+
+Household and admin sessions are separate. Passwords are salted and hashed with scrypt. No public registration, child profiles, password recovery or internet deployment is supported. See [household design](docs/HOUSEHOLDS.md).
+
 ## What works
 
 - Browse curated games, adventures, creative challenges and traditions.
@@ -55,7 +65,7 @@ Review the original instructions, safety notes and optional video. Approve & pub
 - Choose an optional video directly in Create or Reinvent before submitting. The experience is saved first, then the clip is processed. The form remains visible after submission as a read-only receipt of the saved details. If the clip fails, the details and selected file stay in the form; Retry video upload updates the same draft. Select Create another experience to clear the form, or View saved experiences to find the saved draft. You can also manage its clip under My collection → Awaiting review → Video demonstration.
 - Confirm the adult privacy guidance, choose an MP4, MOV or WebM clip (1–60 seconds, up to 20 MB), and save. Play, replace or remove the clip from the same panel.
 - Clips are normalized into silent MP4s, limited to 960 pixels on the longest side, and stored in the existing SQLite volume. No raw source is retained after processing. Source metadata and audio are removed, but visible identifying information is not automatically detected or redacted.
-- One local clip per experience; total normalized video content limited to 100 MB. No public sharing, automatic montages, in-app trimming or authenticated multi-household uploads. All local workspace users can access these clips. Do not expose the pilot publicly.
+- One private submitted clip per user-created experience, and one private editorial recording per household and activity; combined local video content limited to 100 MB. No public sharing, automatic montages, in-app trimming or authenticated multi-household uploads. Only the owning household and authorized moderation endpoints can access submitted private clips; personal editorial recordings are household-only except when an exact clip is linked to a remix for review. Do not expose the pilot publicly.
 
 ## Experience DNA and source comparisons (v0.4)
 
@@ -74,7 +84,7 @@ node --check app/static/video.js
 node --check app/static/admin.js
 ```
 
-For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py`.
+For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py tests/test_household.py`.
 
 Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tests passed including nine browser journeys. JavaScript syntax passed. See [verification limits](docs/TESTING.md) for remaining gates.
 

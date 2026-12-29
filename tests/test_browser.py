@@ -320,3 +320,63 @@ def test_experience_dna_source_comparison_and_relevance_review(browser_page,live
     relevance.check()
     card.get_by_role('button',name='Approve & publish').click()
     expect(card.locator('.review-status')).to_have_text('Approved')
+
+
+@pytest.fixture(scope='module')
+def account_server(tmp_path_factory):
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+    env=os.environ|{'UNORDINARY_DB':str(tmp_path_factory.mktemp('household-browser')/'test.sqlite'),'UNORDINARY_ADMIN_PASSWORD':ADMIN_TEST_PASSWORD,'UNORDINARY_HOUSEHOLD_AUTH':'1'}
+    proc=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--host','127.0.0.1','--port',str(port)],env=env,cwd=Path(__file__).parents[1],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    url=f'http://127.0.0.1:{port}'
+    try:
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(url+'/api/health',timeout=.2) as r:
+                    if r.status==200:break
+            except OSError:time.sleep(.1)
+        else:pytest.fail('Account server did not start')
+        yield url
+    finally:
+        proc.terminate();proc.wait(timeout=10)
+
+def test_household_sign_in_and_repeated_play_journal(account_server):
+    password=secrets.token_urlsafe(20)
+    with sync_playwright() as playwright:
+        exe=os.getenv('CHROMIUM_PATH')
+        if not exe and not Path(playwright.chromium.executable_path).is_file():exe=shutil.which('chromium')
+        browser=playwright.chromium.launch(headless=True,**({'executable_path':exe} if exe else {}))
+        try:
+            p=browser.new_page(viewport={'width':390,'height':844})
+            p.goto(account_server+'/admin')
+            p.get_by_label('Admin password').fill(ADMIN_TEST_PASSWORD)
+            p.get_by_role('button',name='Sign in').click()
+            p.get_by_label('New household username').fill('pilot-family')
+            p.get_by_label('New household password').fill(password)
+            p.get_by_label('I confirm this is an adult household manager account.').check()
+            p.get_by_role('button',name='Create household').click()
+            expect(p.locator('#household-status')).to_contain_text('Created pilot-family')
+            p.goto(account_server+'/')
+            expect(p).to_have_url(account_server+'/account')
+            p.get_by_label('Household username').fill('pilot-family')
+            p.get_by_label('Household password').fill(password)
+            p.get_by_role('button',name='Sign in').click()
+            expect(p.locator('#household-nav')).to_contain_text('pilot-family')
+            p.goto(account_server+'/?experience=cup-kingdom')
+            p.get_by_role('button',name='Log play session').click()
+            p.get_by_label('Reflection (optional)').fill('We played after dinner.')
+            p.get_by_role('button',name='Save play session').click()
+            expect(p.locator('#play-status')).to_contain_text('Play session saved')
+            p.get_by_label('How did it go?').select_option('stopped')
+            p.get_by_role('button',name='Save play session').click()
+            expect(p.locator('#play-status')).to_contain_text('Play session saved')
+            p.get_by_role('button',name='My collection',exact=True).click()
+            journal=p.get_by_role('region',name='Private experience journal')
+            expect(journal.locator('.journal-entry')).to_have_count(2)
+            expect(journal.get_by_text('We played after dinner.')).to_be_visible()
+            p.locator('#household-nav').click()
+            p.get_by_role('button',name='Sign out').click()
+            expect(p.get_by_label('Household username')).to_be_visible()
+            p.goto(account_server+'/')
+            expect(p).to_have_url(account_server+'/account')
+        finally:browser.close()

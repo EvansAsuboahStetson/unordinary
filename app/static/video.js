@@ -89,7 +89,7 @@ export function videoPanel(experience) {
     }else if(data){
       const empty=el('div',undefined,'video-empty');empty.append(el('span','▶','video-icon'),el('p','No video yet. Bring this experience to life with a short demonstration.'));view.append(empty);
     }
-    if(data?.editable===false)view.append(el('p','This reviewed video is locked. An administrator must unpublish the activity before it can change.','video-rules'));
+    if(data?.editable===false)view.append(el('p',data.private_to_other?'This demonstration is private to another household.':'This reviewed video is locked. An administrator must unpublish the activity before it can change.','video-rules'));
     sync();
   }
   async function perform(fn, working){

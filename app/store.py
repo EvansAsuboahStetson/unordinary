@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3, json, uuid
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS
-from . import moderation, origin
+from . import moderation, origin, ownership
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS experience (
@@ -34,6 +34,7 @@ class Store:
             c.execute('PRAGMA journal_mode=WAL')
             c.executescript(SCHEMA)
             moderation.initialize(c)
+            ownership.initialize(c)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
                 c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(),s['change_note'],'editorial'))
@@ -57,7 +58,7 @@ class Store:
             row=c.execute('SELECT * FROM visible_experience WHERE id=?',(id,)).fetchone()
             if not row: raise NotFound()
             return self.decode_visible(row)
-    def submit(self, data: Submission, parent_id=None):
+    def submit(self, data: Submission, parent_id=None, actor=None):
         id=str(uuid.uuid4())
         note=data.change_note if isinstance(data,Remix) else None
         payload=data.model_dump_json(exclude={'change_note','source_token'})
@@ -65,8 +66,10 @@ class Store:
             c.execute('BEGIN IMMEDIATE')
             if parent_id and not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(parent_id,)).fetchone(): raise NotFound()
             c.execute('INSERT INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(id,parent_id,payload,note,'pending'))
+            if actor is not None:
+                c.execute('INSERT INTO experience_owner VALUES(?,?)',(id,actor))
             if parent_id:
-                origin.capture(c,id,parent_id,data.source_token if isinstance(data,Remix) else None)
+                origin.capture(c,id,parent_id,data.source_token if isinstance(data,Remix) else None,actor)
             moderation.log(c,id,'creator','submit','Submitted for review')
             return self.decode(c.execute('SELECT * FROM experience WHERE id=?',(id,)).fetchone())
     def lineage(self,id):
@@ -80,34 +83,48 @@ class Store:
             children=sorted((x for x in items.values() if x['parent_id']==parent),key=lambda x:x['id'])
             found.extend(children); queue.extend(x['id'] for x in children)
         return found
-    def mark(self,id,kind,value=True):
+    def mark(self,id,kind,value=True,actor=None):
         table={'saved':'saved','completed':'completed'}[kind]
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             if not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone(): raise NotFound()
-            if value: c.execute(f'INSERT OR IGNORE INTO {table}(experience_id) VALUES(?)',(id,))
-            else: c.execute(f'DELETE FROM {table} WHERE experience_id=?',(id,))
+            if actor is None:
+                if value: c.execute(f'INSERT OR IGNORE INTO {table}(experience_id) VALUES(?)',(id,))
+                else: c.execute(f'DELETE FROM {table} WHERE experience_id=?',(id,))
+            elif value: c.execute(f'INSERT OR IGNORE INTO household_{table}(household_id,experience_id) VALUES(?,?)',(actor,id))
+            else: c.execute(f'DELETE FROM household_{table} WHERE household_id=? AND experience_id=?',(actor,id))
         return {'id':id,kind:value}
-    def discard(self,id):
+    def discard(self,id,actor=None):
         from fastapi import HTTPException
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             row=c.execute("SELECT e.id,coalesce(r.state,'pending') AS state FROM experience e LEFT JOIN review r ON r.experience_id=e.id WHERE e.id=? AND e.status='pending'",(id,)).fetchone()
             if not row: raise NotFound()
+            ownership.require_owner(c,actor,id)
+            if c.execute('SELECT 1 FROM play_session WHERE experience_id=?',(id,)).fetchone():
+                raise HTTPException(409,'An activity with recorded play sessions cannot be discarded.')
             if row['state']=='approved' or c.execute('SELECT 1 FROM experience WHERE parent_id=?',(id,)).fetchone():
                 raise HTTPException(409,'Cannot discard an approved activity or an activity with remixes.')
             c.execute('DELETE FROM saved WHERE experience_id=?',(id,))
             c.execute('DELETE FROM completed WHERE experience_id=?',(id,))
             c.execute('DELETE FROM experience WHERE id=?',(id,))
         return {'id':id,'deleted':True}
-    def workshop(self):
+    def workshop(self,actor=None):
         with self.connection() as c:
             c.execute('BEGIN')
             drafts=[]
-            for r in c.execute("SELECT id FROM experience WHERE status='pending' ORDER BY created_at,id").fetchall():
+            sql="SELECT id FROM experience WHERE status='pending' ORDER BY created_at,id" if actor is None else "SELECT e.id FROM experience e JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND o.household_id=? ORDER BY e.created_at,e.id"
+            args=() if actor is None else (actor,)
+            for r in c.execute(sql,args).fetchall():
                 row=moderation.state(c,r['id'])
                 drafts.append(self.decode(row)|moderation.local_info(c,row))
-            return {'saved':[self.decode_visible(r) for r in c.execute('SELECT e.* FROM visible_experience e JOIN saved s ON s.experience_id=e.id ORDER BY e.id')],
-                    'completed':[self.decode_visible(r) for r in c.execute('SELECT e.* FROM visible_experience e JOIN completed s ON s.experience_id=e.id ORDER BY e.id')],
+            def marks(kind):
+                table={'saved':'saved','completed':'completed'}[kind]
+                if actor is None:
+                    rows=c.execute(f'SELECT e.* FROM visible_experience e JOIN {table} s ON s.experience_id=e.id ORDER BY e.id')
+                else:
+                    rows=c.execute(f'SELECT e.* FROM visible_experience e JOIN household_{table} s ON s.experience_id=e.id WHERE s.household_id=? ORDER BY e.id',(actor,))
+                return [self.decode_visible(r) for r in rows]
+            return {'saved':marks('saved'),'completed':marks('completed'),
                     'pending':[x for x in drafts if x['review_status']!='approved'],
                     'published':[x for x in drafts if x['review_status']=='approved']}
