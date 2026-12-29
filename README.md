@@ -10,12 +10,12 @@ Requires Python 3.13 and a browser. From this directory:
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
-Open http://127.0.0.1:8000. The app seeds nine fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
+Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
 
-Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. The Docker port is bound to loopback. Docker configuration is provided but was not executed during this build.
+Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. The Docker host port 8080 is bound to loopback and forwards to container port 8000. Stop any older local server using port 8080 before starting Docker. Docker configuration is provided but was not executed during this build.
 
 **Do not expose this pilot to other users or the public internet.** It intentionally has one shared local workspace and no identity or authorization layer. Host/origin checks are defense-in-depth, not authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. The review queue has no publishing endpoint or reviewer UI yet.
 
