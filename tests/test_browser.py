@@ -550,7 +550,7 @@ def test_preference_refresh_during_save_does_not_overwrite_editor(account_server
         if not exe and not Path(playwright.chromium.executable_path).is_file():exe=shutil.which('chromium')
         browser=playwright.chromium.launch(headless=True,**({'executable_path':exe} if exe else {}))
         try:
-            ctx=browser.new_context(viewport={'width':390,'height':844'})
+            ctx=browser.new_context(viewport={'width':390,'height':844})
             api=ctx.request
             assert api.post(account_server+'/api/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
             assert api.post(account_server+'/api/admin/households',data={'username':'preference-race','password':password,'adult_confirmed':True}).ok
