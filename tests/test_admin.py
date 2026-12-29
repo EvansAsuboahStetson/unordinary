@@ -274,3 +274,14 @@ def test_migrates_existing_video_without_inventing_historical_provenance(tmp_pat
         assert current(c,legacy)['origin']['status']=='legacy'
     with TestClient(create_app(db)) as c:
         assert source_context(c,'cup-kingdom')['clip']['version_id']==clip['version_id']
+
+
+@pytest.mark.parametrize('invalid_token',['bad','a'*63,'a'*65,'g'*64,'a'*64+'\n'])
+def test_invalid_source_tokens_rejected(client,invalid_token):
+    data=DATA|{'change_note':'Added paper targets.','source_token':invalid_token}
+    assert client.post('/api/experiences/cup-kingdom/remix',json=data).status_code==422
+    id=submit(client,DATA|{'change_note':'Added paper targets.'},'cup-kingdom')
+    sign_in(client)
+    result=decision(client,id,'approve',0,checks=CHECKS|{'relationship_checked':True,'source_token':invalid_token})
+    assert result.status_code==422
+    assert current(client,id)['review_status']=='pending'

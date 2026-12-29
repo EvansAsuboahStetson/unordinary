@@ -36,3 +36,7 @@ The prior local admin moderation commit 02d22b7 passed its GitHub Actions workfl
 ## Docker startup permissions regression
 
 A local container reported PermissionError on /app/app/main.py after an update. The earlier admin setup could leave umask 077 active in the terminal, allowing future checkout files to be private; copied source could then be unreadable by the non-root runtime user. The Dockerfile normalizes source permissions within the image only, retaining non-root execution and leaving /data and local .env permissions unchanged. A separate CI job builds from intentionally restrictive source permissions, starts the actual image, checks the HTTP health endpoint, verifies UID 10001, confirms source is readable but not writable and /data is writable, and checks the homepage and DNA module. CI must pass before claiming container verification.
+
+## Source-token syntax startup regression
+
+Docker smoke run 52454170574 confirmed the file-permission repair allowed Python imports to proceed, but revealed a SyntaxError in the source-token declarations in domain.py and moderation.py. Both corrupted declarations and duplicated module tails were repaired. CI now compiles Python sources before dependency installation, and the Docker image imports the actual application as its non-root user at build time. Additional regression tests reject malformed source tokens at both submission and moderation boundaries. New test results must be verified separately.

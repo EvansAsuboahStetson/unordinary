@@ -9,5 +9,7 @@ COPY app ./app
 # keep the application non-root, the database separate, and secrets excluded.
 RUN chmod 755 /app && chmod -R u=rwX,go=rX /app/app
 USER appuser
+# Fail the build if the runtime user cannot import the application.
+RUN python -c 'from app.main import app; assert app is not None'
 EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
