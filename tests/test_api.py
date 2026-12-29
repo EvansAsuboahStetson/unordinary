@@ -16,7 +16,7 @@ def test_seed_validity():
     for s in SEEDS: Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
 
 def test_catalog_and_lineage(client):
-    assert len(client.get('/api/experiences').json())==9
+    assert len(client.get('/api/experiences').json())==50
     chain=client.get('/api/experiences/seated-kingdom/lineage').json()
     assert [x['id'] for x in chain]==['cup-kingdom','seated-kingdom']
     assert chain[1]['parent_id']==chain[0]['id']
@@ -28,7 +28,7 @@ def test_discover_no_materials(client):
 
 def test_discover_uses_all_constraints(client):
     results=client.post('/api/discover',json={'players':2,'minutes':15,'setting':'outdoors','materials':['cups','soft ball'],'mood':'playful','category':'game'}).json()
-    assert {x['id'] for x in results}=={'cup-kingdom','story-circle'}
+    assert {x['id'] for x in results}=={'cup-kingdom','story-circle','slow-motion-museum','pattern-pass'}
 
 def test_discover_empty(client):
     assert client.post('/api/discover',json={'players':20,'minutes':5}).json()==[]
@@ -83,7 +83,7 @@ def test_persistence_and_idempotent_seed(tmp_path,submission):
     with TestClient(create_app(path)) as c:
         c.put('/api/experiences/cup-kingdom/saved');c.post('/api/experiences',json=submission)
     with TestClient(create_app(path)) as c:
-        assert len(c.get('/api/experiences').json())==9
+        assert len(c.get('/api/experiences').json())==50
         w=c.get('/api/workshop').json();assert len(w['pending'])==len(w['saved'])==1
 
 @pytest.mark.parametrize('players,minutes,materials,expected',[(2,15,['cups','soft ball'],True),(1,15,['cups','soft ball'],False),(2,14,['cups','soft ball'],False),(2,15,['cups'],False),(6,15,['cups','soft ball','paper'],True)])

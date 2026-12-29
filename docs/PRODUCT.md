@@ -19,3 +19,7 @@ Unordinary gives people something to do, not something to watch. Start with fami
 First evaluate voluntary repeat offline play and parent workload with adult-managed pilots. Before any networked beta: implement authenticated household isolation, consent and age-appropriate flows, moderation including activity-specific safety review, deletion/export controls, incident response and independent privacy/legal review. After proving the core loop, explore reviewed community publication, branching DNA, permissions, international experience passport and optional scheduled Homecomings. No fabricated participation, country counts or engagement metrics. Production rollout and payment features are out of scope.
 
 Open decisions: final brand name and clearance, native iOS vs web, authentication vendor, deployment provider, languages, legal jurisdictions, pilot recruitment and business model. No real demand data yet.
+
+## Phase 2.5 catalog
+
+The fifty editorial starter experiences are a proposed varied offline library, not verified user contributions. Keep adult guidance, safety and optional participation visible. Test with real households before public release. See [catalog specification](CATALOG_50.md).

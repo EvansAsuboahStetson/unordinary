@@ -61,7 +61,7 @@ def test_no_match_and_validation(client):
 def test_suitability_filters_and_unreviewed_metadata(client):
     login(client,'first-family')
     seeds=client.get('/api/experiences').json()
-    assert len(seeds)==9 and all(x['suitability'] for x in seeds)
+    assert len(seeds)==50 and all(x['suitability'] for x in seeds)
     filtered=client.post('/api/discover',json={'players':3,'minutes':15,'materials':['cups','soft ball'],'age_band':'5-8','max_prep_minutes':5,'seated_only':True}).json()
     assert 'seated-kingdom' in [x['id'] for x in filtered]
     assert 'cup-kingdom' not in [x['id'] for x in filtered]

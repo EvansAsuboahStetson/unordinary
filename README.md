@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
-Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
+Open http://127.0.0.1:8080. The app seeds fifty fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
 
 With Docker Compose installed, run `docker compose up --build` and open the same address. Compose builds a web image without FFmpeg and a separate media worker with no network, database mount or administrator credential. Host-only runs do not process uploaded video unless a trusted operator explicitly starts and configures a worker; in-process encoding is test-only. Docker binds host port 8080 to loopback and forwards to container port 8000. The image runs as a non-root user and normalizes copied application permissions so a restrictive host umask cannot prevent Python imports. If a previous image fails with PermissionError on /app/app/main.py, pull the latest main and rebuild with `docker compose up -d --build --force-recreate`. Verify with `curl -fsS http://127.0.0.1:8080/api/health`. Do not remove the database volume.
 
@@ -73,6 +73,10 @@ UNORDINARY_VIDEO_LIBRARY_MIB=1024
 ```
 
 These are logical stored-byte limits, not a cap on physical SQLite/WAL size. The maximum individual upload remains 20 MiB, normalized clip 12 MiB and duration 60 seconds. Values must be whole MiB in 1–10240; household cannot exceed total. Recreate services to apply settings. Do not delete the existing data volume. Use `docker compose ps` to check both services. See [specification and residual risks](docs/VIDEO_ISOLATION.md).
+
+## Expanded editorial catalog (Phase 2.5)
+
+Fifty built-in activities: 15 games, 14 creative challenges, 12 adventures and 9 traditions. Calm experiences span categories. New entries include setup, suggested age bands, seated-play guidance, safety notes and a replay prompt. They reuse the existing six material choices and local category illustrations. Community submissions remain additional and subject to moderation. On restart, the existing additive seed mechanism inserts new IDs without modifying the original nine or existing household records. See [catalog specification](docs/CATALOG_50.md). Editorial guidance is provisional; adult review and real-world pilot testing are still required.
 
 ## What works
 

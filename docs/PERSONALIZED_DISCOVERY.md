@@ -30,3 +30,7 @@ Positive/negative validation; metadata for seeds/old drafts; strict eligibility 
 ## Open decisions and later work
 
 Catalog expansion to 50 is a separate editorial milestone; no additional activity seeds in this release. Formal suitability and accessibility review with adults remains required. The age bands, preparation estimates and seated suggestions are provisional editorial judgments, not validated demand or universally appropriate advice. Future guided creation, Homecoming and Traveling Experiences stay outside scope.
+
+## Phase 2.5 follow-up
+
+The original nine-entry scope above was the Phase 2.1–2.4 baseline. [Catalog expansion](CATALOG_50.md) adds 41 editorial entries using the same eligibility and suitability contracts; no recommendation constraint is relaxed.

@@ -19,7 +19,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python -m pip install -r requirements-dev.txt
       - run: node --check app/static/app.js && node --check app/static/video.js && node --check app/static/admin.js && node --check app/static/dna.js && node --check app/static/account.js && node --check app/static/personalization.js && node --check app/static/household-context.js
-      - run: python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py tests/test_household.py tests/test_personalization.py tests/test_security.py tests/test_media_worker.py
+      - run: python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py tests/test_household.py tests/test_personalization.py tests/test_security.py tests/test_media_worker.py tests/test_catalog.py
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q tests/test_browser.py
 
