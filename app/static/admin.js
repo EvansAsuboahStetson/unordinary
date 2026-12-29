@@ -22,6 +22,9 @@ function render(item){
   card.append(el('p',item.description),el('p',item.category+' · '+item.minutes+' min · '+item.min_players+'–'+item.max_players+' players · '+item.setting,'review-muted'),el('p','Materials: '+(item.materials.join(', ')||'None')),el('h4','Instructions'));
   const steps=el('ol');item.steps.forEach(s=>steps.append(el('li',s)));card.append(steps,el('h4','Safety and supervision'),el('p',item.safety));
 
+  if(item.suitability){
+    const s=item.suitability;card.append(el('h4','Suggested suitability — check during safety review'),el('p','Age groups: '+s.age_bands.join(', ')+' · Setup: '+s.prep_minutes+' min · '+(s.seated?'Seated option':'No seated option declared')),el('p',s.adaptation||'No adaptation notes.'));
+  }else card.append(el('p','Suitability guidance not provided. This activity will not appear in personalized recommendations.','review-muted'));
   if(item.review_reason)card.append(el('p','Latest review note: '+item.review_reason));
   if(item.review_status==='approved'&&!item.published)card.append(el('p','Hidden because an ancestor is unpublished.','review-warning'));
   if(item.flags.length){const warning=el('div',undefined,'review-warning');warning.append(el('h4','Screening suggestions'));const ul=el('ul');item.flags.forEach(s=>ul.append(el('li',s)));warning.append(ul);card.append(warning);}

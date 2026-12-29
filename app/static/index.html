@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><script src="/static/app.js" type="module"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><script src="/static/app.js" type="module"></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="/" aria-label="Unordinary home"><svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="#fa613d" stroke-width="8" d="M20 0v40M0 20h40M6 6l28 28M6 34L34 6"/></svg>unordinary</a>
 <nav aria-label="Main navigation">
 <button data-page="discover" aria-current="page"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2 6-6 2 2-6z"/></svg>Discover</button>
@@ -16,7 +16,27 @@
 <label>People<select name="players"><option value="1">Just me</option><option value="2">2 people</option><option value="3" selected>3 people</option><option value="4">4 people</option><option value="6">6 people</option><option value="8">8 people</option><option value="10">10 people</option></select></label>
 <label>Time<select name="minutes"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
 <label>Setting<select name="setting"><option value="either">Anywhere</option><option value="indoors">Indoors</option><option value="outdoors">Outdoors</option></select></label>
-<label>Mood<select name="mood"><option value="">Any mood</option><option>playful</option><option>creative</option><option>adventurous</option><option>calm</option></select></label></div><details><summary>Materials</summary><fieldset><legend>What do you have?</legend><div class="checks" id="filter-materials"></div></fieldset></details><button type="submit" class="primary">Find my experience →</button> </form></section></div>
+<label>Mood<select name="mood"><option value="">Any mood</option><option>playful</option><option>creative</option><option>adventurous</option><option>calm</option></select></label></div><details id="materials-picker"><summary>Materials</summary><fieldset><legend>What do you have?</legend><div class="checks" id="filter-materials"></div></fieldset></details><details class="suitability-filter"><summary>Suitability (optional)</summary><div class="preference-fields"><label>Suggested age group<select name="age_band"><option value="">Any age group</option><option value="3-4">3–4 years</option><option value="5-8">5–8 years</option><option value="9-12">9–12 years</option><option value="13-17">13–17 years</option><option value="adults">Adults</option></select></label><label>Preparation limit<select name="max_prep_minutes"><option value="">Any preparation</option><option value="0">No preparation</option><option value="5">Up to 5 min</option><option value="10">Up to 10 min</option><option value="20">Up to 20 min</option></select></label></div><label class="preference-inline"><input type="checkbox" name="seated_only">Seated-play option</label></details><button type="submit" class="primary">Find my experience →</button> </form></section></div>
+<section id="personalized-discovery" class="personalized-discovery" aria-label="Your daily experience" hidden>
+  <div class="today-top"><div><p class="eyebrow">A LITTLE ADVENTURE AWAITS</p><h2>Today's experience.</h2></div><button type="button" id="edit-preferences" aria-expanded="false">Personalize</button></div>
+  <div id="today-pick" aria-live="polite"><p>Finding an experience…</p></div>
+  <form id="preferences-form" class="preferences-form" hidden>
+    <h3>Make it yours.</h3><p>Optional household preferences. No names, dates of birth or personal health details. All selected age groups must match suggested suitability.</p>
+    <fieldset><legend>Age groups you play with (optional)</legend><div class="preference-checks"><label><input type="checkbox" name="age_bands" value="3-4">3–4 years</label><label><input type="checkbox" name="age_bands" value="5-8">5–8 years</label><label><input type="checkbox" name="age_bands" value="9-12">9–12 years</label><label><input type="checkbox" name="age_bands" value="13-17">13–17 years</label><label><input type="checkbox" name="age_bands" value="adults">Adults</label></div></fieldset>
+    <div class="preference-fields">
+      <label>Usual group size<input name="players" type="number" min="1" max="20" value="3" required></label>
+      <label>Total time available (minutes)<input name="max_minutes" type="number" min="5" max="120" value="30" required></label>
+      <label>Preferred setting<select name="setting"><option value="either">Anywhere</option><option value="indoors">Indoors</option><option value="outdoors">Outdoors</option></select></label>
+      <label>Maximum preparation (minutes)<input name="max_prep_minutes" type="number" min="0" max="60" value="10" required></label>
+    </div>
+    <fieldset><legend>Materials you have (leave empty for no materials)</legend><div class="preference-checks" id="preference-materials"></div></fieldset>
+    <fieldset><legend>Favorite categories (optional)</legend><div class="preference-checks"><label><input type="checkbox" name="interests" value="game">Physical games</label><label><input type="checkbox" name="interests" value="creative">Creative challenges</label><label><input type="checkbox" name="interests" value="adventure">Adventures</label><label><input type="checkbox" name="interests" value="tradition">Traditions</label></div></fieldset>
+    <label class="preference-inline"><input type="checkbox" name="seated_only">Only experiences with a seated-play option</label>
+    <div class="actions"><button type="submit" class="primary">Save preferences</button><button id="clear-preferences" type="button">Clear preferences</button></div>
+    <p id="preferences-status" role="status"></p>
+  </form>
+  <p id="surprise-preference-note" class="preference-muted" hidden>Surprise me also respects your saved preferences and current Explore results.</p>
+</section>
 <section aria-labelledby="results-title" id="results">
 <div class="section-heading"><h2 id="results-title">Explore activities</h2><span id="result-count" role="status"></span>
 <label class="search-box"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6"/></svg><input type="search" id="activity-search" aria-label="Search activities" placeholder="Search activities or materials" maxlength="100"></label><button type="button" id="reset" class="quiet">See all</button></div>
@@ -106,6 +126,12 @@
           <label>Max players<input name="max_players" type="number" min="1" max="20" value="6" required></label>
         </div>
         <fieldset><legend>Materials</legend><div class="checks" id="submit-materials"></div></fieldset>
+        <details class="creator-suitability"><summary>Suitability and adaptations (optional)</summary><p>Leave everything blank if unsure. A moderator reviews these suggestions before publication. Reassess for each reinvention.</p>
+          <fieldset><legend>Suggested ages</legend><div class="preference-checks"><label><input type="checkbox" name="suitability_age" value="3-4">3–4 years</label><label><input type="checkbox" name="suitability_age" value="5-8">5–8 years</label><label><input type="checkbox" name="suitability_age" value="9-12">9–12 years</label><label><input type="checkbox" name="suitability_age" value="13-17">13–17 years</label><label><input type="checkbox" name="suitability_age" value="adults">Adults</label></div></fieldset>
+          <label>Preparation minutes<input name="suitability_prep" type="number" min="0" max="60" placeholder="e.g. 5"></label>
+          <label class="preference-inline"><input type="checkbox" name="suitability_seated">Has a seated-play option</label>
+          <label>Practical adaptation notes<textarea name="suitability_adaptation" maxlength="300" rows="2" placeholder="How can the adult adapt it?"></textarea></label>
+        </details>
       </section>
       <section class="sheet">
         <h2><span>3</span>How to play</h2>

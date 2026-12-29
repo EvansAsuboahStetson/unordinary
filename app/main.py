@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
-from . import video, moderation, admin, origin, household, ownership
+from . import video, moderation, admin, origin, household, ownership, personalization
 
 STATIC=Path(__file__).parent/'static'
 def create_app(db_path: Path | None = None, *, household_auth: bool | None = None):
@@ -22,7 +22,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
                 if conn.execute('SELECT 1 FROM household').fetchone():
                     raise RuntimeError('Cannot disable household authentication on a database containing household accounts.')
         yield
-    app=FastAPI(title='Unordinary local pilot',version='0.5.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+    app=FastAPI(title='Unordinary local pilot',version='0.6.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     # Local-only authenticated pilot; no public deployment or child accounts.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')
@@ -42,6 +42,12 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     async def not_found(request, exc): return JSONResponse({'detail':'Experience not found'},status_code=404)
     @app.get('/api/health')
     def health(): return {'status':'ok'}
+    @app.get('/api/household/discovery')
+    def personalized(actor=Depends(sessions.require)):return personalization.read(store,actor)
+    @app.put('/api/household/preferences')
+    def preferences(data:personalization.Preferences,actor=Depends(sessions.require)):return personalization.save(store,actor,data)
+    @app.delete('/api/household/preferences')
+    def clear_preferences(actor=Depends(sessions.require)):return personalization.save(store,actor,None)
     @app.get('/api/experiences')
     def catalog(): return store.public()
     @app.post('/api/discover')

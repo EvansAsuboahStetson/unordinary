@@ -44,3 +44,7 @@ Docker smoke run 52454170574 confirmed the file-permission repair allowed Python
 ## Household identity and repeat-play journal (v0.5)
 
 The preceding main commit 26d4727 passed its GitHub Actions workflow. New API tests cover unauthenticated access, account provisioning, separate roles, logout/throttling, cross-household isolation, editorial clips, source media, idempotent repeat sessions and legacy migration without invented play dates. Browser coverage exercises provisioning, sign-in, play logging and sign-out. The previous regression suite uses explicit legacy mode; account tests exercise authenticated mode. Verify this phase's CI before merging.
+
+## Personalized discovery (v0.6)
+
+Specification and acceptance tests precede implementation in the phase branch history. API tests cover auth and privacy, strict eligibility, no match, invalid metadata/preferences, review gating, cross-origin rejection, persistence, completion ranking and legacy compatibility. Browser cases cover preference editing, persistence, no-match behavior, clearing, responsive widths, Today navigation and suitability filter intersection. CI includes the new tests and syntax checks; verify this revision's actual run before merging. Prior main ca9f5c9 passed CI.

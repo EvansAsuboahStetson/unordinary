@@ -13,3 +13,21 @@ SEEDS = [
  item('memory-minute','Memory Minute','Create a small tradition of remembering something good from the day.','tradition','either','calm',5,1,10,[],['Choose a comfortable place to sit.','Think of one small moment you enjoyed today.','Share it if you want, or keep it to yourself.','Choose a time to try the tradition again.'],'Sharing is optional; never pressure someone to disclose private experiences.'),
  item('cardboard-world','Cardboard Worlds','Turn plain cardboard into a miniature imaginary landscape.','creative','indoors','creative',30,1,6,['cardboard','pencils'],['Choose clean, flat pieces of cardboard.','Draw a landscape with paths and buildings.','Arrange the pieces on a table.','Tell a story about the people or creatures who live there.'],'Use pre-cut cardboard; no blades, sharp tools or hot glue needed.'),
 ]
+
+# Provisional editorial guidance, deliberately separate from immutable seed text.
+# Each age band is a suggestion for adult-supervised participation, not a safety certificate.
+def guidance(ages,prep,seated,adaptation):
+    return dict(age_bands=ages,prep_minutes=prep,seated=seated,adaptation=adaptation)
+
+_FAMILY=['5-8','9-12','13-17','adults']
+EDITORIAL_SUITABILITY={
+    'cup-kingdom':guidance(_FAMILY,3,False,'Shorten the rolling distance and use fewer cups. For seated play, choose Seated Kingdom instead.'),
+    'seated-kingdom':guidance(_FAMILY,3,True,'Use a stable table at a comfortable height and place cups within a comfortable reach.'),
+    'invisible-restaurant':guidance(_FAMILY,0,True,'Play around a table; use gestures or short descriptions instead of speaking if preferred.'),
+    'color-safari':guidance(_FAMILY,0,False,'Use a familiar adult-approved area; shorten the search and describe patterns as well as colors.'),
+    'story-circle':guidance(_FAMILY,0,True,'Stay seated and allow players to pass, gesture or offer a single word.'),
+    'paper-city':guidance(_FAMILY,3,True,'Use a reachable work surface; a partner can draw or write dictated ideas.'),
+    'quiet-gallery':guidance(_FAMILY,0,True,'An adult can bring approved objects to the table rather than asking players to move around.'),
+    'memory-minute':guidance(['3-4',*_FAMILY],0,True,'Sit comfortably; use a word, gesture or drawing, and allow everyone to pass.'),
+    'cardboard-world':guidance(_FAMILY,5,True,'An adult prepares flat pre-cut cardboard; arrange it on an accessible table.')
+}
