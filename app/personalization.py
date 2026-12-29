@@ -43,7 +43,7 @@ def result(conn,store,actor):
     items=[store.decode_visible(r) for r in conn.execute('SELECT * FROM visible_experience ORDER BY id')]
     candidates=[a for a in items if eligible(a,prefs)]
     counts={r['experience_id']:r['n'] for r in conn.execute("""SELECT experience_id,count(*) AS n FROM play_session
-        WHERE household_id=? AND outcome='completed' GROUP BY experience_id""",(actor,))}
+        WHERE household_id=? AND outcome='completed' GROUP BY experience_id""",(actor,))} if prefs else {}
     day=datetime.now(timezone.utc).date().isoformat()
     def rank(x):
         interest=bool(prefs and x['category'] in prefs.interests)

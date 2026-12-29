@@ -516,3 +516,62 @@ def test_suitability_filter_intersects_existing_constraints(browser_page):
     expect(p.locator('#cards').get_by_role('heading',name='Cup Kingdom',exact=True)).to_have_count(0)
     p.get_by_role('searchbox',name='Search activities').fill('soft ball')
     expect(p.locator('#cards h3')).to_have_text(['Seated Kingdom'])
+
+
+def test_stale_tab_cannot_save_to_another_household(account_server):
+    password=secrets.token_urlsafe(20)
+    with sync_playwright() as playwright:
+        exe=os.getenv('CHROMIUM_PATH')
+        if not exe and not Path(playwright.chromium.executable_path).is_file():exe=shutil.which('chromium')
+        browser=playwright.chromium.launch(headless=True,**({'executable_path':exe} if exe else {}))
+        try:
+            ctx=browser.new_context(viewport={'width':390,'height':844})
+            api=ctx.request
+            assert api.post(account_server+'/api/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
+            for name in ('stale-first','stale-second'):
+                assert api.post(account_server+'/api/admin/households',data={'username':name,'password':password,'adult_confirmed':True}).ok
+            assert api.post(account_server+'/api/household/login',data={'username':'stale-first','password':password}).ok
+            p=ctx.new_page();p.goto(account_server+'/')
+            expect(p.locator('#household-nav')).to_contain_text('stale-first')
+            p.get_by_role('button',name='Personalize',exact=True).click()
+            prefs=p.locator('#preferences-form')
+            prefs.get_by_label('Usual group size').fill('4')
+            # Change the shared browser cookie through a second view/API context.
+            assert api.post(account_server+'/api/household/login',data={'username':'stale-second','password':password}).ok
+            prefs.get_by_role('button',name='Save preferences').click()
+            expect(p.get_by_role('heading',name='Household changed')).to_be_visible()
+            assert api.get(account_server+'/api/household/discovery').json()['preferences'] is None
+        finally:browser.close()
+
+def test_preference_refresh_during_save_does_not_overwrite_editor(account_server):
+    password=secrets.token_urlsafe(20)
+    with sync_playwright() as playwright:
+        exe=os.getenv('CHROMIUM_PATH')
+        if not exe and not Path(playwright.chromium.executable_path).is_file():exe=shutil.which('chromium')
+        browser=playwright.chromium.launch(headless=True,**({'executable_path':exe} if exe else {}))
+        try:
+            ctx=browser.new_context(viewport={'width':390,'height':844})
+            api=ctx.request
+            assert api.post(account_server+'/api/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
+            assert api.post(account_server+'/api/admin/households',data={'username':'preference-race','password':password,'adult_confirmed':True}).ok
+            assert api.post(account_server+'/api/household/login',data={'username':'preference-race','password':password}).ok
+            p=ctx.new_page();p.goto(account_server+'/')
+            expect(p.locator('#today-pick')).to_contain_text('EDITORIAL PICK')
+            delayed=[]
+            p.route('**/api/household/preferences',lambda route:delayed.append(route))
+            p.get_by_role('button',name='Personalize',exact=True).click()
+            prefs=p.locator('#preferences-form')
+            prefs.get_by_label('Usual group size').fill('4')
+            prefs.get_by_role('button',name='Save preferences').click()
+            expect(prefs.get_by_role('button',name='Save preferences')).to_be_disabled()
+            for _ in range(40):
+                if delayed:break
+                p.wait_for_timeout(25)
+            assert delayed
+            p.get_by_role('button',name='Discover',exact=True).click()
+            expect(p.locator('#cards article').first).to_be_visible()
+            delayed[0].continue_()
+            expect(p.locator('#today-pick')).to_contain_text('PICKED FOR YOUR HOUSEHOLD')
+            expect(prefs).to_be_hidden()
+            assert api.get(account_server+'/api/household/discovery').json()['preferences']['players']==4
+        finally:browser.close()

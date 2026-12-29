@@ -2,12 +2,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 import os
 from fastapi import Depends, FastAPI, Request, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
-from . import video, moderation, admin, origin, household, ownership, personalization
+from . import video, moderation, admin, origin, household, ownership, personalization, security
 
 STATIC=Path(__file__).parent/'static'
 def create_app(db_path: Path | None = None, *, household_auth: bool | None = None):
@@ -22,7 +23,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
                 if conn.execute('SELECT 1 FROM household').fetchone():
                     raise RuntimeError('Cannot disable household authentication on a database containing household accounts.')
         yield
-    app=FastAPI(title='Unordinary local pilot',version='0.6.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+    app=FastAPI(title='Unordinary local pilot',version='0.6.1',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     # Local-only authenticated pilot; no public deployment or child accounts.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')
@@ -38,6 +39,9 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
         response.headers['Referrer-Policy']='no-referrer'
         response.headers['Cache-Control']='no-store'
         return response
+    app.add_middleware(security.BoundedRequestBody)
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request,exc):return security.validation_response(request,exc)
     @app.exception_handler(NotFound)
     async def not_found(request, exc): return JSONResponse({'detail':'Experience not found'},status_code=404)
     @app.get('/api/health')

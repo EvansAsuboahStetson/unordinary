@@ -6,6 +6,9 @@ import json
 import math
 import re
 import subprocess
+import os
+import shutil
+import asyncio
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -15,6 +18,9 @@ from . import moderation, origin, ownership
 MAX_INPUT = 20 * 1024 * 1024
 MAX_CLIP = 12 * 1024 * 1024
 MAX_LIBRARY = 100 * 1024 * 1024
+MAX_HOUSEHOLD_LIBRARY = 25 * 1024 * 1024
+UPLOAD_TIMEOUT = 20
+_UNCHECKED = object()
 MAX_SECONDS = 60
 # Bound simultaneous intake and encoding in this single-process local pilot.
 _slots = BoundedSemaphore(2)
@@ -31,11 +37,18 @@ def initialize(store):
     with store.connection() as conn:
         conn.execute(SCHEMA)
         origin.initialize(conn)
+        conn.execute('''CREATE TABLE IF NOT EXISTS video_generation (
+            experience_id TEXT NOT NULL REFERENCES experience(id) ON DELETE CASCADE,
+            owner_scope TEXT NOT NULL, generation INTEGER NOT NULL,
+            PRIMARY KEY(experience_id,owner_scope))''')
 
 
 def _process(args, timeout):
     try:
-        return subprocess.run(args, check=True, capture_output=True, timeout=timeout).stdout
+        executable=shutil.which(args[0])
+        if executable is None:raise FileNotFoundError(args[0])
+        return subprocess.run([executable,*args[1:]], check=True, capture_output=True, timeout=timeout,
+                              env={'PATH':os.defpath,'LANG':'C.UTF-8','HOME':'/nonexistent'}).stdout
     except FileNotFoundError as exc:
         raise HTTPException(503, 'Video processing is unavailable. Install FFmpeg and ffprobe.') from exc
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
@@ -102,20 +115,43 @@ def _authorize_change(conn,experience_id,actor):
         ownership.require_owner(conn,actor,experience_id)
     return experience
 
-def metadata(store, experience_id, actor=None):
+def _generation_scope(experience,actor):
+    return actor if actor is not None and experience['status']=='editorial' else ''
+
+def _generation(conn,id,experience,actor):
+    scope=_generation_scope(experience,actor)
+    row=conn.execute('SELECT generation FROM video_generation WHERE experience_id=? AND owner_scope=?',(id,scope)).fetchone()
+    return row[0] if row else 0
+
+def _bump_generation(conn,id,experience,actor):
+    scope=_generation_scope(experience,actor)
+    conn.execute("""INSERT INTO video_generation VALUES(?,?,1)
+        ON CONFLICT(experience_id,owner_scope) DO UPDATE SET generation=generation+1""",(id,scope))
+
+def _metadata(conn,experience_id,actor):
+    experience = _experience(conn, experience_id)
+    if actor is not None and experience['status']!='editorial' and not ownership.owns(conn,actor,experience_id):
+        if origin.visible(conn,experience_id) is None:
+            raise HTTPException(404,'Experience not found.')
+        return {'kind':_kind(experience),'visibility':'household_private','video':None,'editable':False,'private_to_other':True}
+    result={'kind': _kind(experience), 'visibility': 'local_only' if actor is None else 'household_private', 'video': origin.clip(conn,experience_id,actor)}
+    if experience['status']=='pending' and moderation.state(conn,experience_id)['review_state'] in ('approved','rejected'):
+        result['editable']=False
+        if actor is not None and result['video'] is not None:result['withdrawable']=True
+    return result
+
+def metadata(store,experience_id,actor=None):
     with store.connection() as conn:
         conn.execute('BEGIN')
-        experience = _experience(conn, experience_id)
-        if actor is not None and experience['status']!='editorial' and not ownership.owns(conn,actor,experience_id):
-            if origin.visible(conn,experience_id) is None:
-                raise HTTPException(404,'Experience not found.')
-            return {'kind':_kind(experience),'visibility':'household_private','video':None,'editable':False,'private_to_other':True}
-        result={'kind': _kind(experience), 'visibility': 'local_only' if actor is None else 'household_private', 'video': origin.clip(conn,experience_id,actor)}
-        if experience['status']=='pending' and moderation.state(conn,experience_id)['review_state'] in ('approved','rejected'):
-            result['editable']=False
-        return result
+        return _metadata(conn,experience_id,actor)
 
-def save(store, experience_id, duration, content, actor=None):
+def upload_snapshot(store,experience_id,actor):
+    with store.connection() as conn:
+        conn.execute('BEGIN')
+        experience=_authorize_change(conn,experience_id,actor)
+        return _metadata(conn,experience_id,actor),_generation(conn,experience_id,experience,actor)
+
+def save(store, experience_id, duration, content, actor=None, *, expected_version=_UNCHECKED, expected_generation=_UNCHECKED):
     with store.connection() as conn:
         conn.execute('BEGIN IMMEDIATE')
         experience=_authorize_change(conn,experience_id,actor)
@@ -124,6 +160,16 @@ def save(store, experience_id, duration, content, actor=None):
         canonical=conn.execute('SELECT coalesce(sum(length(content)),0) FROM video').fetchone()[0]
         trials=conn.execute('SELECT coalesce(sum(length(content)),0) FROM household_trial_video').fetchone()[0]
         previous=origin.clip(conn,experience_id,actor)
+        actual=previous['version_id'] if previous else None
+        if expected_generation is not _UNCHECKED and expected_generation!=_generation(conn,experience_id,experience,actor):
+            raise HTTPException(409,'The video changed during processing. Reload before uploading again.')
+        if expected_version is not _UNCHECKED and expected_version!=actual:
+            raise HTTPException(409,'The video changed during processing. Reload before uploading again.')
+        if actor is not None:
+            own=conn.execute('SELECT coalesce(sum(length(v.content)),0) FROM video v JOIN experience_owner o ON o.experience_id=v.experience_id WHERE o.household_id=?',(actor,)).fetchone()[0]
+            own+=conn.execute('SELECT coalesce(sum(length(content)),0) FROM household_trial_video WHERE household_id=?',(actor,)).fetchone()[0]
+            if own-(previous['size'] if previous else 0)+len(content)>MAX_HOUSEHOLD_LIBRARY:
+                raise HTTPException(507,'This household has reached its private video storage limit.')
         if canonical+trials-(previous['size'] if previous else 0)+len(content)>MAX_LIBRARY:
             raise HTTPException(507,'Local video storage is full. Remove a clip before uploading another.')
         if personal:
@@ -134,6 +180,7 @@ def save(store, experience_id, duration, content, actor=None):
         else:
             conn.execute('INSERT INTO video(experience_id,duration,content) VALUES(?,?,?) ON CONFLICT(experience_id) DO UPDATE SET duration=excluded.duration,content=excluded.content', (experience_id, duration, content))
             origin.new_video_version(conn,experience_id)
+        _bump_generation(conn,experience_id,experience,actor)
     return metadata(store, experience_id,actor)
 
 def playback(content, range_header):
@@ -167,7 +214,7 @@ def router(store,require_actor=lambda:None):
             raise HTTPException(403, 'An adult must confirm the video privacy guidance.')
         if request.headers.get('content-type', '').split(';')[0] not in {'video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'}:
             raise HTTPException(415, 'Upload an MP4, MOV or WebM video.')
-        current=await run_in_threadpool(metadata, store, experience_id,actor)
+        current,generation=await run_in_threadpool(upload_snapshot,store,experience_id,actor)
         if current.get('private_to_other'):
             raise HTTPException(404,'Experience not found in your household.')
         if current.get('editable') is False:
@@ -186,16 +233,21 @@ def router(store,require_actor=lambda:None):
             with TemporaryDirectory(prefix='unordinary-video-') as directory:
                 source, target = Path(directory)/'input', Path(directory)/'output.mp4'
                 total = 0
-                with source.open('wb') as handle:
-                    async for chunk in request.stream():
-                        total += len(chunk)
-                        if total > MAX_INPUT:
-                            raise HTTPException(413, 'Video must be 20 MB or less.')
-                        handle.write(chunk)
+                try:
+                    async with asyncio.timeout(UPLOAD_TIMEOUT):
+                        with source.open('wb') as handle:
+                            async for chunk in request.stream():
+                                total += len(chunk)
+                                if total > MAX_INPUT:
+                                    raise HTTPException(413, 'Video must be 20 MB or less.')
+                                handle.write(chunk)
+                except TimeoutError:
+                    raise HTTPException(408,'Video intake timed out. Try again.')
                 if total == 0:
                     raise HTTPException(422, 'Choose a video first.')
                 duration, content = await run_in_threadpool(normalize, source, target)
-                return await run_in_threadpool(save, store, experience_id, duration, content,actor)
+                expected=current['video']['version_id'] if current['video'] else None
+                return await run_in_threadpool(save, store, experience_id, duration, content,actor,expected_version=expected,expected_generation=generation)
         finally:
             _slots.release()
 
@@ -211,6 +263,15 @@ def router(store,require_actor=lambda:None):
         with store.connection() as conn:
             conn.execute('BEGIN IMMEDIATE')
             experience=_authorize_change(conn,experience_id,actor)
+            _bump_generation(conn,experience_id,experience,actor)
+            if actor is not None and experience['status']=='pending':
+                row=moderation.state(conn,experience_id)
+                if row['review_state'] in ('approved','rejected'):
+                    removed=conn.execute('DELETE FROM video WHERE experience_id=?',(experience_id,))
+                    if removed.rowcount:
+                        moderation.write_state(conn,experience_id,row['review_state'],row['review_reason'],row['review_version']+1)
+                        moderation.log(conn,experience_id,'creator','withdraw_video','Owner withdrew private clip')
+                    return {'deleted':True}
             moderation.before_video_change(conn,experience_id)
             if actor is not None and experience['status']=='editorial':
                 conn.execute('DELETE FROM household_trial_video WHERE household_id=? AND experience_id=?',(actor,experience_id))
