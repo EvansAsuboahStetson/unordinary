@@ -34,7 +34,7 @@ def browser_page(live_server):
 def test_discover_try_save_and_collection(browser_page):
     p=browser_page
     expect(p.get_by_role('heading',name='Cup Kingdom',exact=True)).to_be_visible()
-    p.get_by_label('Time',exact=True).select_option('10');p.get_by_role('button',name='Find my experience').click()
+    p.get_by_role('combobox',name='Time',exact=True).select_option('10');p.get_by_role('button',name='Find my experience').click()
     expect(p.get_by_role('heading',name='The Story Circle')).to_be_visible();expect(p.get_by_role('heading',name='Cup Kingdom',exact=True)).to_have_count(0)
     p.locator('article').filter(has=p.get_by_role('heading',name='The Story Circle')).get_by_role('button').click()
     expect(p.get_by_role('heading',name='The Story Circle')).to_be_visible()
@@ -62,3 +62,66 @@ def test_share_link_and_deep_link(browser_page):
     assert '?experience=cup-kingdom' in p.url
     p.reload()
     expect(p.get_by_role('heading',name='Cup Kingdom',exact=True)).to_be_visible()
+
+
+def test_missing_link_recovers(browser_page, live_server):
+    page = browser_page
+    page.goto(live_server + '?experience=missing')
+    expect(page.get_by_role('alert')).to_contain_text('Experience not found')
+    expect(page.get_by_role('heading', name='Cup Kingdom', exact=True)).to_be_visible()
+    expect(page.locator('#detail')).to_be_hidden()
+    expect(page).to_have_url(live_server + '/')
+
+
+def test_activity_instructions(browser_page):
+    page = browser_page
+    page.set_viewport_size({'width': 1280, 'height': 900})
+    page.locator('article').filter(has=page.get_by_role('heading', name='Cup Kingdom', exact=True)).get_by_role('button').click()
+    detail = page.locator('#detail')
+    expect(detail.get_by_role('heading', name='Cup Kingdom', exact=True)).to_be_visible()
+    expect(detail.locator('ol li').first).to_be_visible()
+    expect(detail.locator('.notice')).to_be_visible()
+    expect(detail.get_by_role('button', name='Back to discovery')).to_be_visible()
+    detail.get_by_role('button', name='Back to discovery').click()
+    expect(page).to_have_url(page.url.split('?')[0])
+    expect(detail).to_be_hidden()
+
+
+def test_late_missing_link_does_not_interrupt_creation(browser_page, live_server):
+    page = browser_page
+    delayed = []
+    page.route('**/api/experiences/missing', lambda route: delayed.append(route))
+    page.route('**/api/experiences/missing/lineage', lambda route: route.fulfill(json=[]))
+    page.goto(live_server + '?experience=missing')
+    expect(page.locator('#detail')).to_be_visible()
+    page.locator('nav [data-page=create]').click()
+    with page.expect_response('**/api/experiences/missing'):
+        delayed[0].fulfill(status=404, json={'detail': 'Experience not found'})
+    page.wait_for_load_state('networkidle')
+    expect(page.locator('#create')).to_be_visible()
+    expect(page.get_by_role('alert')).to_be_hidden()
+
+
+def test_category_and_surprise(browser_page):
+    p = browser_page
+    p.set_viewport_size({'width': 320, 'height': 740})
+    p.get_by_role('button', name='Traditions', exact=True).click()
+    expect(p.locator('#cards article')).to_have_count(1)
+    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    p.get_by_role('button', name='Surprise me').click()
+    expect(p.locator('#detail h1')).to_have_text('Memory Minute')
+    p.get_by_role('button', name='Back to discovery').click()
+    expect(p.locator('#cards article')).to_have_count(1)
+    p.get_by_role('button', name='See all').click()
+    expect(p.locator('#cards article')).to_have_count(9)
+
+
+def test_empty_filters_and_recovery(browser_page):
+    p = browser_page
+    p.get_by_role('button', name='Games', exact=True).click()
+    p.get_by_role('combobox', name='People', exact=True).select_option('1')
+    p.get_by_role('button', name='Find my experience').click()
+    expect(p.get_by_role('button', name='Surprise me')).to_be_disabled()
+    p.get_by_role('button', name='Clear filters').click()
+    expect(p.locator('#cards article')).to_have_count(9)
+    expect(p.get_by_role('button', name='Surprise me')).to_be_enabled()

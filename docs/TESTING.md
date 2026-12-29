@@ -5,10 +5,18 @@
 - 34 passing API/domain and actual HTTP server tests: validation, input ranges, discovery constraints, empty results, seed integrity, persistence, parent attribution, pending visibility, deletion, idempotent saves/completion, concurrency, unknown IDs, origin and host restrictions, headers and static files.
 - JavaScript syntax (`node --check app/static/app.js`) passed.
 
-## Written but blocked in this environment
+## Browser verification
 
-Four Playwright browser journeys: discover/try/save/collection on mobile; remix stays unpublished; desktop keyboard and layout; share/direct link. Local managed Chromium refused navigation with `net::ERR_BLOCKED_BY_ADMINISTRATOR`. No browser checks are skipped in CI. Re-run on a development machine or the supplied GitHub Actions workflow. Browser execution, visual QA, accessibility testing and Docker validation remain release gates.
+At baseline 6cf1233 the full suite here returned 35 passes and three failures. The time selector used an ambiguous label lookup and the activity detail renderer shadowed browser history. A new detail test also failed before the fix.
+
+After the [J0 changes](JOURNEY.md), Python 3.13 and the installed Chromium headless shell via CHROMIUM_PATH ran all 41 tests successfully. Seven browser cases cover mobile discovery and collection, pending remix isolation, keyboard layout, direct links, missing links, desktop instructions and delayed error recovery. Starlette emitted one AnyIO deprecation warning.
+
+These results are local. CI, Docker, full accessibility, visual review and independent security and safeguarding reviews remain unverified. J1 and J2 are proposals.
 
 ## Review checklist (adapted from Software Development plugin)
 
 Review invalid/missing inputs, errors and atomic writes; require tests for success and failure, and passing CI. Escape user text and prevent unsafe HTML; check keyboard/focus/labels; parameterize DB queries; minimize personal data, ensure deletion; authorize every endpoint once networked; prevent races and duplicate writes; protect secrets; assess indexes and pagination; handle errors, awaits and nulls; verify rollback/monitoring/docs. Before production require independent security and privacy review. Do not merge a claimed production release with these outstanding gates.
+
+## Interface revision
+
+The [interface spec](INTERFACE.md) adds two browser tests for category selection, surprise, back navigation, empty states and recovery. Run the full suite with the browser installed. The 41-test result above refers to the earlier navigation revision.

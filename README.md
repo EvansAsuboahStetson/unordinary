@@ -40,7 +40,7 @@ node --check app/static/app.js
 
 For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py`.
 
-Verification in this environment: **34 tests passed** (API, validation, persistence, concurrency, actual HTTP server); JavaScript syntax check passed. Four Playwright tests were attempted, but the managed browser blocked localhost navigation (`ERR_BLOCKED_BY_ADMINISTRATOR`) before any browser assertions ran. The browser tests remain enabled in CI and are not claimed to have passed. No full WCAG audit, security audit, Docker build or production deployment was performed.
+Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tests passed including nine browser journeys. JavaScript syntax passed. See [verification limits](docs/TESTING.md) for remaining gates.
 
 ## Engineering notes
 
