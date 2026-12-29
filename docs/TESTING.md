@@ -52,3 +52,7 @@ Specification and acceptance tests precede implementation in the phase branch hi
 ## Local hardening
 
 New synthetic API cases test stale browser context, bounded declared/chunked bodies, credential redaction, scoped quotas, reviewed media withdrawal, stale media writes, versioned browser playback and independent login buckets. Browser cases test account switching and saving preferences while Discover refreshes. Existing test suite and Docker smoke checks remain enabled. The author used Code Review and Vibe Code Security Reviewer; independent review and new CI evidence are outstanding. See LOCAL_HARDENING.md for residual deployment risks.
+
+## Isolated media worker (v0.6.2)
+
+New worker protocol tests cover valid FFmpeg normalization, invalid input, malformed/oversized/truncated output and unavailable worker without fallback, and configurable storage bounds. The separate `isolated-media-smoke` CI job uses a disposable Compose project to verify actual container controls and an authenticated synthetic upload, worker outage preservation, playback and deletion. It deletes only its CI project's volumes. Never use that smoke script against an existing local workspace. Legacy host tests opt into the in-process codec explicitly; Compose does not. Confirm fresh CI on the exact revision before declaring isolation verified.

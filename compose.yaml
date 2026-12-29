@@ -1,12 +1,61 @@
 services:
+  media-worker:
+    build:
+      context: .
+      target: media-worker
+    network_mode: none
+    read_only: true
+    user: '10002:10001'
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 768m
+    cpus: 1.5
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    volumes:
+      - type: volume
+        source: unordinary-media-socket
+        target: /run/unordinary-media
+        volume:
+          nocopy: true
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import os, stat; assert stat.S_ISSOCK(os.stat("/run/unordinary-media/worker.sock").st_mode)']
+      interval: 3s
+      timeout: 2s
+      retries: 10
   unordinary:
-    build: .
+    build:
+      context: .
+      target: web
     ports:
       - '127.0.0.1:8080:8000'
     volumes:
       - unordinary-data:/data
+      - type: volume
+        source: unordinary-media-socket
+        target: /run/unordinary-media
+        read_only: true
+        volume:
+          nocopy: true
     environment:
       UNORDINARY_ADMIN_PASSWORD: ${UNORDINARY_ADMIN_PASSWORD:-}
+      UNORDINARY_MEDIA_SOCKET: /run/unordinary-media/worker.sock
+      UNORDINARY_VIDEO_HOUSEHOLD_MIB: ${UNORDINARY_VIDEO_HOUSEHOLD_MIB:-100}
+      UNORDINARY_VIDEO_LIBRARY_MIB: ${UNORDINARY_VIDEO_LIBRARY_MIB:-1024}
+    depends_on:
+      media-worker:
+        condition: service_healthy
     init: true
 volumes:
   unordinary-data:
+  unordinary-media-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: 'size=4m,uid=10002,gid=10001,mode=0770,nosuid,nodev,noexec'

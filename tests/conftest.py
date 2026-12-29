@@ -8,4 +8,8 @@ import pytest
 def legacy_pilot_for_existing_tests():
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv('UNORDINARY_HOUSEHOLD_AUTH','0')
+        patch.delenv('UNORDINARY_MEDIA_SOCKET',raising=False)
+        patch.setenv('UNORDINARY_TEST_IN_PROCESS_VIDEO','1')
+        patch.delenv('UNORDINARY_VIDEO_HOUSEHOLD_MIB',raising=False)
+        patch.delenv('UNORDINARY_VIDEO_LIBRARY_MIB',raising=False)
         yield

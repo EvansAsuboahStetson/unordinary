@@ -5,7 +5,7 @@
 - Editorial experience: attach an optional local "We tried it" clip.
 - Pending original: attach a "Show how it works" clip after saving the draft.
 - Pending remix: attach a "Show your reinvention" clip while preserving the original ancestry.
-- View, replace or remove one clip per experience. Pending deletion cascades to its clip. Failed encoding does not overwrite a saved clip. Clip replacement or deletion increments the review version; approved and rejected clips are locked. An administrator must unpublish an approved activity before changing its clip and re-reviewing it.
+- View, replace or remove one clip per experience. Pending deletion cascades to its clip. Failed encoding does not overwrite a saved clip. Clip replacement or deletion increments the review version; replacement of approved and rejected clips is locked. An owner can immediately withdraw a private reviewed clip; an administrator must unpublish an approved activity before replacement and re-review.
 - Retain written instructions and safety notes. No autoplay, feed, rankings, public clip links or recordings of children's identifying details. Adult confirmation is procedural, not identity verification.
 
 ## Create and remix form lifecycle
@@ -25,7 +25,7 @@ Content stays out of discovery, public detail and lineage responses. In default 
 
 ## Engineering boundaries
 
-Use FFmpeg/ffprobe locally with demuxer and protocol restrictions, timeouts, two processing slots, bounded input, dimensions and output; save normalized bytes atomically in SQLite. Quota checks run in the write transaction. Database deletion is logical deletion, not forensic erasure of backups or free pages. Existing Docker volume persists clips. Encoding is request-scoped; no distributed queue yet. For production, require authenticated household-scoped authorization, direct object storage uploads to quarantine, sandboxed workers and strict quotas, content review, consent/withdrawal, retention/deletion processes, audited publishing, and operational monitoring. Do not expose raw uploads or allow child DMs.
+In Docker Compose, a dedicated non-networked media worker runs FFmpeg/ffprobe with demuxer and protocol restrictions, timeouts, bounded input, dimensions and output. The web service sends bounded raw bytes over a Unix socket, holds at most two upload slots, and saves normalized bytes atomically in SQLite. No fallback to local parsing if the worker is down. See [video isolation](VIDEO_ISOLATION.md). Quota checks run in the write transaction: 100 MiB per household and 1024 MiB combined by default, configurable by local environment. The 20 MiB input, 12 MiB processed clip and 60-second limits are unchanged. Database deletion is logical deletion, not forensic erasure of backups or free pages. Existing Docker volume persists clips. Encoding is request-scoped; no distributed queue yet. For production, require authenticated household-scoped authorization, direct object storage uploads to quarantine, sandboxed workers and strict quotas, content review, consent/withdrawal, retention/deletion processes, audited publishing, and operational monitoring. Do not expose raw uploads or allow child DMs.
 
 ## Deferred
 

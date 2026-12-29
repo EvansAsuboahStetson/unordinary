@@ -2,8 +2,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
-import json
-import math
 import re
 import subprocess
 import os
@@ -13,15 +11,17 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
-from . import moderation, origin, ownership
+from . import moderation, origin, ownership, media_protocol
+# Imported for explicit host test mode; the web image contains no codec executables.
+from .media_codec import _process, _probe, normalize
 
-MAX_INPUT = 20 * 1024 * 1024
-MAX_CLIP = 12 * 1024 * 1024
-MAX_LIBRARY = 100 * 1024 * 1024
-MAX_HOUSEHOLD_LIBRARY = 25 * 1024 * 1024
+MAX_INPUT = media_protocol.MAX_INPUT
+MAX_CLIP = media_protocol.MAX_CLIP
+MAX_LIBRARY = 1024 * 1024 * 1024
+MAX_HOUSEHOLD_LIBRARY = 100 * 1024 * 1024
 UPLOAD_TIMEOUT = 20
 _UNCHECKED = object()
-MAX_SECONDS = 60
+MAX_SECONDS = media_protocol.MAX_SECONDS
 # Bound simultaneous intake and encoding in this single-process local pilot.
 _slots = BoundedSemaphore(2)
 SCHEMA = """
@@ -33,7 +33,33 @@ CREATE TABLE IF NOT EXISTS video (
 """
 
 
+def library_limits():
+    """Logical stored bytes; no truncation or destructive migration."""
+    def configured(name,default):
+        value=os.getenv(name)
+        if value is None:return default
+        if not re.fullmatch(r'[0-9]{1,5}',value) or not 1<=int(value)<=10240:
+            raise ValueError(name+' must be an integer between 1 and 10240 MiB.')
+        return int(value)*1024**2
+    household=configured('UNORDINARY_VIDEO_HOUSEHOLD_MIB',MAX_HOUSEHOLD_LIBRARY)
+    total=configured('UNORDINARY_VIDEO_LIBRARY_MIB',MAX_LIBRARY)
+    if household>total and (os.getenv('UNORDINARY_VIDEO_HOUSEHOLD_MIB') is not None or os.getenv('UNORDINARY_VIDEO_LIBRARY_MIB') is not None):
+        raise ValueError('Household video storage cannot exceed total video storage.')
+    return household,total
+
+def process_upload(source,target):
+    path=os.getenv('UNORDINARY_MEDIA_SOCKET')
+    if path:
+        # A configured but unavailable worker MUST NOT trigger a local fallback.
+        with source.open('rb') as handle:
+            raw=handle.read(MAX_INPUT+1)
+        return media_protocol.transcode(path,raw)
+    if os.getenv('UNORDINARY_TEST_IN_PROCESS_VIDEO')=='1':
+        return normalize(source,target)
+    raise HTTPException(503,'Video processing is unavailable. Start the isolated media worker.')
+
 def initialize(store):
+    library_limits()
     with store.connection() as conn:
         conn.execute(SCHEMA)
         origin.initialize(conn)
@@ -41,59 +67,6 @@ def initialize(store):
             experience_id TEXT NOT NULL REFERENCES experience(id) ON DELETE CASCADE,
             owner_scope TEXT NOT NULL, generation INTEGER NOT NULL,
             PRIMARY KEY(experience_id,owner_scope))''')
-
-
-def _process(args, timeout):
-    try:
-        executable=shutil.which(args[0])
-        if executable is None:raise FileNotFoundError(args[0])
-        return subprocess.run([executable,*args[1:]], check=True, capture_output=True, timeout=timeout,
-                              env={'PATH':os.defpath,'LANG':'C.UTF-8','HOME':'/nonexistent'}).stdout
-    except FileNotFoundError as exc:
-        raise HTTPException(503, 'Video processing is unavailable. Install FFmpeg and ffprobe.') from exc
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-        raise HTTPException(422, 'Could not process this video. Try another short MP4, MOV or WebM clip.') from exc
-
-
-def _probe(path):
-    try:
-        info = json.loads(_process([
-            'ffprobe', '-v', 'error', '-max_alloc', '134217728',
-            '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm',
-            '-show_entries', 'format=duration:stream=codec_type,width,height:stream_disposition=attached_pic',
-            '-of', 'json', str(path)], 10))
-        duration = float(info['format']['duration'])
-        streams = [s for s in info['streams'] if s['codec_type'] == 'video' and not s.get('disposition', {}).get('attached_pic')]
-        if len(streams) != 1 or not math.isfinite(duration):
-            raise ValueError('Invalid streams')
-        w, h = streams[0]['width'], streams[0]['height']
-        if not (2 <= w <= 4096 and 2 <= h <= 4096):
-            raise ValueError('Unsupported dimensions')
-        return duration
-    except (KeyError, ValueError, TypeError) as exc:
-        raise HTTPException(422, 'Choose a playable video with one video track, up to 4K.') from exc
-
-
-def normalize(source, target):
-    duration = _probe(source)
-    if not 1 <= duration <= MAX_SECONDS:
-        raise HTTPException(422, 'Choose a clip between 1 and 60 seconds.')
-    _process([
-        'ffmpeg', '-nostdin', '-v', 'error', '-max_alloc', '134217728',
-        '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm',
-        '-threads', '1', '-i', str(source), '-map', '0:V:0', '-an', '-sn', '-dn',
-        '-map_metadata', '-1', '-map_chapters', '-1', '-filter_threads', '1',
-        '-vf', "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
-        '-r', '24', '-c:v', 'libx264', '-threads', '1', '-preset', 'fast', '-crf', '26',
-        '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-t', '60', '-fs', str(MAX_CLIP),
-        '-f', 'mp4', str(target)], 60)
-    size = target.stat().st_size
-    if not 0 < size <= MAX_CLIP:
-        raise HTTPException(422, 'Processed clip is too large. Try a shorter clip.')
-    encoded_duration = _probe(target)
-    if not 0 < encoded_duration <= 60.1 or abs(encoded_duration - duration) > 0.5:
-        raise HTTPException(422, 'The entire clip could not be processed. Try a shorter clip.')
-    return round(encoded_duration, 3), target.read_bytes()
 
 
 def _experience(conn, experience_id):
@@ -157,6 +130,7 @@ def save(store, experience_id, duration, content, actor=None, *, expected_versio
         experience=_authorize_change(conn,experience_id,actor)
         personal=actor is not None and experience['status']=='editorial'
         moderation.before_video_change(conn,experience_id)
+        household_limit,library_limit=library_limits()
         canonical=conn.execute('SELECT coalesce(sum(length(content)),0) FROM video').fetchone()[0]
         trials=conn.execute('SELECT coalesce(sum(length(content)),0) FROM household_trial_video').fetchone()[0]
         previous=origin.clip(conn,experience_id,actor)
@@ -168,9 +142,9 @@ def save(store, experience_id, duration, content, actor=None, *, expected_versio
         if actor is not None:
             own=conn.execute('SELECT coalesce(sum(length(v.content)),0) FROM video v JOIN experience_owner o ON o.experience_id=v.experience_id WHERE o.household_id=?',(actor,)).fetchone()[0]
             own+=conn.execute('SELECT coalesce(sum(length(content)),0) FROM household_trial_video WHERE household_id=?',(actor,)).fetchone()[0]
-            if own-(previous['size'] if previous else 0)+len(content)>MAX_HOUSEHOLD_LIBRARY:
+            if own-(previous['size'] if previous else 0)+len(content)>household_limit:
                 raise HTTPException(507,'This household has reached its private video storage limit.')
-        if canonical+trials-(previous['size'] if previous else 0)+len(content)>MAX_LIBRARY:
+        if canonical+trials-(previous['size'] if previous else 0)+len(content)>library_limit:
             raise HTTPException(507,'Local video storage is full. Remove a clip before uploading another.')
         if personal:
             conn.execute("""INSERT INTO household_trial_video(household_id,experience_id,version_id,duration,content)
@@ -245,7 +219,7 @@ def router(store,require_actor=lambda:None):
                     raise HTTPException(408,'Video intake timed out. Try again.')
                 if total == 0:
                     raise HTTPException(422, 'Choose a video first.')
-                duration, content = await run_in_threadpool(normalize, source, target)
+                duration, content = await run_in_threadpool(process_upload, source, target)
                 expected=current['video']['version_id'] if current['video'] else None
                 return await run_in_threadpool(save, store, experience_id, duration, content,actor,expected_version=expected,expected_generation=generation)
         finally:

@@ -4,7 +4,7 @@ A working mobile-first **local pilot** of a real-world activity discovery and re
 
 ## Run locally
 
-Requires Python 3.13, FFmpeg (including ffprobe), and a browser. On macOS install FFmpeg with `brew install ffmpeg`, or use Docker which installs it automatically. From this directory:
+Docker Compose is the recommended local development path because it isolates media parsing. For Python 3.13 host development without video uploads, run from this directory:
 
 ```sh
 python -m venv .venv
@@ -15,7 +15,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 
 Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
 
-Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. Docker binds host port 8080 to loopback and forwards to container port 8000. The image runs as a non-root user and normalizes copied application permissions so a restrictive host umask cannot prevent Python imports. If a previous image fails with PermissionError on /app/app/main.py, pull the latest main and rebuild with `docker compose up -d --build --force-recreate`. Verify with `curl -fsS http://127.0.0.1:8080/api/health`. Do not remove the database volume.
+With Docker Compose installed, run `docker compose up --build` and open the same address. Compose builds a web image without FFmpeg and a separate media worker with no network, database mount or administrator credential. Host-only runs do not process uploaded video unless a trusted operator explicitly starts and configures a worker; in-process encoding is test-only. Docker binds host port 8080 to loopback and forwards to container port 8000. The image runs as a non-root user and normalizes copied application permissions so a restrictive host umask cannot prevent Python imports. If a previous image fails with PermissionError on /app/app/main.py, pull the latest main and rebuild with `docker compose up -d --build --force-recreate`. Verify with `curl -fsS http://127.0.0.1:8080/api/health`. Do not remove the database volume.
 
 **Do not expose this pilot to other users or the public internet.** The default adult-managed local pilot separates private creator workspaces with household sign-in and ownership checks. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
 
@@ -60,6 +60,19 @@ See [personalized discovery specification](docs/PERSONALIZED_DISCOVERY.md). Cata
 ## Local security hardening (v0.6.1)
 
 The local pilot now binds browser private API requests to the household initially displayed, bounds small API bodies and upload intake, limits per-household submissions/play records/video storage, and redacts validation input. Owners can withdraw a reviewed clip without changing its approved text; replacement remains locked. Existing account and catalog data are preserved. See [scope and residual risks](docs/LOCAL_HARDENING.md). Full media-parser isolation, HTTPS hostname isolation, production identity/MFA, retention and data export/deletion are still release gates.
+
+## Isolated media processing (v0.6.2)
+
+The existing `unordinary-data` Docker volume remains the source of truth, including previously uploaded clips. No migration or deletion is needed. The web service communicates with a restricted non-networked worker via a private Unix-domain socket. If the worker is unavailable, uploads fail without replacing stored clips; viewing and withdrawal continue.
+
+Optional local settings in `.env`:
+
+```dotenv
+UNORDINARY_VIDEO_HOUSEHOLD_MIB=100
+UNORDINARY_VIDEO_LIBRARY_MIB=1024
+```
+
+These are logical stored-byte limits, not a cap on physical SQLite/WAL size. The maximum individual upload remains 20 MiB, normalized clip 12 MiB and duration 60 seconds. Values must be whole MiB in 1–10240; household cannot exceed total. Recreate services to apply settings. Do not delete the existing data volume. Use `docker compose ps` to check both services. See [specification and residual risks](docs/VIDEO_ISOLATION.md).
 
 ## What works
 
