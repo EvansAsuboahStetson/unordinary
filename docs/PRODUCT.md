@@ -1,0 +1,21 @@
+# Product scope: v0.1 local pilot
+
+Unordinary gives people something to do, not something to watch. Start with family-friendly activities, primarily physical games, with adventures, creative challenges and traditions as adjacent categories. A parent opens the app, chooses constraints, reads an experience, tries it offline and optionally adapts it. A remix is a new creation with a preserved parent, not an overwrite. No engagement streaks or public rankings.
+
+## Acceptance criteria
+
+| Story | Acceptance |
+|---|---|
+| Discover an activity | Only activities fitting all selected constraints appear; empty results have a recovery path. |
+| Try an activity | Show steps, materials, time and safety notes; record completion once per local workspace. |
+| Save an activity | Save/remove repeatedly without duplicate records; persist across restarts. |
+| Create | Require valid title, instructions, safe-use notes and coherent player bounds; new items remain pending. |
+| Remix | Preserve parent and change note; never overwrite original; pending items remain outside public catalog and lineage. |
+| Review local submissions | List pending entries; allow discard; editorial entries cannot be discarded. |
+| Share | Show direct URL for an editorial experience; link reload resolves it. Local URL is not globally reachable. |
+
+## Next gates
+
+First evaluate voluntary repeat offline play and parent workload with adult-managed pilots. Before any networked beta: implement authenticated household isolation, consent and age-appropriate flows, moderation including activity-specific safety review, deletion/export controls, incident response and independent privacy/legal review. After proving the core loop, explore reviewed community publication, branching DNA, permissions, international experience passport and optional scheduled Homecomings. No fabricated participation, country counts or engagement metrics. Production rollout and payment features are out of scope.
+
+Open decisions: final brand name and clearance, native iOS vs web, authentication vendor, deployment provider, languages, legal jurisdictions, pilot recruitment and business model. No real demand data yet.
