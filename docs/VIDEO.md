@@ -8,6 +8,10 @@
 - View, replace or remove one clip per experience. Pending deletion cascades to its clip. Failed encoding does not overwrite a saved clip.
 - Retain written instructions and safety notes. No autoplay, feed, rankings, public clip links or recordings of children's identifying details. Adult confirmation is procedural, not identity verification.
 
+## Create and remix form lifecycle
+
+Saving text creates a private draft once. The optional clip is processed separately. During submission, controls are temporarily disabled to prevent losing in-flight edits. After success the submitted values remain visible, including the live preview; the form is a read-only receipt, not an editor for saved drafts. After a clip failure, the saved text stays locked and the file picker remains available. Retry uses the existing draft ID instead of creating another experience. Explicitly choosing Create another experience clears the receipt. Navigating away or reloading may clear the in-memory form; saved submissions remain in My collection. This does not provide unsaved draft recovery after reload or an editing API.
+
 ## Local API
 
 | Method | Route | Behavior |

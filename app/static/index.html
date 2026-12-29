@@ -117,7 +117,11 @@
       </section>
       <p class="work-note">Adults only. Leave out names, addresses, contact details and anything that could identify a child.</p>
       <button class="primary" type="submit">Submit for review →</button>
-      <p role="status" id="submit-status"></p>
+      <p role="status" id="submit-status" tabindex="-1"></p>
+      <div class="actions" aria-label="Saved experience actions">
+        <button type="button" id="view-submission" hidden>View saved experiences</button>
+        <button type="button" id="start-another" hidden>Create another experience</button>
+      </div>
     </form>
     <div id="draft-video"></div>
     </div>

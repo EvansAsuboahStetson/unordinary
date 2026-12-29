@@ -1,4 +1,4 @@
-import os, socket, subprocess, sys, time, shutil, urllib.request
+import os, socket, subprocess, sys, time, shutil, urllib.request, re
 from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright, expect
@@ -141,7 +141,14 @@ def test_video_upload_in_create_form(browser_page,tmp_path):
     p.get_by_role('button',name='Submit for review').click()
     expect(p.locator('#submit-status')).to_contain_text('Saved for review with your private video',timeout=90000)
     expect(p.locator('#draft-video video')).to_be_visible(timeout=10000)
-    p.get_by_role('button',name='My collection').click()
+    expect(p.get_by_label('Experience name')).to_have_value('Video workshop test')
+    expect(p.get_by_label('Describe it')).to_have_value('A simple activity to demonstrate our new game.')
+    expect(p.get_by_label('Instructions (one step per line)')).to_have_value('Choose a place to play.\nTake turns playing the game.')
+    expect(p.get_by_label('Safety and supervision notes')).to_have_value('Adult supervision is required.')
+    expect(p.locator('#preview-title')).to_have_text('Video workshop test')
+    expect(p.get_by_label('Experience name')).to_be_disabled()
+    expect(p.get_by_role('button',name='Submit for review')).to_be_hidden()
+    p.get_by_role('button',name='My collection',exact=True).click()
     card=p.locator('article').filter(has=p.get_by_role('heading',name='Video workshop test'))
     card.get_by_role('button',name='Video demonstration').click()
     expect(card.locator('video')).to_be_visible(timeout=10000)
@@ -179,3 +186,65 @@ def test_workshop_link(browser_page, live_server):
     expect(p).to_have_url(live_server + '/?create')
     p.locator('nav [data-page=discover]').click()
     expect(p).to_have_url(live_server + '/')
+
+
+def fill_video_recovery_form(p, title):
+    p.locator('nav [data-page=create]').click()
+    p.get_by_label('Experience name').fill(title)
+    p.get_by_label('Describe it').fill('A simple activity to demonstrate our new game.')
+    p.get_by_label('Instructions (one step per line)').fill('Choose a place to play.\nTake turns playing the game.')
+    p.get_by_label('Safety and supervision notes').fill('Adult supervision is required.')
+    p.locator('#submission [name=minutes]').fill('25')
+    p.locator('#submission [name=setting]').select_option('indoors')
+    p.locator('#submission [name=materials][value=paper]').check()
+
+
+def test_video_failure_keeps_form_and_retries_same_draft(browser_page, tmp_path, live_server):
+    p=browser_page
+    title='Keep my video details'
+    fill_video_recovery_form(p,title)
+    clip=tmp_path/'retry.mp4'
+    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=blue:s=64x64:r=24','-t','2','-c:v','libx264','-pix_fmt','yuv420p',str(clip)],check=True)
+    p.get_by_label('Choose an optional video').set_input_files(str(clip))
+    p.locator('#create-video-consent').check()
+    failed=[]
+    def fail_first(route):
+        if route.request.method=='PUT' and not failed:
+            failed.append(route.request.url)
+            route.fulfill(status=422,json={'detail':'Test processing failure'})
+        else:
+            route.continue_()
+    p.route('**/api/local/videos/*',fail_first)
+    p.get_by_role('button',name='Submit for review').click()
+    expect(p.locator('#submit-status')).to_contain_text('Video not saved: Test processing failure')
+    expect(p.get_by_label('Experience name')).to_have_value(title)
+    expect(p.locator('#submission [name=minutes]')).to_have_value('25')
+    expect(p.locator('#submission [name=setting]')).to_have_value('indoors')
+    expect(p.locator('#submission [name=materials][value=paper]')).to_be_checked()
+    expect(p.locator('#create-video-file')).to_have_value(re.compile(r'retry\.mp4$'))
+    before=[x for x in p.request.get(live_server+'/api/workshop').json()['pending'] if x['title']==title]
+    assert len(before)==1
+    p.get_by_role('button',name='Retry video upload').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review with your private video',timeout=90000)
+    expect(p.locator('#draft-video video')).to_be_visible(timeout=10000)
+    after=[x for x in p.request.get(live_server+'/api/workshop').json()['pending'] if x['title']==title]
+    assert [x['id'] for x in before]==[x['id'] for x in after]
+    expect(p.get_by_label('Experience name')).to_have_value(title)
+    p.get_by_role('button',name='Create another experience').click()
+    expect(p.get_by_label('Experience name')).to_have_value('')
+    expect(p.get_by_label('Experience name')).to_be_enabled()
+    expect(p.locator('#create-video-file')).to_have_value('')
+    expect(p.get_by_role('button',name='Submit for review')).to_be_visible()
+
+
+def test_text_only_submission_preserves_form_until_new_creation(browser_page):
+    p=browser_page
+    fill_video_recovery_form(p,'Text only receipt')
+    p.get_by_role('button',name='Submit for review').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review')
+    expect(p.get_by_label('Experience name')).to_have_value('Text only receipt')
+    expect(p.get_by_label('Experience name')).to_be_disabled()
+    expect(p.get_by_role('button',name='Submit for review')).to_be_hidden()
+    p.get_by_role('button',name='Create another experience').click()
+    expect(p.get_by_label('Experience name')).to_have_value('')
+    expect(p.get_by_label('Experience name')).to_be_enabled()

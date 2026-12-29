@@ -88,6 +88,7 @@ async function detail(id){const seq=show('detail');$('#detail').replaceChildren(
   const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>openCreate(x)),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),videoPanel(x),node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,share,status);
   const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Editorial example history. New submissions stay private pending review.'));const ul=node('ul');for(const v of line){const li=node('li');li.append(button(v.title,()=>detail(v.id),'quiet'),node('p',v.change_note||'Original experience'));ul.append(li);}lineage.append(ul);body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);}
 const editor = $('#submission');
+let savedDraft = null, videoNeedsRetry = false, creationBusy = false;
 const wideWorkshop = matchMedia('(min-width: 901px)');
 function setPreviewLayout() {
   $('#card-preview').open = wideWorkshop.matches;
@@ -125,10 +126,14 @@ editor.addEventListener('input', updatePreview);
 editor.addEventListener('reset', () => queueMicrotask(updatePreview));
 
 function openCreate(x=null) {
+  if (creationBusy) return;
+  savedDraft = null;
+  videoNeedsRetry = false;
   parent = x?.id || null;
   show('create');
   if (!x) history.replaceState(null, '', location.pathname+'?create');
   editor.reset();
+  syncCreationControls();
   setPreviewLayout();
   $('#draft-video').replaceChildren();
   $('#submit-status').textContent = '';
@@ -156,6 +161,7 @@ function checkCreateVideo(){
   if(file){try{validateVideo(file,true);}catch(e){error=e.message;}}
   createVideoFile.setCustomValidity(error);
   createVideoNote.textContent=error||(file?file.name+' · ready to attach':'');
+  syncCreationControls();
 }
 createVideoFile.addEventListener('change',checkCreateVideo);
 $('#clear-video').addEventListener('click', () => {
@@ -164,30 +170,64 @@ $('#clear-video').addEventListener('click', () => {
   createVideoFile.focus();
 });
 $('#submission').addEventListener('reset',()=>{$('#clear-video').hidden=true;createVideoConsent.required=false;createVideoFile.setCustomValidity('');createVideoNote.textContent='';});
+// The text submission and its optional clip have separate server lifecycles.
+// Keep the submitted form as a receipt; a video retry must never POST another draft.
+function syncCreationControls() {
+  const finished = !!savedDraft && !videoNeedsRetry;
+  for (const control of editor.querySelectorAll('input, textarea, select')) {
+    const isVideo = control === createVideoFile || control === createVideoConsent;
+    control.disabled = creationBusy || (!!savedDraft && (!isVideo || finished));
+  }
+  $('#clear-video').disabled = creationBusy || finished;
+  const submit = editor.querySelector('[type=submit]');
+  submit.hidden = finished;
+  submit.disabled = creationBusy || (!!savedDraft && videoNeedsRetry && !createVideoFile.files.length);
+  submit.textContent = creationBusy ? 'Saving…' : videoNeedsRetry ? 'Retry video upload' : 'Submit for review →';
+  $('#start-another').hidden = !savedDraft;
+  $('#start-another').disabled = creationBusy;
+  $('#view-submission').hidden = !savedDraft;
+  $('#view-submission').disabled = creationBusy;
+  for (const button of document.querySelectorAll('nav button')) button.disabled = creationBusy;
+}
+$('#start-another').addEventListener('click',()=>openCreate());
+$('#view-submission').addEventListener('click',()=>guard(workshop));
 $('#submission').addEventListener('submit',e=>{
-  e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]');
-  if(b.disabled)return;
-  const file=createVideoFile.files[0],confirmed=createVideoConsent.checked,seq=navigation,source=parent,payload=formData(f);
+  e.preventDefault();
+  if(creationBusy || (savedDraft && !videoNeedsRetry))return;
+  const f=e.currentTarget;
+  const file=createVideoFile.files[0],confirmed=createVideoConsent.checked;
+  const seq=navigation,source=parent;
+  // Read the editable fields before disabling them; retries do not use FormData.
+  const payload=savedDraft ? null : formData(f);
   guard(async()=>{
-    b.disabled=true;const message=$('#submit-status');message.textContent='Saving…';message.className='';
+    creationBusy=true;syncCreationControls();
+    const message=$('#submit-status');message.textContent='Saving…';message.className='';
     try{
       if(file)validateVideo(file,confirmed);
-      const draft=await request(source?'/experiences/'+source+'/remix':'/experiences','POST',payload);
-      let uploadError=null;
-      if(file){
-        if(seq===navigation)message.textContent='Experience saved. Processing your video…';
-        try{await uploadVideo(draft.id,file,confirmed);}catch(error){uploadError=error;}
+      if(videoNeedsRetry && !file)throw new Error('Choose a video to retry, or open My collection to keep the saved experience without one.');
+      if(!savedDraft){
+        savedDraft=await request(source?'/experiences/'+source+'/remix':'/experiences','POST',payload);
       }
+      if(file){
+        videoNeedsRetry=true;
+        if(seq===navigation)message.textContent='Experience saved. Processing your video…';
+        await uploadVideo(savedDraft.id,file,confirmed);
+      }
+      videoNeedsRetry=false;
       if(seq===navigation){
-        f.reset();
-        message.textContent=uploadError?'Saved for review. Video not saved: '+uploadError.message+' Retry below or in My collection.':file?'Saved for review with your private video. Your experience has not been published.':'Saved for review. Your experience has not been published.';
-        if(uploadError)message.className='error';
-        const panel=videoPanel(draft);$('#draft-video').replaceChildren(panel);
-        if(file)panel.scrollIntoView({block:'nearest'});
+        message.textContent=file?'Saved for review with your private video. Your experience has not been published.':'Saved for review. Your experience has not been published.';
+        $('#draft-video').replaceChildren(videoPanel(savedDraft));
+        // No reset: preserve every field and the live preview until explicitly starting another.
+        message.focus({preventScroll:true});
       }
     }catch(error){
-      if(seq===navigation){message.textContent=error.message;message.className='error';}
-    }finally{b.disabled=false;}
+      if(seq===navigation){
+        message.textContent=savedDraft?'Saved for review. Video not saved: '+error.message+' Your details are safe. Retry the video upload or view My collection.':error.message;
+        message.className='error';
+      }
+    }finally{
+      creationBusy=false;syncCreationControls();
+    }
   });
 });
 async function workshop(){const seq=show('workshop');$('#collections').replaceChildren(node('p','Loading collection…'));const data=await request('/workshop');if(seq!==navigation)return;$('#collections').replaceChildren();for(const [key,title] of [['saved','Saved for later'],['completed','Experiences tried'],['pending','Awaiting review']]){const section=node('section',undefined,'collection-section');section.append(node('h2',title));const list=node('div',undefined,'cards');list.append(...data[key].map(x=>card(x,key==='pending')));if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here.'})[key],'empty'));section.append(list);$('#collections').append(section);}}
