@@ -32,3 +32,7 @@ The earlier video/form fix CI run (52446032803) verified JavaScript syntax and 4
 ## Experience DNA
 
 The prior local admin moderation commit 02d22b7 passed its GitHub Actions workflow. New regression cases cover source-version capture, stale source rejection, immutable source links, missing/legacy clips, version-specific playback, relevance review, hidden ancestors, additive migration and persistence. Browser coverage exercises source navigation, branching tree, remix attribution and the relevance gate. Verify the new revision in CI; prior results do not certify it.
+
+## Docker startup permissions regression
+
+A local container reported PermissionError on /app/app/main.py after an update. The earlier admin setup could leave umask 077 active in the terminal, allowing future checkout files to be private; copied source could then be unreadable by the non-root runtime user. The Dockerfile normalizes source permissions within the image only, retaining non-root execution and leaving /data and local .env permissions unchanged. A separate CI job builds from intentionally restrictive source permissions, starts the actual image, checks the HTTP health endpoint, verifies UID 10001, confirms source is readable but not writable and /data is writable, and checks the homepage and DNA module. CI must pass before claiming container verification.

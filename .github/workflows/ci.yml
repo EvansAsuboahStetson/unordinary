@@ -20,3 +20,33 @@ jobs:
       - run: python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q tests/test_browser.py
+
+  docker-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build from a private-permission checkout and verify startup
+        shell: bash
+        run: |
+          # Reproduce a checkout made with umask 077.
+          chmod -R go-rwx app
+          docker build -t unordinary-ci-smoke .
+          trap 'docker logs unordinary-smoke || true; docker rm -fv unordinary-smoke || true' EXIT
+          docker run -d --name unordinary-smoke -p 127.0.0.1:18080:8000 unordinary-ci-smoke
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 2 http://127.0.0.1:18080/api/health > /tmp/unordinary-health.json; then
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' unordinary-smoke)" != true ]; then
+              exit 1
+            fi
+            sleep 1
+          done
+          python3 -c 'import json; assert json.load(open("/tmp/unordinary-health.json")) == {"status":"ok"}'
+          test "$(docker exec unordinary-smoke id -u)" = 10001
+          docker exec unordinary-smoke sh -c 'test -r /app/app/main.py && test ! -w /app/app/main.py && test -w /data'
+          curl -fsS --max-time 5 http://127.0.0.1:18080/ -o /tmp/unordinary-index.html
+          grep -q 'create-video-file' /tmp/unordinary-index.html
+          curl -fsS --max-time 5 http://127.0.0.1:18080/static/dna.js -o /tmp/unordinary-dna.js
+          test -s /tmp/unordinary-dna.js

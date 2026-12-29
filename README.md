@@ -15,7 +15,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 
 Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities and persists your household's saves, completions and unpublished submissions in `data/unordinary.sqlite3`. Set `UNORDINARY_DB` to select another database path. No external account, API key or service is required.
 
-Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. Docker binds host port 8080 to loopback and forwards to container port 8000. Docker configuration is provided but was not executed during this build.
+Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. Docker binds host port 8080 to loopback and forwards to container port 8000. The image runs as a non-root user and normalizes copied application permissions so a restrictive host umask cannot prevent Python imports. If a previous image fails with PermissionError on /app/app/main.py, pull the latest main and rebuild with `docker compose up -d --build --force-recreate`. Verify with `curl -fsS http://127.0.0.1:8080/api/health`. Do not remove the database volume.
 
 **Do not expose this pilot to other users or the public internet.** It intentionally has one shared local creator workspace, without household identity or ownership authorization. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
 
@@ -24,12 +24,14 @@ Alternatively, with Docker Compose installed, run `docker compose up --build` an
 Configure a strong password once in the repository's local, ignored `.env` file. For the Docker pilot, run from this directory:
 
 ```sh
-umask 077
-touch .env
-chmod 600 .env
-if ! grep -q '^UNORDINARY_ADMIN_PASSWORD=' .env; then
-  printf '\nUNORDINARY_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
-fi
+(
+  umask 077
+  touch .env
+  chmod 600 .env
+  if ! grep -q '^UNORDINARY_ADMIN_PASSWORD=' .env; then
+    printf '\nUNORDINARY_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+  fi
+)
 docker compose up -d --build
 ```
 
