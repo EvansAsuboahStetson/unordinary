@@ -87,11 +87,70 @@ async function detail(id){const seq=show('detail');$('#detail').replaceChildren(
   const done=button(isDone?'Tried ✓':'We tried it!',async()=>{await request('/experiences/'+id+'/completed','PUT');isDone=true;done.textContent='Tried ✓';status.textContent='Added to your completed experiences.';},'primary');
   const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>openCreate(x)),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),videoPanel(x),node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,share,status);
   const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Editorial example history. New submissions stay private pending review.'));const ul=node('ul');for(const v of line){const li=node('li');li.append(button(v.title,()=>detail(v.id),'quiet'),node('p',v.change_note||'Original experience'));ul.append(li);}lineage.append(ul);body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);}
-function openCreate(x=null){parent=x?.id||null;show('create');const f=$('#submission');f.reset();$('#create-video-note').textContent='';$('#draft-video').replaceChildren();$('#submit-status').textContent='';$('#create-title').textContent=x?'Reinvent '+x.title+'.':'Make something new.';$('#create-description').textContent=x?'Keep what you love and introduce your own twist. Your version stays private pending review.':'Create an experience for your household. This local pilot saves submissions for review; they aren’t published.';$('#change-label').hidden=!x;f.elements.change_note.required=!!x;if(x){for(const key of ['title','description','category','setting','mood','minutes','min_players','max_players','safety'])f.elements[key].value=x[key];f.elements.title.value='';f.elements.steps.value=x.steps.join('\n');for(const c of f.querySelectorAll('[name=materials]'))c.checked=x.materials.includes(c.value);}}
+const editor = $('#submission');
+const wideWorkshop = matchMedia('(min-width: 901px)');
+function setPreviewLayout() {
+  $('#card-preview').open = wideWorkshop.matches;
+}
+wideWorkshop.addEventListener('change', setPreviewLayout);
+
+function updatePreview() {
+  const fields = editor.elements;
+  const category = fields.category.value;
+  const low = fields.min_players.valueAsNumber;
+  const high = fields.max_players.valueAsNumber;
+  const validRange = low <= high && low >= 1 && high <= 20;
+  fields.max_players.setCustomValidity(low > high ? 'Choose at least as many players as the minimum.' : '');
+  const steps = fields.steps.value.split('\n').map(line => line.trim()).filter(Boolean);
+  const validSteps = steps.length >= 2 && steps.length <= 8 && steps.every(step => step.length >= 5 && step.length <= 220);
+  fields.steps.setCustomValidity(validSteps ? '' : 'Enter 2 to 8 steps, each 5 to 220 characters long, one per line.');
+  for (const key of ['title','description']) {
+    const input = fields[key];
+    $('#'+key+'-count').textContent = input.value.length+' / '+input.maxLength;
+  }
+  const cover = '/static/art/'+covers[category]+'.svg';
+  if ($('#preview-art').getAttribute('src') !== cover) $('#preview-art').src = cover;
+  $('#preview-category').textContent = categoryNames[category];
+  $('#preview-title').textContent = fields.title.value.trim() || 'Your experience name';
+  $('#preview-description').textContent = fields.description.value.trim() || 'Your description will appear here as you write.';
+  $('#preview-time').textContent = fields.minutes.value ? fields.minutes.value+' min' : 'Time';
+  $('#preview-players').textContent = validRange ?
+    (low === high ? low : low+'–'+high)+(high === 1 ? ' player' : ' players') : 'Players';
+  $('#preview-place').textContent = fields.setting.selectedOptions[0].text;
+  const kit = [...editor.querySelectorAll('[name=materials]:checked')].map(input => input.value);
+  $('#preview-kit').hidden = !kit.length;
+  $('#preview-kit').textContent = 'Bring '+kit.join(', ')+'.';
+}
+editor.addEventListener('input', updatePreview);
+editor.addEventListener('reset', () => queueMicrotask(updatePreview));
+
+function openCreate(x=null) {
+  parent = x?.id || null;
+  show('create');
+  if (!x) history.replaceState(null, '', location.pathname+'?create');
+  editor.reset();
+  setPreviewLayout();
+  $('#draft-video').replaceChildren();
+  $('#submit-status').textContent = '';
+  $('#create-title').textContent = x ? 'Reinvent '+x.title+'.' : 'Make something new.';
+  $('#create-description').textContent = x ? 'Give this activity a new name and tell us what you changed.' : 'Turn a family favorite into an activity others can try.';
+  $('#change-label').hidden = !x;
+  editor.elements.change_note.required = !!x;
+  if (x) {
+    for (const key of ['description','category','setting','mood','minutes','min_players','max_players','safety']) {
+      editor.elements[key].value = x[key];
+    }
+    editor.elements.steps.value = x.steps.join('\n');
+    for (const c of editor.querySelectorAll('[name=materials]')) c.checked = x.materials.includes(c.value);
+  }
+  updatePreview();
+}
 function formData(form){const f=new FormData(form);return {title:f.get('title'),description:f.get('description'),category:f.get('category'),setting:f.get('setting'),mood:f.get('mood'),minutes:Number(f.get('minutes')),min_players:Number(f.get('min_players')),max_players:Number(f.get('max_players')),materials:f.getAll('materials'),steps:f.get('steps').split('\n').map(s=>s.trim()).filter(Boolean),safety:f.get('safety'),...(parent?{change_note:f.get('change_note')}:{})};}
 const createVideoFile=$('#create-video-file'), createVideoConsent=$('#create-video-consent'), createVideoNote=$('#create-video-note');
 function checkCreateVideo(){
   const file=createVideoFile.files[0];
+  $('#clear-video').hidden = !file;
+  createVideoConsent.checked = false;
   createVideoConsent.required=!!file;
   let error='';
   if(file){try{validateVideo(file,true);}catch(e){error=e.message;}}
@@ -99,7 +158,12 @@ function checkCreateVideo(){
   createVideoNote.textContent=error||(file?file.name+' · ready to attach':'');
 }
 createVideoFile.addEventListener('change',checkCreateVideo);
-$('#submission').addEventListener('reset',()=>{createVideoConsent.required=false;createVideoFile.setCustomValidity('');createVideoNote.textContent='';});
+$('#clear-video').addEventListener('click', () => {
+  createVideoFile.value = '';
+  checkCreateVideo();
+  createVideoFile.focus();
+});
+$('#submission').addEventListener('reset',()=>{$('#clear-video').hidden=true;createVideoConsent.required=false;createVideoFile.setCustomValidity('');createVideoNote.textContent='';});
 $('#submission').addEventListener('submit',e=>{
   e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]');
   if(b.disabled)return;
@@ -131,4 +195,6 @@ $('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.curre
 $('#reset').addEventListener('click',resetFilters);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>guard(async()=>{if(b.dataset.page==='discover'){show('discover');resetFilters();}else if(b.dataset.page==='create')openCreate();else await workshop();})));
 const deepLink=new URLSearchParams(location.search).get('experience');
-if(deepLink && /^[a-z0-9-]{1,80}$/.test(deepLink))guard(()=>detail(deepLink));else guard(catalog);
+if (deepLink && /^[a-z0-9-]{1,80}$/.test(deepLink)) guard(() => detail(deepLink));
+else if (location.search === '?create') openCreate();
+else guard(catalog);

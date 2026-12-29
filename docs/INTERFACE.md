@@ -11,3 +11,13 @@ The first screen should answer “What should we do today?” Show a single illu
 - Run browser journeys, server tests and syntax checks. Verify narrow and wide layouts manually.
 
 Reference board https://dribbble.com/search/kids-activities. Use the illustrated landscapes and compact discovery controls as direction. Draw all artwork from scratch.
+
+## Create and reinvent · Workshop
+
+Use one continuous form so an adult can move freely between the idea, setup, instructions and optional video. No publishing or new storage. Reuse the same category illustrations as the local collection.
+
+- Show the activity card beside the form on wide screens. At phone widths place a collapsible preview before the form. Keep the editor usable at 320px.
+- Show title and description counts. Reflect category, player range, time, setting and material choices immediately. Treat all entered text as plain text. Keep the preview local and label the submission as private.
+- Use native, keyboard-selectable category choices. Prefill a remix except for the new name and change note. Reset the preview on a new creation or after saving. Preserve the adult confirmation, silent video processing, failure recovery and original submission routes.
+- Reject reversed player ranges and malformed instruction lists before sending. Retain the draft on error. Run the original video and remix journeys plus preview, mobile reset and invalid-input checks.
+- Opening /?create starts a blank original. Do not include form contents in the address. Leaving Create clears the route.

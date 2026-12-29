@@ -147,3 +147,35 @@ def test_video_upload_in_create_form(browser_page,tmp_path):
     expect(card.locator('video')).to_be_visible(timeout=10000)
     p.get_by_role('button',name='Discover',exact=True).click()
     expect(p.get_by_role('heading',name='Video workshop test')).to_have_count(0)
+
+
+def test_workshop_preview_and_validation(browser_page):
+    p = browser_page
+    p.set_viewport_size({'width': 1280, 'height': 880})
+    p.locator('nav [data-page=create]').click()
+    form = p.locator('#submission')
+    form.locator('[name=title]').fill('<b>Treasure trail</b>')
+    form.get_by_text('Adventure', exact=True).click()
+    expect(p.locator('#preview-title')).to_have_text('<b>Treasure trail</b>')
+    expect(p.locator('#preview-title b')).to_have_count(0)
+    expect(p.locator('#preview-category')).to_have_text('Adventure')
+    form.locator('[name=max_players]').fill('1')
+    assert not form.locator('[name=max_players]').evaluate('e => e.validity.valid')
+    form.locator('[name=steps]').fill('One line alone')
+    assert not form.locator('[name=steps]').evaluate('e => e.validity.valid')
+    p.set_viewport_size({'width': 320, 'height': 740})
+    p.locator('nav [data-page=discover]').click()
+    p.locator('nav [data-page=create]').click()
+    p.locator('#card-preview summary').click()
+    expect(p.locator('#preview-title')).to_have_text('Your experience name')
+    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+def test_workshop_link(browser_page, live_server):
+    p = browser_page
+    p.goto(live_server + '/?create')
+    expect(p.locator('#idea-name')).to_be_visible()
+    p.locator('#idea-name').fill('Keep local')
+    expect(p).to_have_url(live_server + '/?create')
+    p.locator('nav [data-page=discover]').click()
+    expect(p).to_have_url(live_server + '/')

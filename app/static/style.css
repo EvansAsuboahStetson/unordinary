@@ -185,3 +185,100 @@ nav button{font-size:13px;padding:7px}
 .create-video .create-video-consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500}
 .create-video-consent input{flex:0 0 18px;width:18px;height:18px;margin-top:2px}
 #create-video-note:empty{display:none}
+
+/* Workshop */
+#create{max-width:1090px;padding-top:24px}
+.work-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}
+.work-title .eyebrow{letter-spacing:.14em;font-weight:850;font-size:12px;display:flex;align-items:center;gap:8px}
+.work-title .eyebrow:before{content:'';width:22px;height:4px;border-radius:4px;background:var(--tomato)}
+#create h1{margin:8px 0;font-size:clamp(34px,4vw,50px);letter-spacing:-.045em}
+#create-description,.mock-body p,.privacy p,.work-note{color:var(--muted)}
+.work-title svg{margin-right:5%;flex:none}
+.work-grid{display:grid;grid-template-columns:minmax(0,1.64fr) minmax(340px,1fr);align-items:start;gap:32px}
+.work-grid aside{grid-column:2;grid-row:1;position:sticky;top:24px;min-width:0}
+.editor{grid-column:1;grid-row:1;min-width:0}
+#submission,.sheet{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.sheet,.mock-card{background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 4px 10px #301b4904}
+.sheet{padding:28px;gap:22px}
+.sheet h2{display:flex;align-items:center;gap:12px;font-size:25px;letter-spacing:-.035em}
+.sheet h2>span{display:grid;place-items:center;height:34px;flex:0 0 34px;border-radius:50%;font-size:17px;background:var(--lilac)}
+.sheet:nth-child(2) h2>span{background:#ffda78}
+.sheet:nth-child(3) h2>span{background:#b6e3b1}
+.sheet:nth-child(4) h2>span{background:#ffbdce}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.entry small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.sheet :is(input:not([type=radio],[type=checkbox]),textarea,select){
+  display:block;grid-column:1/-1;min-width:0;width:100%;padding:12px 14px;margin-top:8px;
+  border:1px solid #d7d6dd;border-radius:12px;background:#fdfdfc;resize:vertical;
+  font-size:16px;font-weight:450;line-height:1.5
+}
+.sheet :is(input,textarea)::placeholder{color:#797782}
+.sheet :is(input,textarea,select):focus-visible{outline:2px solid #8067d6;outline-offset:1px}
+.sheet legend{padding:0}
+.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.choices label{position:relative;display:grid;align-content:start;gap:8px;text-align:center;padding-bottom:10px;cursor:pointer;border:1px solid var(--line);border-radius:14px;font-size:13px;line-height:1.2}
+.choices img{width:100%;height:68px;object-fit:cover;border-radius:13px 13px 0 0}
+.choices input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.choices label:has(:checked){box-shadow:0 0 0 2px var(--ink);background:#f4f2ff;border-color:var(--ink)}
+.choices label:has(:checked):after{content:'✓';background:var(--ink);color:#fff;display:grid;place-items:center;position:absolute;right:5px;top:5px;border-radius:50%;width:20px;height:20px;pointer-events:none}
+.choices label:has(:focus-visible){outline:3px solid #7655e2;outline-offset:4px}
+.setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.numbers{grid-template-columns:repeat(3,minmax(0,1fr))}
+#submit-materials label{text-transform:capitalize}
+.sheet.create-video{background:#f4f1ff;gap:15px}
+.sheet .file-box{padding:18px;background:white;border:1.5px dashed #a498cc;border-radius:15px;min-width:0}
+.sheet .file-box input[type=file]{padding:0;border:0;font-size:14px}
+.file-box input::file-selector-button{border:0;background:var(--ink);color:#fff;border-radius:22px;padding:12px 16px;font:inherit;margin-right:12px;cursor:pointer}
+#clear-video{justify-self:start}
+.work-note,.privacy{font-size:14px}
+#submission .primary{min-height:54px;font-size:16px}
+#submit-status:empty,#preview-kit:empty{display:none}
+#card-preview{width:100%;background:#ebe7ff;padding:18px;border-radius:28px}
+#card-preview summary{display:flex;justify-content:flex-start;gap:9px;background:none;border:none;padding:0 6px;min-height:30px;font-weight:800;font-size:16px}
+#card-preview summary:before{content:'';width:9px;height:9px;border-radius:50%;background:#674ec3;box-shadow:0 0 0 4px #d8d1ff;margin-right:3px}
+#card-preview summary:after{margin-left:auto;content:'+';font-size:22px}
+#card-preview[open] summary:after{content:'−'}
+.mock-card{overflow:hidden;border-radius:18px;margin-top:14px;border:none}
+#preview-art{display:block;width:100%;height:auto}
+.mock-body{padding:20px}
+#preview-category{font-size:12px;font-weight:750;border-radius:20px;padding:5px 10px;background:#f2f0eb}
+.mock-body h2{font-size:26px;margin:14px 0 9px}
+.mock-body p{font-size:15px}
+.facts,.facts>span,.privacy{display:flex;align-items:center;gap:6px}
+.facts{flex-wrap:wrap;gap:9px 14px;font-size:13px;font-weight:650;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.work-grid aside svg{width:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.privacy{align-items:flex-start;padding:22px 12px;gap:10px}
+.privacy svg{margin-top:2px}
+.privacy p{margin-top:3px}
+#preview-kit{margin-top:12px;font-size:13px}
+@media(max-width:1050px){
+  .sheet{padding:20px}
+  .work-grid{gap:18px}
+  .choices img{height:55px}
+}
+@media(max-width:900px){
+  #create{max-width:680px}
+  .work-grid{display:flex;flex-direction:column;gap:0}
+  .work-grid aside,.editor{width:100%;position:static}
+  #card-preview{border-radius:17px;padding:12px}
+  .mock-card{max-width:420px;margin:12px auto 0}
+  .privacy{padding:14px 6px 20px}
+  .privacy strong{display:none}
+  .privacy p{margin:0}
+  .work-title svg{width:110px;margin:0}
+  .work-title{margin-bottom:18px}
+}
+@media(max-width:600px){
+  #create{padding-top:12px}
+  .work-title svg{display:none}
+  #create-description{font-size:15px}
+  .sheet{padding:18px 15px;gap:18px;border-radius:19px}
+  .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .choices img{height:auto}
+  .setup{gap:9px}
+  .numbers label{font-size:13px}
+  .sheet h2{font-size:21px;gap:8px}
+  .sheet :is(input:not([type=radio],[type=checkbox]),select){padding:11px 7px}
+  .create-video h2{flex-wrap:wrap}
+  .sheet .file-box{padding:10px}
+}
