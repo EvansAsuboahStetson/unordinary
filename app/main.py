@@ -23,7 +23,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
                 if conn.execute('SELECT 1 FROM household').fetchone():
                     raise RuntimeError('Cannot disable household authentication on a database containing household accounts.')
         yield
-    app=FastAPI(title='Unordinary local pilot',version='0.6.1',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+    app=FastAPI(title='Unordinary local pilot',version='0.6.2',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     # Local-only authenticated pilot; no public deployment or child accounts.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')

@@ -1,6 +1,4 @@
-import math
 import socket
-import struct
 import threading
 import subprocess
 
@@ -39,8 +37,9 @@ def test_unconfigured_worker_fails_closed(tmp_path,monkeypatch):
 def test_protocol_rejects_bad_response(tmp_path):
     for index,(status,length,duration,payload) in enumerate([
         (0,media_protocol.MAX_CLIP+1,2.0,b''),
-        (0,1,float('nan'),b'x'),
-        (0,2,2.0,b'x'),
+        (0,8,float('nan'),b'0000ftyp'),
+        (0,8,2.0,b'1234'),
+        (0,8,0.0,b'0000ftyp'),
         (0,0,2.0,b''),
         (99,0,0.0,b''),
         (1,1,0.0,b'x'),
@@ -51,7 +50,9 @@ def test_protocol_rejects_bad_response(tmp_path):
             listener.bind(path);listener.listen(1)
             def send():
                 with listener.accept()[0] as peer:
-                    peer.recv(1024)
+                    end=media_protocol.deadline(5)
+                    n,=media_protocol.REQUEST.unpack(media_protocol.receive_exact(peer,media_protocol.REQUEST.size,end))
+                    media_protocol.receive_exact(peer,n,end)
                     peer.sendall(media_protocol.RESPONSE.pack(status,length,duration)+payload)
             thread=threading.Thread(target=send);thread.start()
             try:
@@ -92,3 +93,11 @@ def test_worker_rejects_oversized_frame(tmp_path):
             assert media_protocol.RESPONSE.unpack(response)==(1,0,0.0)
     finally:
         server.shutdown();server.server_close();thread.join(timeout=5)
+
+
+def test_transport_deadline_is_absolute():
+    peer,other=socket.socketpair()
+    with peer,other:
+        # A past deadline is rejected before blocking on the socket.
+        with pytest.raises(TimeoutError):
+            media_protocol.receive_exact(peer,1,media_protocol.deadline(-1))
