@@ -10,7 +10,7 @@ from threading import BoundedSemaphore, Lock
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from . import ownership
+from . import ownership, security
 
 COOKIE='unordinary_household'
 TTL=8*60*60
@@ -59,6 +59,7 @@ def provision(store,data):
         conn.execute('INSERT INTO household(id,username,password_hash) VALUES(?,?,?)',(actor,username,hashed))
         if data.claim_legacy:
             ownership.claim_legacy(conn,actor)
+        ownership.security_event(conn,actor,'provisioned')
     return {'id':actor,'username':username,'claimed_legacy':data.claim_legacy}
 
 class ResetTarget(BaseModel):
@@ -83,6 +84,7 @@ def issue_reset(store, username):
             ON CONFLICT(household_id) DO UPDATE SET
             code_digest=excluded.code_digest,expires_at=excluded.expires_at""",
             (account['id'], digest(code), reset_now()+900))
+        ownership.security_event(conn,account['id'],'reset_issued')
     return {'code':code, 'expires_in':900}
 
 def reset_password(store, data):
@@ -103,13 +105,15 @@ def reset_password(store, data):
             raise invalid
         conn.execute('UPDATE household SET password_hash=? WHERE id=?',(hashed,account['id']))
         conn.execute('DELETE FROM household_session WHERE household_id=?',(account['id'],))
+        ownership.security_event(conn,account['id'],'password_reset')
     return {'reset':True}
 
 class Sessions:
     def __init__(self,store,enabled):
         self.store=store
         self.enabled=enabled
-        self.failures=deque()
+        self.failures=deque()  # bounded global attempt window
+        self.account_failures={}
         self.lock=Lock()
         self.dummy='00'*16+':'+'00'*32
 
@@ -126,16 +130,23 @@ class Sessions:
         if not self.enabled: return None
         account=self.identify(request)
         if account is None: raise HTTPException(401,'Sign in to your household.')
+        security.check_context(request,account['id'])
         return account['id']
 
     def login(self,request,data):
         if not self.enabled: raise HTTPException(403,'Household authentication is disabled in legacy mode.')
         now=time.monotonic()
+        name=data.username.lower()
         with self.lock:
             while self.failures and self.failures[0]<=now-60:self.failures.popleft()
-            if len(self.failures)>=8: raise HTTPException(429,'Too many login attempts. Try again in one minute.')
-            # Count attempts up front, including concurrent requests; successes clear below.
+            for key,bucket in list(self.account_failures.items()):
+                while bucket and bucket[0]<=now-60:bucket.popleft()
+                if not bucket:del self.account_failures[key]
+            if len(self.failures)>=80:raise HTTPException(429,'Authentication is busy. Try again in one minute.')
+            bucket=self.account_failures.setdefault(name,deque())
+            if len(bucket)>=8:raise HTTPException(429,'Too many login attempts. Try again in one minute.')
             self.failures.append(now)
+            bucket.append(now)
         with self.store.connection() as conn:
             row=conn.execute('SELECT id,username,password_hash FROM household WHERE username=?',(data.username.lower(),)).fetchone()
         valid=verify_password(data.password,row['password_hash'] if row else self.dummy)
@@ -150,7 +161,7 @@ class Sessions:
             conn.execute('DELETE FROM household_session WHERE expires_at<=?',(int(time.time()),))
             conn.execute('DELETE FROM household_session WHERE household_id=? AND token_hash IN (SELECT token_hash FROM household_session WHERE household_id=? ORDER BY expires_at DESC LIMIT -1 OFFSET 7)',(row['id'],row['id']))
             conn.execute('INSERT INTO household_session VALUES(?,?,?)',(digest(token),row['id'],int(time.time())+TTL))
-        with self.lock:self.failures.clear()
+        with self.lock:self.account_failures.pop(name,None)
         return token,{'id':row['id'],'username':row['username']}
 
     def _revoke(self,conn,request):
@@ -174,6 +185,8 @@ class Sessions:
             return reset_password(self.store,data)
         @api.post('/logout')
         def logout(request:Request,response:Response):
+            account=self.identify(request)
+            if account is not None:security.check_context(request,account['id'])
             with self.store.connection() as conn:self._revoke(conn,request)
             response.delete_cookie(COOKIE,path='/',httponly=True,samesite='strict',secure=request.url.scheme=='https')
             return {'logged_out':True}

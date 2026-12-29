@@ -17,3 +17,15 @@ Adult household accounts use same-origin browser cookies, local SQLite, private 
 ## Verification and residuals
 
 Add synthetic API and browser regressions, including chunked bodies, redaction, stale headers, quota races and privacy withdrawal. Run existing checks. Code Review and Vibe Code Security Reviewer skills guide review; independent review and passing CI required before readiness. Dedicated isolated video worker, dedicated HTTPS hostname, multi-admin MFA, retention/deletion/export, production abuse monitoring and dependency/history scanning remain separate release gates. No public deployment. Preserve layout, existing data and port 8080; additive migration only.
+
+## Review record
+
+Code Review checklist generated: 22 mandatory and 10 recommended checks, two reviewers advised. Vibe Code Security Reviewer routing, authentication, API misuse, storage/upload, secrets, privacy and remediation skills consulted. Author source review is not an independent reviewer approval. CI must be checked on the exact revision; independent agent review remains a merge gate. No live penetration test. Do not treat this as closure of full media isolation, public deployment or legal compliance.
+
+## Author re-review of the remediation
+
+- Context is pinned in the browser and compared against server-authenticated household identity; it is not a substitute credential. Native media uses versioned playback. On mismatch the old view is hidden, made inert, and video players are unloaded. Nonbrowser compatibility is intentionally retained.
+- Media writes check both version and monotonic scoped generation inside the write transaction, including the empty-to-present-to-empty race. Withdrawal changes the moderation version and audit record without publishing or changing the text. Existing bytes may remain in database pages/backups; this is access withdrawal, not guaranteed forensic erasure.
+- FFmpeg executable resolution supports host installations; inherited credential variables are stripped. Filesystem/process isolation remains unimplemented.
+- Scoped quotas and indexed completed-session aggregation bound pilot costs; catalog scan, rate limits per client/IP, general retention controls and production infrastructure remain open.
+- Source inspection was limited to current affected paths. No full history secret scan, dependency audit or external penetration testing. Code Review prioritization identified open production blockers; no production clearance is implied.

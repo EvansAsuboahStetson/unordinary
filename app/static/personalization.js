@@ -16,7 +16,7 @@ export function suitabilityDetails(x){
 }
 export function preferenceController({request,art,onOpen,onChange}){
   const host=$('#personalized-discovery'),form=$('#preferences-form'),edit=$('#edit-preferences'),pick=$('#today-pick');
-  let state=null,epoch=0,busy=false;
+  let epoch=0,busy=false,loaded=false,refreshQueued=false;
   function loadForm(p){
     form.reset();
     if(!p)return;
@@ -24,9 +24,10 @@ export function preferenceController({request,art,onOpen,onChange}){
     form.elements.seated_only.checked=p.seated_only;
     for(const key of ['age_bands','materials','interests'])for(const c of form.querySelectorAll('[name='+key+']'))c.checked=p[key].includes(c.value);
   }
-  function render(next){
-    state=next;
-    loadForm(next.preferences);
+  function render(next,syncForm=true){
+    if(syncForm)loadForm(next.preferences);
+    loaded=true;
+    edit.disabled=false;
     edit.textContent=next.preferences?'Edit preferences':'Personalize';
     $('#clear-preferences').hidden=!next.preferences;
     $('#surprise-preference-note').hidden=!next.preferences;
@@ -47,30 +48,35 @@ export function preferenceController({request,art,onOpen,onChange}){
     onChange(next.preferences?new Set(next.eligible_ids):null);
   }
   function setOpen(open){form.hidden=!open;edit.setAttribute('aria-expanded',String(open));if(open)form.querySelector('input').focus();}
-  edit.addEventListener('click',()=>setOpen(form.hidden));
+  edit.disabled=true;
+  edit.addEventListener('click',()=>{if(!busy&&loaded)setOpen(form.hidden);});
   async function refresh(){
     host.hidden=false;
+    if(busy){refreshQueued=true;return;}
     const seq=++epoch;
     try{
       const next=await request('/household/discovery');
-      if(seq===epoch)render(next);
+      if(seq===epoch)render(next,form.hidden||!loaded);
     }catch(error){
       if(seq!==epoch)return;
       pick.replaceChildren(el('p','Today’s experience could not load. Refresh Discover to retry.','today-empty'));
       // Fail closed for Surprise until saved preferences can be read.
       onChange(new Set());
+      if(!loaded)edit.disabled=true;
     }
   }
   async function update(method,data){
     if(busy)return;
-    busy=true;const seq=++epoch;
+    busy=true;edit.disabled=true;const seq=++epoch;
+    onChange(new Set());
+    for(const btn of pick.querySelectorAll('button'))btn.disabled=true;
     for(const c of form.querySelectorAll('input,select,button'))c.disabled=true;
     const status=$('#preferences-status');status.textContent='Saving…';
     try{
       const next=await request('/household/preferences',method,data);
       if(seq===epoch){render(next);status.textContent=method==='DELETE'?'Preferences cleared.':'Preferences saved.';setOpen(false);edit.focus();}
-    }catch(error){status.textContent=error.message;}
-    finally{busy=false;for(const c of form.querySelectorAll('input,select,button'))c.disabled=false;}
+    }catch(error){status.textContent=error.message;pick.replaceChildren(el('p','Preferences could not be confirmed. Retry saving or refresh Discover.','today-empty'));onChange(new Set());}
+    finally{busy=false;edit.disabled=!loaded;for(const c of form.querySelectorAll('input,select,button'))c.disabled=false;if(refreshQueued){refreshQueued=false;await refresh();}}
   }
   form.addEventListener('submit',e=>{
     e.preventDefault();const f=new FormData(form);

@@ -4,11 +4,19 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+MAX_HOUSEHOLD_PLAYS=2000
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS household (
  id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
  password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS household_security_event (
+ id INTEGER PRIMARY KEY, household_id TEXT NOT NULL REFERENCES household(id) ON DELETE CASCADE,
+ action TEXT NOT NULL CHECK(action IN ('provisioned','reset_issued','password_reset')),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS household_security_event_owner ON household_security_event(household_id,id);
 CREATE TABLE IF NOT EXISTS household_preferences (
  household_id TEXT PRIMARY KEY REFERENCES household(id) ON DELETE CASCADE,
  payload TEXT NOT NULL
@@ -49,6 +57,7 @@ CREATE TABLE IF NOT EXISTS play_session (
  PRIMARY KEY(household_id,id)
 );
 CREATE INDEX IF NOT EXISTS play_session_recent ON play_session(household_id,created_at);
+CREATE INDEX IF NOT EXISTS play_session_recommendation ON play_session(household_id,outcome,experience_id);
 CREATE TABLE IF NOT EXISTS legacy_claim (
  singleton INTEGER PRIMARY KEY CHECK(singleton=1), household_id TEXT NOT NULL REFERENCES household(id)
 );
@@ -56,6 +65,11 @@ CREATE TABLE IF NOT EXISTS legacy_claim (
 
 def initialize(conn):
     conn.executescript(SCHEMA)
+
+def security_event(conn,actor,action):
+    conn.execute('INSERT INTO household_security_event(household_id,action) VALUES(?,?)',(actor,action))
+    # Retain the most recent 100 account-management events per household.
+    conn.execute('DELETE FROM household_security_event WHERE household_id=? AND id NOT IN (SELECT id FROM household_security_event WHERE household_id=? ORDER BY id DESC LIMIT 100)',(actor,actor))
 
 def owns(conn,actor,id):
     if actor is None: return True  # explicit legacy pilot mode only
@@ -112,6 +126,8 @@ def record_play(store,actor,id,data):
             return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=old['created_at'])
         if not conn.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone():
             raise HTTPException(404,'Activity is not available.')
+        if conn.execute('SELECT count(*) FROM play_session WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_PLAYS:
+            raise HTTPException(429,'This household has reached its local play journal limit.')
         conn.execute('INSERT INTO play_session(household_id,id,experience_id,outcome,reflection) VALUES(?,?,?,?,?)',
                      (actor,key,id,data.outcome,data.reflection))
         if data.outcome=='completed':

@@ -152,3 +152,31 @@ def test_login_failure_does_not_block_other_account(fixture):
         assert c.post('/api/household/login',json={'username':'first-family','password':'wrong-password-123'}).status_code==401
     assert c.post('/api/household/login',json={'username':'first-family','password':PASSWORD}).status_code==429
     login(c,'second-family')
+
+
+def test_upload_generation_prevents_empty_clip_aba(fixture):
+    c,ids,db=fixture
+    login(c,'first-family')
+    actor=ids['first-family']
+    s=store.Store(db)
+    old,generation=video.upload_snapshot(s,'cup-kingdom',actor)
+    assert old['video'] is None
+    video.save(s,'cup-kingdom',2,b'other',actor)
+    assert c.delete('/api/local/videos/cup-kingdom',headers={'X-Adult-Confirmation':'yes'}).status_code==200
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as err:
+        video.save(s,'cup-kingdom',2,b'late',actor,expected_version=None,expected_generation=generation)
+    assert err.value.status_code==409
+    assert c.get('/api/local/videos/cup-kingdom').json()['video'] is None
+
+def test_media_process_environment_does_not_inherit_credentials(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD','synthetic-test-only')
+    monkeypatch.setattr(video.shutil,'which',lambda name:'/usr/bin/'+name)
+    captured={}
+    def run(args,**kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(stdout=b'')
+    monkeypatch.setattr(video.subprocess,'run',run)
+    video._process(['ffprobe','-version'],1)
+    assert 'UNORDINARY_ADMIN_PASSWORD' not in captured['env']

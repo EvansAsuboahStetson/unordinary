@@ -57,6 +57,10 @@ Activity details show suggested age ranges, preparation and practical adaptation
 
 See [personalized discovery specification](docs/PERSONALIZED_DISCOVERY.md). Catalog expansion is separate.
 
+## Local security hardening (v0.6.1)
+
+The local pilot now binds browser private API requests to the household initially displayed, bounds small API bodies and upload intake, limits per-household submissions/play records/video storage, and redacts validation input. Owners can withdraw a reviewed clip without changing its approved text; replacement remains locked. Existing account and catalog data are preserved. See [scope and residual risks](docs/LOCAL_HARDENING.md). Full media-parser isolation, HTTPS hostname isolation, production identity/MFA, retention and data export/deletion are still release gates.
+
 ## What works
 
 - Browse curated games, adventures, creative challenges and traditions.

@@ -1,6 +1,7 @@
+import { bindHousehold, boundFetch } from './household-context.js';
 const $=s=>document.querySelector(s);
 async function call(path,method='GET',body){
-  const r=await fetch('/api/household'+path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  const r=await boundFetch('/api/household'+path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
   const data=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Check your account details and try again.');
   return data;
@@ -9,6 +10,7 @@ function status(text){$('#account-status').textContent=text;}
 async function initialize(){
   try{
     const data=await call('/session');
+    bindHousehold(data.household);
     if(!data.enabled){$('#account-title').textContent='Local legacy workspace';$('#account-intro').textContent='Household sign-in is disabled on this legacy pilot.';$('#account-actions').hidden=false;$('#account-logout').hidden=true;return;}
     if(location.hash==='#reset'){showRecovery(true);return;}
     if(data.household){$('#account-title').textContent='Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}

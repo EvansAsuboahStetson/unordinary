@@ -48,3 +48,7 @@ The preceding main commit 26d4727 passed its GitHub Actions workflow. New API te
 ## Personalized discovery (v0.6)
 
 Specification and acceptance tests precede implementation in the phase branch history. API tests cover auth and privacy, strict eligibility, no match, invalid metadata/preferences, review gating, cross-origin rejection, persistence, completion ranking and legacy compatibility. Browser cases cover preference editing, persistence, no-match behavior, clearing, responsive widths, Today navigation and suitability filter intersection. CI includes the new tests and syntax checks; verify this revision's actual run before merging. Prior main ca9f5c9 passed CI.
+
+## Local hardening
+
+New synthetic API cases test stale browser context, bounded declared/chunked bodies, credential redaction, scoped quotas, reviewed media withdrawal, stale media writes, versioned browser playback and independent login buckets. Browser cases test account switching and saving preferences while Discover refreshes. Existing test suite and Docker smoke checks remain enabled. The author used Code Review and Vibe Code Security Reviewer; independent review and new CI evidence are outstanding. See LOCAL_HARDENING.md for residual deployment risks.

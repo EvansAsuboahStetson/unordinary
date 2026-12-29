@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3, json, uuid
+from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
 from . import moderation, origin, ownership
@@ -16,6 +17,8 @@ CREATE INDEX IF NOT EXISTS experience_parent ON experience(parent_id);
 CREATE TABLE IF NOT EXISTS saved (experience_id TEXT PRIMARY KEY REFERENCES experience(id));
 CREATE TABLE IF NOT EXISTS completed (experience_id TEXT PRIMARY KEY REFERENCES experience(id));
 '''
+MAX_HOUSEHOLD_SUBMISSIONS=200
+
 class NotFound(Exception): pass
 
 class Store:
@@ -68,6 +71,8 @@ class Store:
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             if parent_id and not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(parent_id,)).fetchone(): raise NotFound()
+            if actor is not None and c.execute('SELECT count(*) FROM experience_owner WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_SUBMISSIONS:
+                raise HTTPException(429,'This household has reached its local submission limit.')
             c.execute('INSERT INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(id,parent_id,payload,note,'pending'))
             if actor is not None:
                 c.execute('INSERT INTO experience_owner VALUES(?,?)',(id,actor))

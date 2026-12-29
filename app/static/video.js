@@ -1,3 +1,4 @@
+import { boundFetch } from './household-context.js';
 // Local, adult-managed video demonstrations. No autoplay or public uploads.
 const MAX_BYTES = 20 * 1024 * 1024;
 const types = new Set(['video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream']);
@@ -12,7 +13,7 @@ function action(text, fn, cls='secondary') {
   const b=el('button',text,cls); b.type='button'; b.addEventListener('click',fn); return b;
 }
 async function call(url, options) {
-  const response=await fetch(url, options);
+  const response=await boundFetch(url, options);
   if (!response.ok) {
     const result=await response.json().catch(()=>({}));
     throw new Error(typeof result.detail==='string' ? result.detail : 'Video request failed. Please try again.');
@@ -58,7 +59,7 @@ export function videoPanel(experience) {
     if(!window.confirm('Remove this saved video?'))return;
     await perform(async()=>{
       await call(url,{method:'DELETE',headers:{'X-Adult-Confirmation':'yes'}});
-      data={...data,video:null};render();status.textContent='Video removed.';
+      data={...data,video:null,withdrawable:false};render();status.textContent='Video removed.';
     },'Removing video…');
   },'quiet');
   const retry=action('Retry loading video',()=>load());
@@ -78,7 +79,8 @@ export function videoPanel(experience) {
   consent.addEventListener('change',sync);
   function render(){
     const previous=view.querySelector('video'); if(previous){previous.pause();previous.removeAttribute('src');previous.load();}
-    view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!data||data.editable===false;remove.hidden=!data?.video||data.editable===false;
+    view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!data||data.editable===false;remove.hidden=!data?.video||(data.editable===false&&!data.withdrawable);
+    remove.textContent=data?.withdrawable?'Withdraw private video':'Remove video';
     add.textContent=data?.video?'Replace video':'Add private video';
     if(data?.video){
       const player=el('video'); player.controls=true;player.playsInline=true;player.preload='metadata';
@@ -89,7 +91,7 @@ export function videoPanel(experience) {
     }else if(data){
       const empty=el('div',undefined,'video-empty');empty.append(el('span','▶','video-icon'),el('p','No video yet. Bring this experience to life with a short demonstration.'));view.append(empty);
     }
-    if(data?.editable===false)view.append(el('p',data.private_to_other?'This demonstration is private to another household.':'This reviewed video is locked. An administrator must unpublish the activity before it can change.','video-rules'));
+    if(data?.editable===false)view.append(el('p',data.private_to_other?'This demonstration is private to another household.':(data.withdrawable?'Reviewed video replacement is locked. You can withdraw the private clip immediately.':'This reviewed video is locked. An administrator must unpublish the activity before it can change.'),'video-rules'));
     sync();
   }
   async function perform(fn, working){

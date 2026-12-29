@@ -1,3 +1,4 @@
+import { bindHousehold, boundFetch } from './household-context.js';
 import { videoPanel, uploadVideo, validateVideo } from './video.js';
 import { comparison, familyTree } from './dna.js';
 import { preferenceController, suitabilityDetails, suitabilitySummary } from './personalization.js';
@@ -8,7 +9,7 @@ let parent = null, navigation = 0, householdMode = false;
 function node(tag, text, cls) { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; if(cls)n.className=cls; return n; }
 function button(text, action, cls='secondary') { const b=node('button',text,cls); b.type='button'; b.addEventListener('click',()=>guard(async()=>{b.disabled=true;try{await action();}finally{b.disabled=false;}}));return b; }
 async function request(path, method='GET', data) {
-  const r=await fetch('/api'+path,{method,headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
+  const r=await boundFetch('/api'+path,{method,headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(Array.isArray(body.detail)?body.detail.map(x=>`${x.loc.slice(1).join(' ')}: ${x.msg}`).join('; '):body.detail||`Request failed (${r.status}).`);}
   return r.json();
 }
@@ -364,6 +365,7 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 guard(async()=>{
   const session=await request('/household/session');
   householdMode=session.enabled;
+  bindHousehold(session.household);
   if(householdMode)surpriseEligible=new Set();
   if(householdMode&&!session.household){location.replace('/account');return;}
   if(session.household){const link=$('#household-nav');const name = session.household.username;
