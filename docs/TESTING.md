@@ -24,3 +24,7 @@ The [interface spec](INTERFACE.md) adds two browser tests for category selection
 ## Video demonstrations
 
 Added eight API test cases using synthetic FFmpeg clips: encoding and metadata/audio removal, byte ranges, pending privacy, adult confirmation, origin validation, upload size and quota, rejection of overlong clips, replacement failure preservation, cascade removal, and persistence. The previous development report recorded 42 backend/HTTP/video passes, but the current revision (including the form upload flow) must be verified separately. CI, browser integration and the updated Docker build have not been verified for this commit.
+
+## Admin moderation
+
+The earlier video/form fix CI run (52446032803) verified JavaScript syntax and 42 backend tests; browser installation failed because ubuntu-latest resolved to Ubuntu 26.04, unsupported by the pinned Playwright. CI now pins Ubuntu 24.04 and adds admin syntax, API and browser regression tests. New cases cover disabled admin, unauthorized/forged role access, session expiration/logout, login throttling, review confirmation, rejection, stale decisions, creator revisions, publication, ancestor visibility, flags and versioned video approval. Browser coverage exercises the administrator requesting changes, creator editing the same draft and moderator publishing. These new checks require verification on the current commit; older results do not certify the new release.

@@ -11,7 +11,7 @@ Unordinary gives people something to do, not something to watch. Start with fami
 | Save an activity | Save/remove repeatedly without duplicate records; persist across restarts. |
 | Create | Require valid title, instructions, safe-use notes and coherent player bounds; new items remain pending. |
 | Remix | Preserve parent and change note; never overwrite original; pending items remain outside public catalog and lineage. |
-| Review local submissions | List pending entries; allow discard; editorial entries cannot be discarded. |
+| Review local submissions | Password-authenticated local administrator can review clips and text; decisions are versioned and logged. Only approved items with visible ancestors enter Explore. Creators can revise returned items on the same ID. Unpublished drafts can be discarded unless they have remixes. Editorial entries cannot be discarded. |
 | Share | Show direct URL for an editorial experience; link reload resolves it. Local URL is not globally reachable. |
 
 ## Next gates

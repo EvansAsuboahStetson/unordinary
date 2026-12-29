@@ -4,7 +4,7 @@
 
 Browser → same-origin HTTP → FastAPI handlers → Pydantic validation / domain filter → SQLite store. Static files and API are served together. Data is local, no external calls. Python and JavaScript are intentionally lightweight choices for a first runnable slice; the user did not specify a framework or database. Runtime dependencies are pinned directly; transitive dependencies are not yet fully locked.
 
-Tables: experience (unique ID, optional parent FK, payload, change note, editorial/pending status); saved and completed (unique experience FK). Parent creation stays immutable through the public API. Pending submissions are deliberately not published. SQLite uses WAL and unique constraints to make repeat saves/completions idempotent. Queries use parameters; dynamic table names come only from a fixed internal allowlist. Public APIs filter out pending data; the local workspace queue is not access-controlled against other local users. No file uploads, payments, profiles, child chat or location tracking.
+Tables: experience (unique ID, optional parent FK, payload, change note, editorial/pending status); saved and completed (unique experience FK). Parent creation stays immutable through the public API. A separate review state and version determine whether user-created activities become visible; recursive visibility hides descendants of unpublished ancestors. SQLite uses WAL and unique constraints to make repeat saves/completions idempotent. Queries use parameters; dynamic table names come only from a fixed internal allowlist. The discovery APIs filter out unapproved data. The local workspace queue and videos are not isolated from other local users. Admin review endpoints use a password-authenticated session and server-side role checks; see [moderation design](MODERATION.md). Video uploads are limited to the local pilot. No payments, profiles, child chat or location tracking.
 
 ## API
 
@@ -20,7 +20,13 @@ Tables: experience (unique ID, optional parent FK, payload, change note, editori
 | PUT / DELETE | /api/experiences/{id}/saved | Save / unsave |
 | PUT | /api/experiences/{id}/completed | Mark tried |
 | DELETE | /api/submissions/{id} | Discard pending submission |
+| PUT | /api/submissions/{id} | Revise and resubmit after a change request or unpublish |
 | GET | /api/workshop | Local household workspace |
+| GET | /admin | Local moderator UI |
+| POST | /api/admin/login, /api/admin/logout | Admin session |
+| GET | /api/admin/session, /api/admin/submissions | Authenticated role and review queue |
+| POST | /api/admin/submissions/{id}/decision | Versioned review decision |
+| GET | /api/admin/submissions/{id}/video | Authenticated, versioned clip playback |
 
 ## Production migration proposal (not implemented)
 

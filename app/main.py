@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
-from . import video
+from . import video, moderation, admin
 
 STATIC=Path(__file__).parent/'static'
 def create_app(db_path: Path | None = None):
@@ -15,7 +15,7 @@ def create_app(db_path: Path | None = None):
     @asynccontextmanager
     async def lifespan(app):
         store.initialize(); video.initialize(store); yield
-    app=FastAPI(title='Unordinary local pilot',version='0.2.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+    app=FastAPI(title='Unordinary local pilot',version='0.3.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     # This pilot has one local workspace, not multi-user authentication.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')
@@ -53,13 +53,18 @@ def create_app(db_path: Path | None = None):
     def unsave(id: str): return store.mark(id,'saved',False)
     @app.put('/api/experiences/{id}/completed')
     def complete(id: str): return store.mark(id,'completed')
+    @app.put('/api/submissions/{id}')
+    def revise(id: str,data: moderation.Revision): return moderation.revise(store,id,data)
     @app.delete('/api/submissions/{id}')
     def discard(id: str): return store.discard(id)
     @app.get('/api/workshop')
     def workshop(): return store.workshop()
     @app.get('/')
     def index(): return FileResponse(STATIC/'index.html')
+    @app.get('/admin')
+    def admin_page(): return FileResponse(STATIC/'admin.html')
     app.include_router(video.router(store))
+    app.include_router(admin.router(store,os.getenv('UNORDINARY_ADMIN_PASSWORD')))
     app.mount('/static',StaticFiles(directory=STATIC),name='static')
     return app
 app=create_app()

@@ -17,7 +17,25 @@ Open http://127.0.0.1:8080. The app seeds nine fictional editorial activities an
 
 Alternatively, with Docker Compose installed, run `docker compose up --build` and open the same address. Docker binds host port 8080 to loopback and forwards to container port 8000. Docker configuration is provided but was not executed during this build.
 
-**Do not expose this pilot to other users or the public internet.** It intentionally has one shared local workspace and no identity or authorization layer. Host/origin checks are defense-in-depth, not authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. The review queue has no publishing endpoint or reviewer UI yet.
+**Do not expose this pilot to other users or the public internet.** It intentionally has one shared local creator workspace, without household identity or ownership authorization. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
+
+## Admin moderation (v0.3)
+
+Configure a strong password once in the repository's local, ignored `.env` file. For the Docker pilot, run from this directory:
+
+```sh
+umask 077
+touch .env
+chmod 600 .env
+if ! grep -q '^UNORDINARY_ADMIN_PASSWORD=' .env; then
+  printf '\nUNORDINARY_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+fi
+docker compose up -d --build
+```
+
+Use the password from `.env` to sign in at http://localhost:8080/admin (or use the Admin review link in the footer). Keep that password local; do not share it or commit it. Admin is disabled without a configured password of 16–256 characters. When running without Docker, explicitly export `UNORDINARY_ADMIN_PASSWORD` in the server's environment. Changing the password requires restarting the server; restart invalidates old admin sessions.
+
+Review the original instructions, safety notes and optional video. Approve & publish makes the activity visible in Explore; Request changes returns it with your reason and enables Edit and resubmit in My collection; Reject keeps it hidden; Unpublish hides an approved activity and its descendant remixes. The queue records moderator and creator actions. A reviewed video is locked until its activity is unpublished. Text screening suggestions are basic keyword/contact checks, not AI, video screening or a substitute for human review. See [moderation design](docs/MODERATION.md) for the local-only access model and limitations.
 
 ## What works
 
@@ -26,7 +44,7 @@ Alternatively, with Docker Compose installed, run `docker compose up --build` an
 - Read materials, instructions and safety notes, then leave the screen to try an activity.
 - Save and mark an activity tried; repeated operations are idempotent.
 - Submit an original experience or remix an editorial experience without modifying its original.
-- Explore the editorial example of Experience DNA; keep unpublished submissions in a local queue and discard them.
+- Explore Experience DNA across editorial and approved remixes; submit, review, request changes, revise, approve, reject and unpublish local activities.
 - Open a direct activity URL or display its link (local links are not accessible to people on another device).
 
 ## Private video demonstrations (v0.2)
@@ -44,9 +62,11 @@ python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
 python -m pytest -q
 node --check app/static/app.js
+node --check app/static/video.js
+node --check app/static/admin.js
 ```
 
-For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py`.
+For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py`.
 
 Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tests passed including nine browser journeys. JavaScript syntax passed. See [verification limits](docs/TESTING.md) for remaining gates.
 

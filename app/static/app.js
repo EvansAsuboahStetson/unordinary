@@ -22,7 +22,21 @@ function art(x) {
   return img;
 }
 function meta(x){return `${categoryNames[x.category]} · ${x.minutes} min · ${x.min_players}–${x.max_players} people`;}
-function card(x, pending=false){const el=node('article',undefined,'activity');const content=node('div',undefined,'card-content');content.append(node('p',meta(x),'meta'),node('h3',x.title),node('p',x.description));if(pending){const videoBox=node('div');videoBox.hidden=true;content.append(node('p','Awaiting review · not published','meta'),button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox,button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){await request('/submissions/'+encodeURIComponent(x.id),'DELETE');await workshop();}}));}else content.append(button('View experience →',()=>detail(x.id),'view'));el.append(art(x),content);return el;}
+const reviewLabels={pending:'Awaiting review',needs_changes:'Needs changes',rejected:'Rejected',unpublished:'Unpublished',approved:'Approved'};
+function card(x, pending=false){
+  const el=node('article',undefined,'activity'),content=node('div',undefined,'card-content');
+  content.append(node('p',meta(x),'meta'),node('h3',x.title),node('p',x.description));
+  if(pending){
+    const state=x.review_status||'pending',videoBox=node('div');videoBox.hidden=true;
+    content.append(node('p',(reviewLabels[state]||state)+(state==='approved'?(x.published?' · In Explore':' · Hidden by ancestor'):' · Not published'),'meta'));
+    if(x.review_reason)content.append(node('p','Review note: '+x.review_reason));
+    content.append(button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox);
+    if(['needs_changes','unpublished'].includes(state))content.append(button('Edit and resubmit',async()=>openCreate(x,true)));
+    if(state==='approved'&&x.published)content.append(button('View approved experience',()=>detail(x.id),'quiet'));
+    if(state!=='approved')content.append(button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){await request('/submissions/'+encodeURIComponent(x.id),'DELETE');await workshop();}}));
+  }else content.append(button('View experience →',()=>detail(x.id),'view'));
+  el.append(art(x),content);return el;
+}
 
 let pool = [], visible = [], category = '';
 const tabs = document.querySelectorAll('[data-category]');
@@ -86,9 +100,9 @@ async function detail(id){const seq=show('detail');$('#detail').replaceChildren(
   const save=button(isSaved?'Remove from saved':'Save for later',async()=>{await request('/experiences/'+id+'/saved',isSaved?'DELETE':'PUT');isSaved=!isSaved;save.textContent=isSaved?'Remove from saved':'Save for later';status.textContent=isSaved?'Saved to your collection.':'Removed from saved experiences.';});
   const done=button(isDone?'Tried ✓':'We tried it!',async()=>{await request('/experiences/'+id+'/completed','PUT');isDone=true;done.textContent='Tried ✓';status.textContent='Added to your completed experiences.';},'primary');
   const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>openCreate(x)),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),videoPanel(x),node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,share,status);
-  const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Editorial example history. New submissions stay private pending review.'));const ul=node('ul');for(const v of line){const li=node('li');li.append(button(v.title,()=>detail(v.id),'quiet'),node('p',v.change_note||'Original experience'));ul.append(li);}lineage.append(ul);body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);}
+  const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));const ul=node('ul');for(const v of line){const li=node('li');li.append(button(v.title,()=>detail(v.id),'quiet'),node('p',v.change_note||'Original experience'));ul.append(li);}lineage.append(ul);body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);}
 const editor = $('#submission');
-let savedDraft = null, videoNeedsRetry = false, creationBusy = false;
+let savedDraft = null, videoNeedsRetry = false, creationBusy = false, revisionDraft = null;
 const wideWorkshop = matchMedia('(min-width: 901px)');
 function setPreviewLayout() {
   $('#card-preview').open = wideWorkshop.matches;
@@ -125,11 +139,12 @@ function updatePreview() {
 editor.addEventListener('input', updatePreview);
 editor.addEventListener('reset', () => queueMicrotask(updatePreview));
 
-function openCreate(x=null) {
+function openCreate(x=null, revising=false) {
   if (creationBusy) return;
   savedDraft = null;
   videoNeedsRetry = false;
-  parent = x?.id || null;
+  revisionDraft = revising ? x : null;
+  parent = revising ? x.parent_id : x?.id || null;
   show('create');
   if (!x) history.replaceState(null, '', location.pathname+'?create');
   editor.reset();
@@ -137,11 +152,12 @@ function openCreate(x=null) {
   setPreviewLayout();
   $('#draft-video').replaceChildren();
   $('#submit-status').textContent = '';
-  $('#create-title').textContent = x ? 'Reinvent '+x.title+'.' : 'Make something new.';
-  $('#create-description').textContent = x ? 'Give this activity a new name and tell us what you changed.' : 'Turn a family favorite into an activity others can try.';
-  $('#change-label').hidden = !x;
-  editor.elements.change_note.required = !!x;
+  $('#create-title').textContent = revising ? 'Revise your experience.' : x ? 'Reinvent '+x.title+'.' : 'Make something new.';
+  $('#create-description').textContent = revising ? 'Review note: '+(x.review_reason||'Update your activity before resubmitting.') : x ? 'Give this activity a new name and tell us what you changed.' : 'Turn a family favorite into an activity others can try.';
+  $('#change-label').hidden = !parent;
+  editor.elements.change_note.required = !!parent;
   if (x) {
+    if(revising){editor.elements.title.value=x.title;editor.elements.change_note.value=x.change_note||'';}
     for (const key of ['description','category','setting','mood','minutes','min_players','max_players','safety']) {
       editor.elements[key].value = x[key];
     }
@@ -196,7 +212,7 @@ $('#submission').addEventListener('submit',e=>{
   if(creationBusy || (savedDraft && !videoNeedsRetry))return;
   const f=e.currentTarget;
   const file=createVideoFile.files[0],confirmed=createVideoConsent.checked;
-  const seq=navigation,source=parent;
+  const seq=navigation,source=parent,revision=revisionDraft;
   // Read the editable fields before disabling them; retries do not use FormData.
   const payload=savedDraft ? null : formData(f);
   guard(async()=>{
@@ -206,7 +222,7 @@ $('#submission').addEventListener('submit',e=>{
       if(file)validateVideo(file,confirmed);
       if(videoNeedsRetry && !file)throw new Error('Choose a video to retry, or open My collection to keep the saved experience without one.');
       if(!savedDraft){
-        savedDraft=await request(source?'/experiences/'+source+'/remix':'/experiences','POST',payload);
+        savedDraft=revision?await request('/submissions/'+encodeURIComponent(revision.id),'PUT',{version:revision.review_version,experience:payload}):await request(source?'/experiences/'+source+'/remix':'/experiences','POST',payload);
       }
       if(file){
         videoNeedsRetry=true;
@@ -230,7 +246,7 @@ $('#submission').addEventListener('submit',e=>{
     }
   });
 });
-async function workshop(){const seq=show('workshop');$('#collections').replaceChildren(node('p','Loading collection…'));const data=await request('/workshop');if(seq!==navigation)return;$('#collections').replaceChildren();for(const [key,title] of [['saved','Saved for later'],['completed','Experiences tried'],['pending','Awaiting review']]){const section=node('section',undefined,'collection-section');section.append(node('h2',title));const list=node('div',undefined,'cards');list.append(...data[key].map(x=>card(x,key==='pending')));if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here.'})[key],'empty'));section.append(list);$('#collections').append(section);}}
+async function workshop(){const seq=show('workshop');$('#collections').replaceChildren(node('p','Loading collection…'));const data=await request('/workshop');if(seq!==navigation)return;$('#collections').replaceChildren();for(const [key,title] of [['saved','Saved for later'],['completed','Experiences tried'],['pending','Awaiting review'],['published','Approved submissions']]){const section=node('section',undefined,'collection-section');section.append(node('h2',title));const list=node('div',undefined,'cards');list.append(...data[key].map(x=>card(x,key==='pending'||key==='published')));if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here.',published:'Approved activities appear here after moderation.'})[key],'empty'));section.append(list);$('#collections').append(section);}}
 $('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const seq=++navigation;guard(async()=>{const b=form.querySelector('[type=submit]');b.disabled=true;try{const items=await request('/discover','POST',{players:Number(f.get('players')),minutes:Number(f.get('minutes')),setting:f.get('setting'),mood:f.get('mood')||null,materials:f.getAll('materials')});if(seq===navigation){renderCards(items);$('#filter details').open=false;$('#results').scrollIntoView();}}finally{b.disabled=false;}});});
 $('#reset').addEventListener('click',resetFilters);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>guard(async()=>{if(b.dataset.page==='discover'){show('discover');resetFilters();}else if(b.dataset.page==='create')openCreate();else await workshop();})));

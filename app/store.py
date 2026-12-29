@@ -3,6 +3,7 @@ from pathlib import Path
 import sqlite3, json, uuid
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS
+from . import moderation
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS experience (
@@ -32,34 +33,43 @@ class Store:
         with self.connection() as c:
             c.execute('PRAGMA journal_mode=WAL')
             c.executescript(SCHEMA)
+            moderation.initialize(c)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
                 c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(),s['change_note'],'editorial'))
     @staticmethod
     def decode(row):
         return dict(id=row['id'],parent_id=row['parent_id'],change_note=row['change_note'],status=row['status'],created_at=row['created_at'],**json.loads(row['payload']))
+    def decode_visible(self,row):
+        item=self.decode(row)
+        if item['status']=='pending': item['status']='approved'
+        return item
     def all(self):
         with self.connection() as c:
             return [self.decode(r) for r in c.execute('SELECT * FROM experience ORDER BY created_at,id')]
     def discover(self, query: Discovery):
-        return sorted([x for x in self.all() if x['status']=='editorial' and matches(x,query)],key=lambda x:(x['minutes'],x['title'],x['id']))
-    def public(self): return [x for x in self.all() if x['status']=='editorial']
+        return sorted([x for x in self.public() if matches(x,query)],key=lambda x:(x['minutes'],x['title'],x['id']))
+    def public(self):
+        with self.connection() as c:
+            return [self.decode_visible(r) for r in c.execute('SELECT * FROM visible_experience ORDER BY created_at,id')]
     def get_public(self,id):
         with self.connection() as c:
-            row=c.execute("SELECT * FROM experience WHERE id=? AND status='editorial'",(id,)).fetchone()
+            row=c.execute('SELECT * FROM visible_experience WHERE id=?',(id,)).fetchone()
             if not row: raise NotFound()
-            return self.decode(row)
+            return self.decode_visible(row)
     def submit(self, data: Submission, parent_id=None):
         id=str(uuid.uuid4())
         note=data.change_note if isinstance(data,Remix) else None
         payload=data.model_dump_json(exclude={'change_note'})
         with self.connection() as c:
-            if parent_id and not c.execute("SELECT 1 FROM experience WHERE id=? AND status='editorial'",(parent_id,)).fetchone(): raise NotFound()
+            c.execute('BEGIN IMMEDIATE')
+            if parent_id and not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(parent_id,)).fetchone(): raise NotFound()
             c.execute('INSERT INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(id,parent_id,payload,note,'pending'))
+            moderation.log(c,id,'creator','submit','Submitted for review')
             return self.decode(c.execute('SELECT * FROM experience WHERE id=?',(id,)).fetchone())
     def lineage(self,id):
-        self.get_public(id)
         items={x['id']:x for x in self.public()}
+        if id not in items: raise NotFound()
         root=items[id]
         while root['parent_id']: root=items[root['parent_id']]
         found=[root]; queue=[root['id']]
@@ -69,18 +79,33 @@ class Store:
             found.extend(children); queue.extend(x['id'] for x in children)
         return found
     def mark(self,id,kind,value=True):
-        # table names are selected from internal constants, never request text.
         table={'saved':'saved','completed':'completed'}[kind]
         with self.connection() as c:
-            if not c.execute("SELECT 1 FROM experience WHERE id=? AND status='editorial'",(id,)).fetchone(): raise NotFound()
+            c.execute('BEGIN IMMEDIATE')
+            if not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone(): raise NotFound()
             if value: c.execute(f'INSERT OR IGNORE INTO {table}(experience_id) VALUES(?)',(id,))
             else: c.execute(f'DELETE FROM {table} WHERE experience_id=?',(id,))
         return {'id':id,kind:value}
     def discard(self,id):
+        from fastapi import HTTPException
         with self.connection() as c:
-            result=c.execute("DELETE FROM experience WHERE id=? AND status='pending'",(id,))
-            if result.rowcount!=1: raise NotFound()
+            c.execute('BEGIN IMMEDIATE')
+            row=c.execute("SELECT e.id,coalesce(r.state,'pending') AS state FROM experience e LEFT JOIN review r ON r.experience_id=e.id WHERE e.id=? AND e.status='pending'",(id,)).fetchone()
+            if not row: raise NotFound()
+            if row['state']=='approved' or c.execute('SELECT 1 FROM experience WHERE parent_id=?',(id,)).fetchone():
+                raise HTTPException(409,'Cannot discard an approved activity or an activity with remixes.')
+            c.execute('DELETE FROM saved WHERE experience_id=?',(id,))
+            c.execute('DELETE FROM completed WHERE experience_id=?',(id,))
+            c.execute('DELETE FROM experience WHERE id=?',(id,))
         return {'id':id,'deleted':True}
     def workshop(self):
         with self.connection() as c:
-            return {'saved':[self.decode(r) for r in c.execute('SELECT e.* FROM experience e JOIN saved s ON s.experience_id=e.id ORDER BY e.id')], 'completed':[self.decode(r) for r in c.execute('SELECT e.* FROM experience e JOIN completed s ON s.experience_id=e.id ORDER BY e.id')], 'pending':[self.decode(r) for r in c.execute("SELECT * FROM experience WHERE status='pending' ORDER BY created_at,id")]}
+            c.execute('BEGIN')
+            drafts=[]
+            for r in c.execute("SELECT id FROM experience WHERE status='pending' ORDER BY created_at,id").fetchall():
+                row=moderation.state(c,r['id'])
+                drafts.append(self.decode(row)|moderation.local_info(c,row))
+            return {'saved':[self.decode_visible(r) for r in c.execute('SELECT e.* FROM visible_experience e JOIN saved s ON s.experience_id=e.id ORDER BY e.id')],
+                    'completed':[self.decode_visible(r) for r in c.execute('SELECT e.* FROM visible_experience e JOIN completed s ON s.experience_id=e.id ORDER BY e.id')],
+                    'pending':[x for x in drafts if x['review_status']!='approved'],
+                    'published':[x for x in drafts if x['review_status']=='approved']}

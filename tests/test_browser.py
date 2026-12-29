@@ -1,5 +1,8 @@
 import os, socket, subprocess, sys, time, shutil, urllib.request, re
 from pathlib import Path
+import secrets
+
+ADMIN_TEST_PASSWORD=secrets.token_urlsafe(24)
 import pytest
 from playwright.sync_api import sync_playwright, expect
 
@@ -7,7 +10,7 @@ from playwright.sync_api import sync_playwright, expect
 def live_server(tmp_path_factory):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    env=os.environ|{'UNORDINARY_DB':str(tmp_path_factory.mktemp('browser')/'browser.sqlite')}
+    env=os.environ|{'UNORDINARY_DB':str(tmp_path_factory.mktemp('browser')/'browser.sqlite'),'UNORDINARY_ADMIN_PASSWORD':ADMIN_TEST_PASSWORD}
     proc=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--host','127.0.0.1','--port',str(port)],env=env,cwd=Path(__file__).parents[1],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     url=f'http://127.0.0.1:{port}'
     try:
@@ -248,3 +251,39 @@ def test_text_only_submission_preserves_form_until_new_creation(browser_page):
     p.get_by_role('button',name='Create another experience').click()
     expect(p.get_by_label('Experience name')).to_have_value('')
     expect(p.get_by_label('Experience name')).to_be_enabled()
+
+
+def test_admin_reviews_and_creator_resubmits(browser_page,live_server):
+    p=browser_page
+    data={'title':'Admin review browser test','description':'A safe activity for a family to enjoy.','category':'game','setting':'indoors','mood':'playful','minutes':10,'min_players':2,'max_players':4,'materials':[],'steps':['Find a clear space.','Take turns playing.'],'safety':'Use adult supervision.'}
+    response=p.request.post(live_server+'/api/experiences',data=data)
+    assert response.status==201
+    id=response.json()['id']
+    p.goto(live_server+'/admin')
+    expect(p.get_by_label('Admin password')).to_be_visible()
+    p.get_by_label('Admin password').fill(ADMIN_TEST_PASSWORD)
+    p.get_by_role('button',name='Sign in').click()
+    card=p.locator('.review-card').filter(has=p.get_by_role('heading',name=data['title'],exact=True))
+    expect(card).to_be_visible()
+    expect(card.get_by_role('button',name='Approve & publish')).to_be_disabled()
+    card.get_by_label('Review note / reason (required except for approval)').fill('Please make the instructions clearer.')
+    card.get_by_role('button',name='Request changes').click()
+    expect(card.locator('.review-status')).to_have_text('Needs changes')
+    p.goto(live_server+'/')
+    p.get_by_role('button',name='My collection',exact=True).click()
+    draft=p.locator('article').filter(has=p.get_by_role('heading',name=data['title'],exact=True))
+    expect(draft.get_by_text('Needs changes',exact=False)).to_be_visible()
+    draft.get_by_role('button',name='Edit and resubmit').click()
+    expect(p.get_by_label('Experience name')).to_have_value(data['title'])
+    p.get_by_label('Describe it').fill('An improved activity with clear instructions for families.')
+    p.get_by_role('button',name='Submit for review').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review')
+    p.goto(live_server+'/admin')
+    card=p.locator('.review-card').filter(has=p.get_by_role('heading',name=data['title'],exact=True))
+    expect(card.locator('.review-status')).to_have_text('Awaiting review')
+    for checkbox in card.get_by_role('checkbox').all():checkbox.check()
+    card.get_by_role('button',name='Approve & publish').click()
+    expect(card.locator('.review-status')).to_have_text('Approved')
+    assert p.request.get(live_server+'/api/experiences/'+id).status==200
+    p.goto(live_server+'/')
+    expect(p.get_by_role('heading',name=data['title'],exact=True)).to_be_visible()

@@ -78,7 +78,7 @@ export function videoPanel(experience) {
   consent.addEventListener('change',sync);
   function render(){
     const previous=view.querySelector('video'); if(previous){previous.pause();previous.removeAttribute('src');previous.load();}
-    view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!data;remove.hidden=!data?.video;
+    view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!data||data.editable===false;remove.hidden=!data?.video||data.editable===false;
     add.textContent=data?.video?'Replace video':'Add private video';
     if(data?.video){
       const player=el('video'); player.controls=true;player.playsInline=true;player.preload='metadata';
@@ -89,6 +89,7 @@ export function videoPanel(experience) {
     }else if(data){
       const empty=el('div',undefined,'video-empty');empty.append(el('span','▶','video-icon'),el('p','No video yet. Bring this experience to life with a short demonstration.'));view.append(empty);
     }
+    if(data?.editable===false)view.append(el('p','This reviewed video is locked. An administrator must unpublish the activity before it can change.','video-rules'));
     sync();
   }
   async function perform(fn, working){

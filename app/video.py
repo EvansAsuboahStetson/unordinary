@@ -9,6 +9,7 @@ import subprocess
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
+from . import moderation
 
 MAX_INPUT = 20 * 1024 * 1024
 MAX_CLIP = 12 * 1024 * 1024
@@ -97,14 +98,17 @@ def metadata(store, experience_id):
     with store.connection() as conn:
         experience = _experience(conn, experience_id)
         row = conn.execute('SELECT duration,length(content) AS size FROM video WHERE experience_id=?', (experience_id,)).fetchone()
-        return {'kind': _kind(experience), 'visibility': 'local_only', 'video': dict(row) if row else None}
+        result={'kind': _kind(experience), 'visibility': 'local_only', 'video': dict(row) if row else None}
+        if experience['status']=='pending' and moderation.state(conn,experience_id)['review_state'] in ('approved','rejected'):
+            result['editable']=False
+        return result
 
 
 def save(store, experience_id, duration, content):
     with store.connection() as conn:
         # Serialize the quota check with replacement; deleting a pending parent cascades.
         conn.execute('BEGIN IMMEDIATE')
-        _experience(conn, experience_id)
+        moderation.before_video_change(conn,experience_id)
         other = conn.execute('SELECT coalesce(sum(length(content)),0) FROM video WHERE experience_id<>?', (experience_id,)).fetchone()[0]
         if other + len(content) > MAX_LIBRARY:
             raise HTTPException(507, 'Local video storage is full. Remove a clip before uploading another.')
@@ -143,7 +147,9 @@ def router(store):
             raise HTTPException(403, 'An adult must confirm the video privacy guidance.')
         if request.headers.get('content-type', '').split(';')[0] not in {'video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'}:
             raise HTTPException(415, 'Upload an MP4, MOV or WebM video.')
-        await run_in_threadpool(metadata, store, experience_id)
+        current=await run_in_threadpool(metadata, store, experience_id)
+        if current.get('editable') is False:
+            raise HTTPException(409,'This reviewed clip is locked.')
         try:
             length = int(request.headers.get('content-length', '0'))
         except ValueError:
@@ -184,7 +190,8 @@ def router(store):
         if request.headers.get('x-adult-confirmation') != 'yes':
             raise HTTPException(403, 'Adult confirmation required.')
         with store.connection() as conn:
-            _experience(conn, experience_id)
+            conn.execute('BEGIN IMMEDIATE')
+            moderation.before_video_change(conn,experience_id)
             conn.execute('DELETE FROM video WHERE experience_id=?', (experience_id,))
         return {'deleted': True}
 
