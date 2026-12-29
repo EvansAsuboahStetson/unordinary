@@ -224,3 +224,41 @@ def test_login_throttling_and_revocation(client):
     for _ in range(8):
         assert client.post('/api/household/login',json={'username':'adult-login','password':'incorrect-password-long'}).status_code==401
     assert client.post('/api/household/login',json={'username':'adult-login','password':PASSWORD}).status_code==429
+
+
+def test_recovery_is_admin_issued_single_use_and_scoped(client, monkeypatch):
+    from app import household
+    issue = '/api/admin/households/reset-code'
+    redeem = '/api/household/reset-password'
+    target = {'username':'Family-One'}
+    assert client.post(issue,json=target).status_code == 401
+    admin_login(client)
+    provision(client,'family-one')
+    provision(client,'family-two')
+    old = client.post(issue,json=target).json()['code']
+    code = client.post(issue,json=target).json()['code']
+    assert code not in client.get('/api/admin/households').text
+    other = login(client,'family-two')
+    other_session = client.cookies.get(COOKIE)
+    original = login(client,'family-one')
+    assert client.post(issue,json=target).status_code == 401
+    assert client.put('/api/experiences/cup-kingdom/saved').is_success
+    new = secrets.token_urlsafe(24)
+    body = dict(target,code=code,password=new)
+    for bad in [dict(body,code=old),dict(body,username=other['username'])]:
+        assert client.post(redeem,json=bad).status_code == 400
+    assert client.post(redeem,json=dict(body,password='short')).status_code == 422
+    assert client.get('/api/household/session').json()['household'] == original
+    assert client.post(redeem,json=body).is_success
+    assert client.post(redeem,json=body).status_code == 400
+    assert client.get('/api/workshop').status_code == 401
+    assert client.post('/api/household/login',json=dict(target,password=PASSWORD)).status_code == 401
+    assert client.post('/api/household/login',json=dict(target,password=new)).json() == original
+    assert client.get('/api/workshop').json()['saved'][0]['id'] == 'cup-kingdom'
+    client.cookies.clear()
+    client.cookies.set(COOKIE, other_session)
+    assert client.get('/api/household/session').json()['household'] == other
+    admin_login(client)
+    expired = client.post(issue,json=target).json()['code']
+    monkeypatch.setattr(household,'reset_now',lambda: 2**40)
+    assert client.post(redeem,json=dict(body,code=expired)).status_code == 400

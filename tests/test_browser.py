@@ -362,6 +362,15 @@ def test_household_sign_in_and_repeated_play_journal(account_server):
             p.get_by_label('Household password').fill(password)
             p.get_by_role('button',name='Sign in').click()
             expect(p.locator('#household-nav')).to_contain_text('pilot-family')
+            for width in (320, 390, 1200):
+                p.set_viewport_size({'width':width,'height':844})
+                expect(p.locator('#household-nav .house-name')).to_be_visible()
+                assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            p.set_viewport_size({'width':390,'height':844})
+            search=p.get_by_role('searchbox',name='Search activities')
+            search.fill('Cup Kingdom')
+            expect(p.locator('#cards').get_by_role('heading',name='Cup Kingdom',exact=True)).to_be_visible()
+            search.clear()
             p.goto(account_server+'/?experience=cup-kingdom')
             p.get_by_role('button',name='Log play session').click()
             p.get_by_label('Reflection (optional)').fill('We played after dinner.')
@@ -380,3 +389,58 @@ def test_household_sign_in_and_repeated_play_journal(account_server):
             p.goto(account_server+'/')
             expect(p).to_have_url(account_server+'/account')
         finally:browser.close()
+
+
+def test_discover_search_and_reset(browser_page, live_server):
+    p = browser_page
+    search = p.get_by_role('searchbox', name='Search activities')
+    # A prior moderation journey can add a matching remix to this catalog.
+    catalog = p.request.get(live_server + '/api/experiences').json()
+    titles = [x['title'] for x in catalog if 'soft ball' in x['materials']]
+    assert {'Cup Kingdom', 'Seated Kingdom'} <= set(titles)
+    search.fill('  SOFT BALL  ')
+    expect(p.locator('#cards h3')).to_have_text(titles)
+    p.get_by_role('button', name='Adventures', exact=True).click()
+    expect(p.locator('#surprise')).to_be_disabled()
+    p.get_by_role('button', name='Clear filters').click()
+    expect(search).to_have_value('')
+    expect(p.locator('#cards article')).to_have_count(len(catalog))
+    p.locator('#filter summary').click()
+    p.keyboard.press('Escape')
+    expect(p.locator('#filter summary')).to_be_focused()
+    expect(p.locator('#filter-materials')).to_be_hidden()
+
+
+def test_admin_assisted_recovery(account_server):
+    password=secrets.token_urlsafe(20)
+    with sync_playwright() as playwright:
+        exe=os.getenv('CHROMIUM_PATH')
+        if not exe and not Path(playwright.chromium.executable_path).is_file():exe=shutil.which('chromium')
+        browser=playwright.chromium.launch(headless=True,**({'executable_path':exe} if exe else {}))
+        try:
+            p=browser.new_page(viewport={'width':390,'height':844})
+            p.goto(account_server+'/admin')
+            p.get_by_label('Admin password').fill(ADMIN_TEST_PASSWORD)
+            p.get_by_role('button',name='Sign in').click()
+            p.get_by_label('New household username').fill('recovery-test')
+            p.get_by_label('New household password').fill(password)
+            p.get_by_label('I confirm this is an adult household manager account.').check()
+            p.get_by_role('button',name='Create household').click()
+            expect(p.locator('#household-status')).to_contain_text('Created recovery-test')
+            p.once('dialog',lambda dialog:dialog.accept())
+            p.locator('#household-list li').filter(has_text='recovery-test').get_by_role('button',name='Issue reset code').click()
+            code=p.get_by_label('Private reset code for recovery-test').input_value()
+            p.goto(account_server+'/account')
+            p.locator('#forgot').click()
+            p.get_by_label('Account name').fill('recovery-test')
+            p.get_by_label('One-time reset code').fill(code)
+            new=secrets.token_urlsafe(24)
+            p.get_by_label('New password',exact=True).fill(new)
+            p.get_by_label('Confirm new password').fill(new)
+            p.get_by_role('button',name='Reset password').click()
+            expect(p.locator('#account-status')).to_contain_text('Password updated')
+            p.get_by_label('Household password').fill(new)
+            p.get_by_role('button',name='Sign in').click()
+            expect(p.locator('#household-nav')).to_contain_text('recovery-test')
+        finally:
+            browser.close()

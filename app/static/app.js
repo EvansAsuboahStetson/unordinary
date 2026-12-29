@@ -24,9 +24,21 @@ function art(x) {
 }
 function meta(x){return `${categoryNames[x.category]} · ${x.minutes} min · ${x.min_players}–${x.max_players} people`;}
 const reviewLabels={pending:'Awaiting review',needs_changes:'Needs changes',rejected:'Rejected',unpublished:'Unpublished',approved:'Approved'};
-function card(x, pending=false){
+function card(x, pending=false, discover=false){
   const el=node('article',undefined,'activity'),content=node('div',undefined,'card-content');
-  content.append(node('p',meta(x),'meta'),node('h3',x.title),node('p',x.description));
+  if (discover) {
+    const badge = node('span', categoryNames[x.category], 'kind '+x.category);
+    const place = {indoors:'Indoors', outdoors:'Outdoors', either:'Anywhere'}[x.setting];
+    el.append(badge);
+    const facts = node('div', undefined, 'facts');
+    const players = x.min_players === x.max_players ? x.min_players : x.min_players+'–'+x.max_players;
+    for (const [key, value] of [['time',x.minutes+' min'],['players',players+(x.max_players===1?' player':' people')],['place',place]]) {
+      const fact = node('span');
+      fact.append($('#preview-'+key).previousElementSibling.cloneNode(true), value);
+      facts.append(fact);
+    }
+    content.append(node('h3', x.title), node('p', x.description), facts);
+  } else content.append(node('p',meta(x),'meta'),node('h3',x.title),node('p',x.description));
   if(pending){
     const state=x.review_status||'pending',videoBox=node('div');videoBox.hidden=true;
     content.append(node('p',(reviewLabels[state]||state)+(state==='approved'?(x.published?' · In Explore':' · Hidden by ancestor'):' · Not published'),'meta'));
@@ -36,6 +48,14 @@ function card(x, pending=false){
     if(state==='approved'&&x.published)content.append(button('View approved experience',()=>detail(x.id),'quiet'));
     if(state!=='approved')content.append(button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){await request('/submissions/'+encodeURIComponent(x.id),'DELETE');await workshop();}}));
   }else content.append(button('View experience →',()=>detail(x.id),'view'));
+  if (discover) {
+    const open = content.querySelector('.view');
+    open.setAttribute('aria-label','View experience '+x.title);
+    open.textContent = '↗';
+    const row = node('div', undefined, 'card-heading');
+    row.append(content.querySelector('h3'), open);
+    content.prepend(row);
+  }
   el.append(art(x),content);return el;
 }
 
@@ -43,14 +63,16 @@ let pool = [], visible = [], category = '';
 const tabs = document.querySelectorAll('[data-category]');
 function renderCards(items) {
   pool = items;
-  visible = items.filter(x => !category || category === x.category);
+  const term = $('#activity-search').value.trim().toLowerCase();
+  visible = items.filter(x => (!category || category === x.category) &&
+    [x.title, x.description, ...x.materials].some(value => value.toLowerCase().includes(term)));
   for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.category === category));
   $('#surprise').disabled = !visible.length;
-  $('#cards').replaceChildren(...visible.map(x => card(x)));
+  $('#cards').replaceChildren(...visible.map(x => card(x, false, true)));
   $('#result-count').textContent = String(visible.length);
   if (!visible.length) {
     const empty = node('div', undefined, 'empty');
-    empty.append(node('p','No matches. Try more time or a different category.'), button('Clear filters',resetFilters));
+    empty.append(node('p','No matches. Try another search or clear your filters.'), button('Clear filters',resetFilters));
     $('#cards').append(empty);
   }
 }
@@ -58,12 +80,14 @@ for (const tab of tabs) tab.addEventListener('click', () => {
   category = tab.dataset.category;
   renderCards(pool);
 });
+$('#activity-search').addEventListener('input', () => renderCards(pool));
 $('#surprise').addEventListener('click', () => {
   if (visible.length) guard(() => detail(visible[Math.floor(Math.random()*visible.length)].id));
 });
 function resetFilters() {
   ++navigation;
   category = '';
+  $('#activity-search').value = '';
   $('#filter').reset();
   $('#filter summary').textContent = 'Materials';
   $('#filter details').open = false;
@@ -333,7 +357,11 @@ guard(async()=>{
   const session=await request('/household/session');
   householdMode=session.enabled;
   if(householdMode&&!session.household){location.replace('/account');return;}
-  if(session.household){const link=$('#household-nav');link.textContent=session.household.username+' · Account';link.hidden=false;}
+  if(session.household){const link=$('#household-nav');const name = session.household.username;
+    link.replaceChildren(node('span',name.slice(0,1).toUpperCase(),'initial'),node('span',name,'house-name'));
+    link.setAttribute('aria-label',name+' · Account');
+    link.title = name+' · Account';
+    link.hidden=false;}
   const deepLink=new URLSearchParams(location.search).get('experience');
   if (deepLink && /^[a-z0-9-]{1,80}$/.test(deepLink)) await detail(deepLink);
   else if (location.search === '?create') openCreate();

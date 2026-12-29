@@ -19,3 +19,11 @@ This is a loopback-only adult pilot, not a verified guardian consent or internet
 ## Next phases
 
 Personalized discovery and suitability metadata; guided creation and meaningful remixing; simulated Traveling Experience and Homecoming; then permission-controlled exchanges and Experience Passport after safety review. No public launch or monetization yet.
+
+## Local password recovery
+
+The administrator verifies the adult manager in person before issuing a code from the household list. Pass it privately to the adult. Choose Forgot password on the account page, enter the household name, code and a new password of 12–128 characters. Sign in again. No email or self-service identity verification is implied.
+
+- Only an authenticated administrator may issue a code over HTTP. A trusted local operator with database access may call the same issuance function. Disable both HTTP operations in legacy mode.
+- Keep one digest per household for 15 minutes. A replacement nullifies the previous code. Keep codes out of URLs, logs and account listings. A wrong username, invalid code, replay or expiry gets the same rejection. Do not change credentials at issuance.
+- Consume the code, replace the salted password hash and revoke that household's sessions in one write transaction. A concurrent login must recheck the credential version before saving a session. Keep ownership, private media, saved activities and journal history unchanged. Require a normal sign-in afterward.

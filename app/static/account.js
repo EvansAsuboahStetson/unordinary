@@ -10,8 +10,9 @@ async function initialize(){
   try{
     const data=await call('/session');
     if(!data.enabled){$('#account-title').textContent='Local legacy workspace';$('#account-intro').textContent='Household sign-in is disabled on this legacy pilot.';$('#account-actions').hidden=false;$('#account-logout').hidden=true;return;}
+    if(location.hash==='#reset'){showRecovery(true);return;}
     if(data.household){$('#account-title').textContent='Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}
-    $('#account-login').hidden=false;
+    $('#account-login').hidden=false;$('#forgot').hidden=false;
   }catch(e){status(e.message);}
 }
 $('#account-login').addEventListener('submit',async e=>{
@@ -26,5 +27,39 @@ $('#account-logout').addEventListener('click',async e=>{
   const btn=e.currentTarget;btn.disabled=true;
   try{await call('/logout','POST',{});location.replace('/account');}
   catch(error){status(error.message);btn.disabled=false;}
+});
+const recovery=$('#recovery');
+function showRecovery(active){
+  $('#account-login').hidden=active;
+  $('#forgot').hidden=active;
+  recovery.hidden=!active;
+  $('#account-title').textContent=active?'Reset your password':'Welcome back.';
+  $('#account-intro').textContent=active?'Ask your local administrator for a one-time reset code. It expires in 15 minutes.':'Sign in with your household account.';
+  status('');
+}
+$('#forgot').addEventListener('click',()=>{
+  showRecovery(true);
+  recovery.elements.username.value=$('#account-login').elements.username.value;
+  $('#account-login').reset();
+  recovery.elements.username.focus();
+});
+$('#cancel-reset').addEventListener('click',()=>location.replace('/account'));
+recovery.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const fields=recovery.elements, send=recovery.querySelector('[type=submit]');
+  if(send.disabled)return;
+  if(fields.password.value!==fields.confirm.value){status('The passwords do not match.');fields.confirm.focus();return;}
+  send.disabled=true;
+  const username=fields.username.value;
+  try{
+    await call('/reset-password','POST',{username,code:fields.code.value,password:fields.password.value});
+    recovery.reset();
+    history.replaceState(null,'','/account');
+    showRecovery(false);
+    $('#account-login').elements.username.value=username;
+    $('#account-login').elements.password.focus();
+    status('Password updated. Sign in with your new password.');
+  }catch(error){status(error.message);}
+  finally{send.disabled=false;}
 });
 initialize();

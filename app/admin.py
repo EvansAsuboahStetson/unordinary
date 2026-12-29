@@ -83,6 +83,11 @@ def router(store,password,household_auth=False):
     def create_household(data:household.Provision,role=Depends(sessions.require)):
         if not household_auth:raise HTTPException(403,'Household authentication is disabled.')
         return household.provision(store,data)
+    @api.post('/households/reset-code')
+    def issue_code(data:household.ResetTarget,role=Depends(sessions.require)):
+        if not household_auth:
+            raise HTTPException(403,'Household authentication is disabled.')
+        return household.issue_reset(store,data.username)
     @api.get('/submissions')
     def queue(limit:int=50,offset:int=0,role=Depends(sessions.require)):
         if not 1<=limit<=100 or not 0<=offset<=100000:

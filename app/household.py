@@ -61,6 +61,50 @@ def provision(store,data):
             ownership.claim_legacy(conn,actor)
     return {'id':actor,'username':username,'claimed_legacy':data.claim_legacy}
 
+class ResetTarget(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    username: Username
+
+class ResetPassword(Login):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+
+def reset_now():
+    return int(time.time())
+
+def issue_reset(store, username):
+    code = secrets.token_urlsafe(32)
+    with store.connection() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        account = conn.execute('SELECT id FROM household WHERE username=?', (username.lower(),)).fetchone()
+        if not account:
+            raise HTTPException(404, 'Household not found.')
+        conn.execute('DELETE FROM household_reset WHERE expires_at<=?', (reset_now(),))
+        conn.execute("""INSERT INTO household_reset VALUES(?,?,?)
+            ON CONFLICT(household_id) DO UPDATE SET
+            code_digest=excluded.code_digest,expires_at=excluded.expires_at""",
+            (account['id'], digest(code), reset_now()+900))
+    return {'code':code, 'expires_in':900}
+
+def reset_password(store, data):
+    invalid = HTTPException(400,'The reset code is invalid or expired. Ask your administrator for a new code.')
+    key = digest(data.code)
+    with store.connection() as conn:
+        account = conn.execute("""SELECT h.id FROM household h JOIN household_reset r
+            ON h.id=r.household_id WHERE h.username=? AND r.code_digest=? AND r.expires_at>?""",
+            (data.username.lower(), key, reset_now())).fetchone()
+    if not account:
+        raise invalid
+    hashed = hash_password(data.password)
+    with store.connection() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        used = conn.execute('DELETE FROM household_reset WHERE household_id=? AND code_digest=? AND expires_at>?',
+                            (account['id'],key,reset_now()))
+        if used.rowcount != 1:
+            raise invalid
+        conn.execute('UPDATE household SET password_hash=? WHERE id=?',(hashed,account['id']))
+        conn.execute('DELETE FROM household_session WHERE household_id=?',(account['id'],))
+    return {'reset':True}
+
 class Sessions:
     def __init__(self,store,enabled):
         self.store=store
@@ -99,6 +143,9 @@ class Sessions:
         token=secrets.token_urlsafe(32)
         with self.store.connection() as conn:
             conn.execute('BEGIN IMMEDIATE')
+            if not conn.execute('SELECT 1 FROM household WHERE id=? AND password_hash=?',
+                                (row['id'],row['password_hash'])).fetchone():
+                raise HTTPException(401,'Incorrect household username or password.')
             self._revoke(conn,request)
             conn.execute('DELETE FROM household_session WHERE expires_at<=?',(int(time.time()),))
             conn.execute('DELETE FROM household_session WHERE household_id=? AND token_hash IN (SELECT token_hash FROM household_session WHERE household_id=? ORDER BY expires_at DESC LIMIT -1 OFFSET 7)',(row['id'],row['id']))
@@ -120,6 +167,11 @@ class Sessions:
             token,account=self.login(request,data)
             response.set_cookie(COOKIE,token,max_age=TTL,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/')
             return account
+        @api.post('/reset-password')
+        def reset(data:ResetPassword):
+            if not self.enabled:
+                raise HTTPException(403,'Household authentication is disabled.')
+            return reset_password(self.store,data)
         @api.post('/logout')
         def logout(request:Request,response:Response):
             with self.store.connection() as conn:self._revoke(conn,request)

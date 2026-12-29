@@ -75,7 +75,30 @@ async function loadHouseholds(seq){
   if(seq!==epoch)return;
   $('#household-admin').hidden=!data.enabled;
   if(!data.enabled)return;
-  $('#household-list').replaceChildren(...data.households.map(x=>el('li',x.username)));
+  $('#household-list').replaceChildren(...data.households.map(x=>{
+    const row=el('li',x.username+' '),result=el('div');
+    result.setAttribute('role','status');
+    const issue=button('Issue reset code',async()=>{
+      if(!window.confirm('Have you verified the adult manager of '+x.username+'? A new code replaces any previous code.'))return;
+      issue.disabled=true;
+      result.replaceChildren();
+      try{
+        const data=await api('/households/reset-code','POST',{username:x.username});
+        if(!row.isConnected)return;
+        const secret=el('input');
+        secret.readOnly=true;
+        secret.value=data.code;
+        secret.setAttribute('aria-label','Private reset code for '+x.username);
+        secret.addEventListener('focus',()=>secret.select());
+        result.append(el('p','Give this code privately to the adult. It expires in 15 minutes. Choose Forgot password on the account page.'),secret,
+          button('Hide code',()=>result.replaceChildren()));
+        setTimeout(()=>secret.remove(),data.expires_in*1000);
+      }catch(error){result.textContent=error.message;}
+      finally{issue.disabled=false;}
+    });
+    row.append(issue,result);
+    return row;
+  }));
   if(!data.households.length)$('#household-list').append(el('li','No accounts yet.'));
   const legacy=data.legacy,form=$('#provision-household');
   $('#legacy-claim-label').hidden=legacy.claimed;form.elements.claim_legacy.disabled=legacy.claimed;

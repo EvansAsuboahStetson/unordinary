@@ -1,25 +1,33 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><script src="/static/app.js" type="module"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><script src="/static/app.js" type="module"></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="/" aria-label="Unordinary home"><svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="#fa613d" stroke-width="8" d="M20 0v40M0 20h40M6 6l28 28M6 34L34 6"/></svg>unordinary</a>
-<nav aria-label="Main navigation"><a href="/account" id="household-nav" class="household-nav" hidden>Account</a><button data-page="discover" aria-current="page">Discover</button><button data-page="workshop">My collection</button><button data-page="create"><span aria-hidden="true">＋</span> Create</button></nav></div></header>
+<nav aria-label="Main navigation">
+<button data-page="discover" aria-current="page"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2 6-6 2 2-6z"/></svg>Discover</button>
+<button data-page="workshop"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>My collection</button>
+<button data-page="create"><span aria-hidden="true">＋</span> Create</button>
+</nav><a href="/account" id="household-nav" class="household-nav" hidden>Account</a></div></header>
 <main id="main" tabindex="-1">
 <section id="discover" class="page">
-<div class="hero"><div><h1>What should we<br>do <span>today?</span></h1>
-<p>Real-world activities for the whole family.</p>
-<button id="surprise" disabled><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><g transform="rotate(-13 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="3" d="M8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1"/></g></svg>Surprise me</button></div></div>
-<section class="finder" aria-label="Find an experience"><form id="filter"><div class="fields">
+<div class="day-grid">
+<div class="outings">
+  <h1>Make today<br><em>unordinary.</em></h1>
+  <p>Pick an activity. Put the screen away.</p>
+<button id="surprise" disabled><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><g transform="rotate(-13 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="3" d="M8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1"/></g></svg>Surprise me</button></div>
+<section class="finder" aria-label="Find an experience"><h2>What’s the plan?</h2><form id="filter"><div class="fields">
 <label>People<select name="players"><option value="1">Just me</option><option value="2">2 people</option><option value="3" selected>3 people</option><option value="4">4 people</option><option value="6">6 people</option><option value="8">8 people</option><option value="10">10 people</option></select></label>
 <label>Time<select name="minutes"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
 <label>Setting<select name="setting"><option value="either">Anywhere</option><option value="indoors">Indoors</option><option value="outdoors">Outdoors</option></select></label>
-<label>Mood<select name="mood"><option value="">Any mood</option><option>playful</option><option>creative</option><option>adventurous</option><option>calm</option></select></label></div><details><summary>Materials</summary><fieldset><legend>What do you have?</legend><div class="checks" id="filter-materials"></div></fieldset></details><button type="submit" class="primary">Find my experience →</button> </form></section>
+<label>Mood<select name="mood"><option value="">Any mood</option><option>playful</option><option>creative</option><option>adventurous</option><option>calm</option></select></label></div><details><summary>Materials</summary><fieldset><legend>What do you have?</legend><div class="checks" id="filter-materials"></div></fieldset></details><button type="submit" class="primary">Find my experience →</button> </form></section></div>
 <section aria-labelledby="results-title" id="results">
-<div class="section-heading"><h2 id="results-title">Explore activities</h2><span id="result-count" role="status"></span><button type="button" id="reset" class="quiet">See all</button></div>
+<div class="section-heading"><h2 id="results-title">Explore activities</h2><span id="result-count" role="status"></span>
+<label class="search-box"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6"/></svg><input type="search" id="activity-search" aria-label="Search activities" placeholder="Search activities or materials" maxlength="100"></label><button type="button" id="reset" class="quiet">See all</button></div>
+<div class="browse-controls">
 <div class="tabs" role="group" aria-label="Activity category">
 <button data-category="" aria-pressed="true">All</button>
 <button data-category="game" aria-pressed="false">Games</button>
 <button data-category="adventure" aria-pressed="false">Adventures</button>
 <button data-category="creative" aria-pressed="false">Creative</button>
 <button data-category="tradition" aria-pressed="false">Traditions</button>
-</div><div class="cards" id="cards"></div></section></section>
+</div></div><div class="cards" id="cards"></div></section></section>
 <section class="page" id="detail" hidden></section>
 <section class="page" id="create" hidden>
   <div class="work-title">

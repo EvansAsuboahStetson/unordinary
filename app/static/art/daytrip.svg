@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+ <g id="pine"><path d="M0 0v-52" stroke="#233e3b" stroke-width="7"/><path fill="#245b4d" d="M0-145l-25 54h11l-23 40h15l-24 35h92L22-51h15L14-91h11Z"/><path fill="#173e38" d="M0-145v129h46L22-51h15L14-91h11Z"/></g>
+ <g id="bird" stroke="#23252b" stroke-width="2.8"><path d="M0 0q10-1 13 9Q17-1 26 0"/></g>
+ <g id="grass" stroke="#266949" stroke-width="3"><path d="M0 0l-4-7m9 7 5-9"/></g>
+ <g id="flower"><path stroke="#214e40" stroke-width="2.5" d="M0 14V0"/><path stroke="white" stroke-width="8" d="M-5-4l10 8m-10 0 10-8"/><circle r="4" fill="#ffb729"/></g>
+</defs>
+<path fill="#fff9e7" d="M411 84q-5-16 18-15 8-31 37-15 22-9 28 10 25-5 32 20ZM658 116q-2-10 13-12 3-21 24-17 18-36 49-5 20-3 27 33Z"/>
+<g transform="translate(597 91) rotate(9)">
+ <circle r="58" fill="#ffca38"/>
+ <path stroke="#ef982e" stroke-width="4" d="M0-70v-10M35-60l6-10M60-35l10-6M70 0h11M-35-60l-6-10M-60-35l-10-6M-70 0h-11"/>
+ <path d="M-21-10v10M10-10v10" stroke="#24262c" stroke-width="6"/><path d="M-24 12q18 24 38 0" stroke="#24262c" stroke-width="3.5"/>
+ <path stroke="#ff8851" stroke-width="7" d="M-39 6h8M21 6h8"/>
+</g>
+<use href="#bird" x="452" y="113"/><use href="#bird" transform="translate(488 96) scale(.64)"/>
+<path fill="#91b8c6" d="M278 265L481 143l47 28 65-47 68 48 84-64 44 62v135Z"/>
+<path fill="#fff7de" d="M558 149l35-25 40 28-26-7-8 8-15-14Z"/>
+<path fill="#6b9e83" d="M200 278q122-97 270-84t317-43v145Z"/>
+<path fill="#91cdde" d="M237 219h544v130H128Z"/>
+<path stroke="#f4fffe" stroke-width="3" d="M438 238h39m-78 15h18m97-28h30m-65 43h71m-117 16h40"/>
+<path fill="#aad675" d="M-10 263q103-70 314-24t-10 62q-56 13 115 49H-10Z"/>
+<path fill="#71b56e" d="M-8 290q110-65 327 0t449-67v128H-8Z"/>
+<path fill="#ffdf9f" d="M587 274q-46 23-137 38-53 10-52 37h119q-53-10-6-27 81-29 76-48Z"/>
+<use href="#pine" transform="translate(746 264) scale(1.55)"/><use href="#pine" transform="translate(680 251) scale(.93)"/>
+<use href="#pine" transform="translate(437 250) scale(.38)"/><use href="#pine" transform="translate(414 258) scale(.5)"/>
+<g stroke="#242a32" stroke-width="3">
+ <path fill="#ff8654" d="M492 274l67-100 105 17 46 93-126 12Z"/>
+ <path fill="#ffcf56" d="M489 275l70-101 37 120Z"/>
+ <path fill="#273c3b" d="M521 281l36-84 13 93Z"/>
+ <path d="M553 159l6 15 13-17m-15 40-7 88M489 275l-22 9m243 0 21 8"/>
+ <path fill="#ffedb7" d="M612 213l36 4 10 24-36-1Z"/>
+ <path d="M630 215l10 26"/>
+</g>
+<path fill="#2c7257" d="M-5 305q20-38 54-5 35-28 62 16 28-12 69 31H-5ZM602 347q11-30 49-24 21-32 59-12 19-48 66-33v69Z"/>
+<use href="#flower" x="218" y="299"/><use href="#flower" x="238" y="312"/><use href="#flower" x="584" y="315"/>
+<use href="#grass" x="132" y="287"/><use href="#grass" x="329" y="312"/><use href="#grass" x="619" y="310"/>
+</svg>

@@ -21,3 +21,12 @@ Use one continuous form so an adult can move freely between the idea, setup, ins
 - Use native, keyboard-selectable category choices. Prefill a remix except for the new name and change note. Reset the preview on a new creation or after saving. Preserve the adult confirmation, silent video processing, failure recovery and original submission routes.
 - Reject reversed player ranges and malformed instruction lists before sending. Retain the draft on error. Run the original video and remix journeys plus preview, mobile reset and invalid-input checks.
 - Opening /?create starts a blank original. Do not include form contents in the address. Leaving Create clears the route.
+
+## Discover revision · Family outings
+
+References from Dribbble include [WanderPulse](https://dribbble.com/shots/27891450-WanderPulse-Editorial-Travel-Discovery-Activity-Feed) for the editorial landscape and [Kova](https://dribbble.com/shots/27224580-Kova-Hyperlocal-Social-Events-Activity-Discovery-App) for compact browsing and account placement. Use original local artwork.
+
+- Pair an illustrated invitation with the constraint form. Stack on phones. Preserve authenticated household navigation, collection, creation, the journal and access controls. No signed-in identity in the anonymous layout.
+- Search visible catalog titles, materials and descriptions locally, ignoring case and surrounding whitespace. Intersect with the selected category and submitted filters. Recompute count and random choice. Reset clears search. Keep queries out of URLs and storage.
+- Surface duration, group size and setting on cards. Preserve one keyboard action per public card. Test at 320px, 390px and desktop including empty results and escape from the materials picker.
+- In the signed-in layout, show the household name next to its initial at desktop and phone widths. Reserve space for navigation on tablets. Verify searching and clearing results before logging a play session.
