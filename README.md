@@ -78,6 +78,10 @@ These are logical stored-byte limits, not a cap on physical SQLite/WAL size. The
 
 Fifty built-in activities: 15 games, 14 creative challenges, 12 adventures and 9 traditions. Calm experiences span categories. New entries include setup, suggested age bands, seated-play guidance, safety notes and a replay prompt. They reuse the existing six material choices and local category illustrations. Community submissions remain additional and subject to moderation. On restart, the existing additive seed mechanism inserts new IDs without modifying the original nine or existing household records. See [catalog specification](docs/CATALOG_50.md). Editorial guidance is provisional; adult review and real-world pilot testing are still required.
 
+## Discovery refinement (Phase 2.6)
+
+Explore includes four optional quick collections, compact cards, accurate suggested-age and setup labels, a private quick-save bookmark, and sorting by catalog order, best match, total time or recently added. Collections intersect the existing search, category and submitted constraints; Surprise still respects saved household preferences. Visible direct reinvention counts are derived from the existing approved/editorial visibility view. All 50 editorial experiences have their own locally served vector cover, and community entries use category artwork. Existing household data and Docker configuration remain unchanged. See [specification](docs/DISCOVERY_REFINEMENT.md).
+
 ## What works
 
 - Browse curated games, adventures, creative challenges and traditions.

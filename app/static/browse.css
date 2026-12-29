@@ -1,0 +1,45 @@
+/* Phase 2.6 — compact discovery, preserving the illustrated field guide. */
+.quick-collections{margin:30px 0 24px}
+.collections-intro{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.collections-intro h2{font-size:25px;letter-spacing:-.025em}
+.collections-intro>p{color:var(--muted);font-size:14px}
+.collection-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.collection-options button{display:flex;justify-content:flex-start;text-align:left;gap:10px;min-height:82px;border-radius:17px;padding:12px;background:#fff1ce;color:#243c32;min-width:0}
+.collection-options button[data-collection=no-materials]{background:#e0efe1}
+.collection-options button[data-collection=outdoors]{background:#dceef0}
+.collection-options button[data-collection=calm]{background:#eee5f9}
+.collection-options button[aria-pressed=true]{border:2px solid #194d3c;box-shadow:inset 0 0 0 1px #194d3c}
+.collection-options button:focus-visible,.quick-save:focus-visible,#browse-sort:focus-visible{outline:3px solid #6141c9;outline-offset:3px}
+.collection-symbol{font-size:30px;line-height:1;flex:none}
+.collection-options strong,.collection-options small{display:block;line-height:1.3}
+.collection-options strong{font-size:14px}
+.collection-options small{font-size:12px;font-weight:500;margin-top:5px;color:#40564a}
+#results{margin-top:24px}
+.browse-controls{justify-content:space-between;flex-wrap:wrap}
+.browse-sort{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:#37463f}
+#browse-sort{border:1px solid var(--line);border-radius:12px;background:white;padding:8px 12px;min-height:44px;max-width:100%}
+.browse-status{font-size:13px;color:#345a4d;margin-bottom:10px}
+.browse-status:empty{display:none}
+#cards .activity{padding:8px}
+#cards .art{aspect-ratio:2.45;object-fit:cover}
+#cards .kind{position:absolute;top:17px;left:17px;margin:0;padding:5px 9px;max-width:calc(100% - 78px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;z-index:1}
+#cards .card-content{padding:11px 9px 7px;gap:8px;order:0;min-width:0}
+#cards h3{font-size:21px;line-height:1.18;display:block;min-height:0}
+#cards .card-content .card-description{font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+#cards .facts{margin-top:0;padding-top:9px;gap:6px 10px;font-size:12px;min-height:0}
+#cards .facts svg{width:14px;height:14px}
+.card-chips{display:flex;gap:5px;flex-wrap:wrap}
+.card-chip{font-size:12px;line-height:1.35;color:#3b4f45;background:#f0f3ee;padding:4px 7px;border-radius:6px}
+#cards .card-content .reinvention-note{font-size:12px;color:#285743;font-weight:650}
+#cards .card-footer{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;width:100%;margin-top:auto}
+#cards .view{margin:0;width:auto;height:auto;min-height:44px;padding:4px 0;background:transparent;color:#194d3c;font-size:13px;font-weight:750;justify-content:flex-start}
+#cards .view:after{z-index:1}
+#cards .activity:hover .view{color:#194d3c;background:transparent;text-decoration:underline}
+.quick-save{position:absolute;top:16px;right:16px;z-index:2;background:#fffdf7;border:1px solid #e3dfd7;border-radius:50%;width:44px;height:44px;min-height:44px;padding:10px;color:#194d3c;display:grid;place-items:center}
+.quick-save svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.quick-save[aria-pressed=true] svg{fill:#194d3c}
+.quick-save:hover{background:#e3efe6}
+.quick-save:disabled{opacity:.5;cursor:default}
+@media(max-width:1000px){.collection-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.browse-controls{display:flex;align-items:flex-start}.browse-controls .tabs{flex-basis:100%}.browse-sort{margin-top:5px}#results .section-heading{position:static}#reset{position:static;flex:none}#results .search-box{order:3;margin-left:0;flex-basis:100%}.collection-options{gap:8px}.collection-options button{padding:9px;min-height:72px;gap:7px}.collection-symbol{font-size:23px}.collection-options strong{font-size:13px}.collection-options small{font-size:11px}.collections-intro h2{font-size:23px}}
+@media(max-width:380px){.collection-options button{align-items:flex-start;flex-direction:column}.collection-symbol{font-size:21px}.collection-options small{font-size:11px}}

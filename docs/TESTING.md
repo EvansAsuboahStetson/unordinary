@@ -60,3 +60,7 @@ New worker protocol tests cover valid FFmpeg normalization, invalid input, malfo
 ## Expanded catalog
 
 `tests/test_catalog.py` validates the exact 50 editorial IDs, title uniqueness, category mix, Pydantic payload and suitability contracts, variety thresholds, filter constraints, detail routes, and idempotent nine-to-fifty upgrade while preserving old rows and private drafts. Existing API, live HTTP and browser counts/filter sets are updated for the intentional content expansion. The browser suite includes search, details, saving and opening the reinvention form for a new seed. CI runs the new suite with all previous tests. Verify actual CI results and independent editorial/safeguarding review before readiness.
+
+## Discovery refinement
+
+`node --test tests/test_browse.mjs` covers collection intersections, stable sorting, truthful compact age labels and count formatting. `tests/test_browse.py` checks private summary ownership and approved visibility, unique local SVG assets, and stale context denial. Browser journeys cover quick collection/search/category/sort intersections, in-app Back, bookmark retry and delayed summary handling. Existing tests target the explicit card action instead of the former single button. No prior tests skipped. Full CI and independent review remain required.

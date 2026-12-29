@@ -59,6 +59,17 @@ class Store:
     def public(self):
         with self.connection() as c:
             return [self.decode_visible(r) for r in c.execute('SELECT * FROM visible_experience ORDER BY created_at,id')]
+    def browse_summary(self,actor=None):
+        """Private saved IDs and direct child counts from one visibility snapshot."""
+        with self.connection() as c:
+            c.execute('BEGIN')
+            if actor is None:
+                rows=c.execute('SELECT e.id FROM visible_experience e JOIN saved s ON s.experience_id=e.id ORDER BY e.id')
+            else:
+                rows=c.execute('SELECT e.id FROM visible_experience e JOIN household_saved s ON s.experience_id=e.id WHERE s.household_id=? ORDER BY e.id',(actor,))
+            saved=[r['id'] for r in rows]
+            counts={r['parent_id']:r['n'] for r in c.execute('SELECT parent_id,count(*) AS n FROM visible_experience WHERE parent_id IS NOT NULL GROUP BY parent_id')}
+            return {'saved_ids':saved,'reinventions':counts}
     def get_public(self,id):
         with self.connection() as c:
             row=c.execute('SELECT * FROM visible_experience WHERE id=?',(id,)).fetchone()
