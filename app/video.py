@@ -6,10 +6,11 @@ import json
 import math
 import re
 import subprocess
+import uuid
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
-from . import moderation, origin
+from . import moderation, origin, ownership
 
 MAX_INPUT = 20 * 1024 * 1024
 MAX_CLIP = 12 * 1024 * 1024
@@ -95,27 +96,45 @@ def _kind(experience):
     return 'remix' if experience['parent_id'] else 'demonstration'
 
 
-def metadata(store, experience_id):
+def _authorize_change(conn,experience_id,actor):
+    experience=_experience(conn,experience_id)
+    if actor is not None and experience['status']!='editorial':
+        ownership.require_owner(conn,actor,experience_id)
+    return experience
+
+def metadata(store, experience_id, actor=None):
     with store.connection() as conn:
+        conn.execute('BEGIN')
         experience = _experience(conn, experience_id)
-        result={'kind': _kind(experience), 'visibility': 'local_only', 'video': origin.clip(conn,experience_id)}
+        if actor is not None and experience['status']!='editorial' and not ownership.owns(conn,actor,experience_id):
+            if origin.visible(conn,experience_id) is None:
+                raise HTTPException(404,'Experience not found.')
+            return {'kind':_kind(experience),'visibility':'household_private','video':None,'editable':False,'private_to_other':True}
+        result={'kind': _kind(experience), 'visibility': 'local_only' if actor is None else 'household_private', 'video': origin.clip(conn,experience_id,actor)}
         if experience['status']=='pending' and moderation.state(conn,experience_id)['review_state'] in ('approved','rejected'):
             result['editable']=False
         return result
 
-
-def save(store, experience_id, duration, content):
+def save(store, experience_id, duration, content, actor=None):
     with store.connection() as conn:
-        # Serialize the quota check with replacement; deleting a pending parent cascades.
         conn.execute('BEGIN IMMEDIATE')
+        experience=_authorize_change(conn,experience_id,actor)
+        personal=actor is not None and experience['status']=='editorial'
         moderation.before_video_change(conn,experience_id)
-        other = conn.execute('SELECT coalesce(sum(length(content)),0) FROM video WHERE experience_id<>?', (experience_id,)).fetchone()[0]
-        if other + len(content) > MAX_LIBRARY:
-            raise HTTPException(507, 'Local video storage is full. Remove a clip before uploading another.')
-        conn.execute('INSERT INTO video(experience_id,duration,content) VALUES(?,?,?) ON CONFLICT(experience_id) DO UPDATE SET duration=excluded.duration,content=excluded.content', (experience_id, duration, content))
-        origin.new_video_version(conn,experience_id)
-    return metadata(store, experience_id)
-
+        canonical=conn.execute('SELECT coalesce(sum(length(content)),0) FROM video').fetchone()[0]
+        trials=conn.execute('SELECT coalesce(sum(length(content)),0) FROM household_trial_video').fetchone()[0]
+        previous=origin.clip(conn,experience_id,actor)
+        if canonical+trials-(previous['size'] if previous else 0)+len(content)>MAX_LIBRARY:
+            raise HTTPException(507,'Local video storage is full. Remove a clip before uploading another.')
+        if personal:
+            conn.execute("""INSERT INTO household_trial_video(household_id,experience_id,version_id,duration,content)
+                VALUES(?,?,?,?,?) ON CONFLICT(household_id,experience_id) DO UPDATE SET
+                version_id=excluded.version_id,duration=excluded.duration,content=excluded.content""",
+                (actor,experience_id,uuid.uuid4().hex,duration,content))
+        else:
+            conn.execute('INSERT INTO video(experience_id,duration,content) VALUES(?,?,?) ON CONFLICT(experience_id) DO UPDATE SET duration=excluded.duration,content=excluded.content', (experience_id, duration, content))
+            origin.new_video_version(conn,experience_id)
+    return metadata(store, experience_id,actor)
 
 def playback(content, range_header):
     size = len(content)
@@ -135,20 +154,22 @@ def playback(content, range_header):
     return Response(status_code=416, headers=headers)
 
 
-def router(store):
+def router(store,require_actor=lambda:None):
     api = APIRouter(prefix='/api/local/videos')
 
     @api.get('/{experience_id}')
-    def get_metadata(experience_id: str):
-        return metadata(store, experience_id)
+    def get_metadata(experience_id: str,actor=Depends(require_actor)):
+        return metadata(store, experience_id,actor)
 
     @api.put('/{experience_id}')
-    async def upload(experience_id: str, request: Request):
+    async def upload(experience_id: str, request: Request,actor=Depends(require_actor)):
         if request.headers.get('x-adult-confirmation') != 'yes':
             raise HTTPException(403, 'An adult must confirm the video privacy guidance.')
         if request.headers.get('content-type', '').split(';')[0] not in {'video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'}:
             raise HTTPException(415, 'Upload an MP4, MOV or WebM video.')
-        current=await run_in_threadpool(metadata, store, experience_id)
+        current=await run_in_threadpool(metadata, store, experience_id,actor)
+        if current.get('private_to_other'):
+            raise HTTPException(404,'Experience not found in your household.')
         if current.get('editable') is False:
             raise HTTPException(409,'This reviewed clip is locked.')
         try:
@@ -174,23 +195,27 @@ def router(store):
                 if total == 0:
                     raise HTTPException(422, 'Choose a video first.')
                 duration, content = await run_in_threadpool(normalize, source, target)
-                return await run_in_threadpool(save, store, experience_id, duration, content)
+                return await run_in_threadpool(save, store, experience_id, duration, content,actor)
         finally:
             _slots.release()
 
     @api.get('/{experience_id}/content')
-    def stream(experience_id: str, request: Request, version_id: str | None = None):
+    def stream(experience_id: str, request: Request, version_id: str | None = None,actor=Depends(require_actor)):
         with store.connection() as conn:
-            return playback(origin.versioned_bytes(conn,experience_id,version_id), request.headers.get('range'))
+            return playback(origin.versioned_bytes(conn,experience_id,version_id,actor), request.headers.get('range'))
 
     @api.delete('/{experience_id}')
-    def delete(experience_id: str, request: Request):
+    def delete(experience_id: str, request: Request,actor=Depends(require_actor)):
         if request.headers.get('x-adult-confirmation') != 'yes':
             raise HTTPException(403, 'Adult confirmation required.')
         with store.connection() as conn:
             conn.execute('BEGIN IMMEDIATE')
+            experience=_authorize_change(conn,experience_id,actor)
             moderation.before_video_change(conn,experience_id)
-            conn.execute('DELETE FROM video WHERE experience_id=?', (experience_id,))
+            if actor is not None and experience['status']=='editorial':
+                conn.execute('DELETE FROM household_trial_video WHERE household_id=? AND experience_id=?',(actor,experience_id))
+            else:
+                conn.execute('DELETE FROM video WHERE experience_id=?', (experience_id,))
         return {'deleted': True}
 
     return api

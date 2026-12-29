@@ -2,7 +2,7 @@
 
 ## Scope and roles
 
-The adult creator is a trusted local workspace user. The administrator is a separate password-authenticated role. All admin API endpoints except login require a server-side session. The password is configured outside source control (UNORDINARY_ADMIN_PASSWORD, 16–256 characters); no default. Random opaque session tokens are stored as hashes in process memory, expire after eight hours, and are sent in an HttpOnly SameSite=Strict cookie scoped to /api/admin. Logout invalidates the token, restart invalidates sessions, and five failed logins within one minute throttle further attempts. This is intended for one loopback-only local server, not a production identity system. The creator workspace and local video endpoints are shared and unauthenticated; administrative access does not create multi-household privacy or identity isolation.
+The adult creator signs in to a provisioned household account by default. The administrator is a separate password-authenticated role. All admin API endpoints except login require a server-side session. The password is configured outside source control (UNORDINARY_ADMIN_PASSWORD, 16–256 characters); no default. Random opaque session tokens are stored as hashes in process memory, expire after eight hours, and are sent in an HttpOnly SameSite=Strict cookie scoped to /api/admin. Logout invalidates the token, restart invalidates sessions, and five failed logins within one minute throttle further attempts. This is intended for one loopback-only local server, not a production identity system. Creator endpoints use separate household sessions and ownership checks; production privacy and consent requirements still apply.
 
 ## States
 

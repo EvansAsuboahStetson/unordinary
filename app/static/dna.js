@@ -11,6 +11,7 @@ export function sourceMessage(origin){
     exact_version:'Exact source clip recorded when this reinvention was submitted.',
     no_video_at_creation:'No source video was attached when this reinvention was submitted.',
     legacy:'This reinvention predates video-version tracking. Its original video version is unknown.',
+    source_private:'The source video belongs to a private household. Only the approved activity instructions are shared.',
     version_unavailable:'The recorded source clip was replaced or removed. That exact version is no longer available.'
   };
   return (messages[origin.status]||'Source video version unknown.')+(origin.source_text_changed?' The source instructions have also changed.':'');

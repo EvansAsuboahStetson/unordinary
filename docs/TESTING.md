@@ -40,3 +40,7 @@ A local container reported PermissionError on /app/app/main.py after an update. 
 ## Source-token syntax startup regression
 
 Docker smoke run 52454170574 confirmed the file-permission repair allowed Python imports to proceed, but revealed a SyntaxError in the source-token declarations in domain.py and moderation.py. Both corrupted declarations and duplicated module tails were repaired. CI now compiles Python sources before dependency installation, and the Docker image imports the actual application as its non-root user at build time. Additional regression tests reject malformed source tokens at both submission and moderation boundaries. New test results must be verified separately.
+
+## Household identity and repeat-play journal (v0.5)
+
+The preceding main commit 26d4727 passed its GitHub Actions workflow. New API tests cover unauthenticated access, account provisioning, separate roles, logout/throttling, cross-household isolation, editorial clips, source media, idempotent repeat sessions and legacy migration without invented play dates. Browser coverage exercises provisioning, sign-in, play logging and sign-out. The previous regression suite uses explicit legacy mode; account tests exercise authenticated mode. Verify this phase's CI before merging.

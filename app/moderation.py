@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from .domain import Submission, Remix
-from . import origin
+from . import origin, ownership
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS review (
@@ -147,10 +147,11 @@ def decide(store,id,data):
         log(conn,id,'admin',data.action,data.reason)
         return local_info(conn,state(conn,id))
 
-def revise(store,id,data):
+def revise(store,id,data,actor=None):
     with store.connection() as conn:
         conn.execute('BEGIN IMMEDIATE')
         row=state(conn,id)
+        ownership.require_owner(conn,actor,id)
         version_check(row,data.version)
         if row['review_state'] not in ('needs_changes','unpublished'):
             raise HTTPException(409,'Only submissions returned for changes or unpublished can be revised.')

@@ -21,7 +21,7 @@ Saving text creates a private draft once. The optional clip is processed separat
 | GET | /api/local/videos/{experience_id}/content | silent MP4, single-range seeking |
 | DELETE | /api/local/videos/{experience_id} | adult-confirmed removal |
 
-Content stays out of discovery, public detail and lineage responses. Local endpoints share the pilot's workspace; they are NOT authenticated. Audio and source metadata are discarded, but visible identifiers may remain. Never deploy this pilot as a multi-user service.
+Content stays out of discovery, public detail and lineage responses. In default account mode, local video endpoints require household authentication and ownership. Editorial recordings are per-household. Administrator review uses separate authorization. Legacy compatibility mode cannot start with a database containing accounts. Audio and source metadata are discarded, but visible identifiers may remain. Never deploy this pilot as a multi-user service.
 
 ## Engineering boundaries
 

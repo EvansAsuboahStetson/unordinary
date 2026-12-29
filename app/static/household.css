@@ -1,0 +1,17 @@
+/* Adult account and journal additions. Main activity design is preserved. */
+.account-layout{display:grid;grid-template-columns:1fr minmax(290px,440px);gap:22px;align-items:stretch;margin:26px 0}
+.account-hero{background:var(--lilac) url(art/sun.svg) no-repeat right bottom;background-size:min(80%,420px) auto;min-height:470px;padding:32px;border-radius:28px}
+.account-hero h1{margin:20px 0;line-height:1}.account-hero p:last-child{max-width:34ch}
+.account-sheet,.household-admin,.play-form,.journal-panel{border:1px solid var(--line);border-radius:22px;background:#fff;padding:24px;display:grid;gap:14px;align-content:start}
+.account-sheet h2{margin-top:5px}.account-sheet form,.household-admin form,.play-form{display:grid;gap:14px}
+.account-sheet label,.household-admin label,.play-form label{display:grid;gap:6px}
+.account-sheet input,.household-admin input:not([type=checkbox]),.play-form textarea,.play-form select{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.account-note,.journal-muted{font-size:14px;color:var(--muted)}.account-link{display:inline-flex;min-height:44px;align-items:center;color:var(--ink);font-weight:700}
+#account-status,#household-status,#play-status{overflow-wrap:anywhere}#account-status:empty,#household-status:empty,#play-status:empty{display:none}
+.household-admin{margin:18px 0}.household-admin .checkline{display:flex;align-items:flex-start;gap:8px}.household-admin .checkline input{flex-shrink:0;margin-top:4px}
+.household-admin form{max-width:620px}.household-admin ul{padding-left:20px}.household-admin li{margin:4px 0}.household-admin .primary{justify-self:start}
+.play-form{margin:16px 0;padding:18px;background:#f4f1ff}.play-form button{justify-self:start}.journal-panel{margin:22px 0}.journal-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.journal-summary>div{background:#eeeaff;border-radius:14px;padding:14px;min-width:0}.journal-summary strong{display:block;font-size:24px}
+.journal-entry{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:6px}.journal-entry h3{font-size:20px}.journal-entry button{justify-self:start}
+.household-nav{font-size:14px;font-weight:700}
+@media(max-width:700px){.account-layout{grid-template-columns:1fr}.account-hero{min-height:300px;background-size:min(52%,270px) auto;padding:23px}.account-hero h1{font-size:42px}.account-sheet,.household-admin,.journal-panel{padding:16px}.journal-summary>div{padding:8px}}
