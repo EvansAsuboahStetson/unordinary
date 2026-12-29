@@ -1,0 +1,1371 @@
+[
+  {
+    "id": "mirror-makers",
+    "title": "Mirror Makers",
+    "description": "Copy small gestures and invent a shared routine.",
+    "category": "game",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 10,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose comfortable positions facing one another.",
+      "A leader slowly makes a hand shape or expression.",
+      "Copy it and take turns leading.",
+      "Invent a new three-gesture sequence."
+    ],
+    "safety": "Keep movements gentle and voluntary; no touching or balancing.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Stay seated or use expressions, fingers or spoken descriptions."
+    }
+  },
+  {
+    "id": "shape-switch",
+    "title": "Shape Switch",
+    "description": "Turn imaginary shapes into surprising objects.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 10,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a simple shape such as a circle.",
+      "Each person shows or describes an object with that shape.",
+      "Switch to another shape and repeat.",
+      "Try a new theme next round."
+    ],
+    "safety": "No speed contest or uncomfortable stretches; adults supervise and anyone may pass.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use gestures or words from a comfortable seated position."
+    }
+  },
+  {
+    "id": "secret-signal",
+    "title": "Secret Signal Studio",
+    "description": "Invent friendly shared signals and guess their imaginary meanings.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 15,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Agree on three signals for pretend objects.",
+      "A leader shows a signal and others guess.",
+      "Swap leaders and invent another signal.",
+      "Replay with a new imaginary world."
+    ],
+    "safety": "Keep every signal shared with the adult; no secrets about real people or safety.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use spoken words, gestures or a partner's description."
+    }
+  },
+  {
+    "id": "paper-paths",
+    "title": "Paper Paths",
+    "description": "Draw a winding route for an imaginary traveler.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 20,
+    "min_players": 2,
+    "max_players": 4,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Draw a path with a start and finish.",
+      "Add a fictional obstacle such as a puddle.",
+      "Describe how a pretend traveler passes it.",
+      "Change an obstacle and try a new route."
+    ],
+    "safety": "Use pencils at the table; all obstacles are imaginary.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "Use a large sheet or let a partner draw spoken choices."
+    }
+  },
+  {
+    "id": "cup-code",
+    "title": "Cup Code",
+    "description": "Arrange cups into patterns and recreate them together.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 15,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [
+      "cups"
+    ],
+    "steps": [
+      "Set four empty plastic cups on a stable table.",
+      "Arrange them in a short pattern.",
+      "Let a partner study and recreate it.",
+      "Swap roles and make a new pattern."
+    ],
+    "safety": "Use unbreakable cups; avoid tall stacks and keep cups on the table.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "Use two cups or let a partner move them according to your directions."
+    }
+  },
+  {
+    "id": "slow-motion-museum",
+    "title": "Slow-Motion Museum",
+    "description": "Guess which small detail a pretend museum statue has changed.",
+    "category": "game",
+    "setting": "either",
+    "mood": "playful",
+    "minutes": 10,
+    "min_players": 2,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "Choose a comfortable statue pose.",
+      "The curator looks away while the statue changes one detail.",
+      "Guess what changed and swap roles.",
+      "Invent another museum theme."
+    ],
+    "safety": "No prolonged poses, sudden movements or breath holding.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use seated hand poses, expressions or verbal clues."
+    }
+  },
+  {
+    "id": "word-windows",
+    "title": "Word Windows",
+    "description": "Find unexpected connections between everyday words.",
+    "category": "game",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 15,
+    "min_players": 2,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "Start with an ordinary word such as window.",
+      "Say a related word and explain the connection.",
+      "Continue for five turns, with anyone free to pass.",
+      "Restart from a different word."
+    ],
+    "safety": "Use kind fictional or everyday topics; no personal questions or timed answers.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Point to an object, say a word or let a partner speak for you."
+    }
+  },
+  {
+    "id": "soundless-orchestra",
+    "title": "Soundless Orchestra",
+    "description": "Conduct an imaginary orchestra with quiet gestures.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 10,
+    "min_players": 2,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "Choose a conductor and three gentle movements.",
+      "The conductor shows a movement and others follow.",
+      "Make a short sequence and swap conductors.",
+      "Invent a different pretend instrument."
+    ],
+    "safety": "No banging, shouting or touching others; keep movements gentle.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Play seated using finger gestures or spoken cues."
+    }
+  },
+  {
+    "id": "pattern-pass",
+    "title": "Pattern Pass",
+    "description": "Build a short sequence by copying and adding gestures.",
+    "category": "game",
+    "setting": "either",
+    "mood": "playful",
+    "minutes": 10,
+    "min_players": 2,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "One player chooses a simple gesture.",
+      "The next copies it and adds a small gesture.",
+      "Keep the sequence short and take turns.",
+      "Start a different pattern when everyone wishes."
+    ],
+    "safety": "No elimination or speed rules; keep gestures voluntary and comfortable.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use two-step sequences, words or facial expressions."
+    }
+  },
+  {
+    "id": "chalk-islands",
+    "title": "Chalk Islands",
+    "description": "Draw pretend islands and tell stories about traveling between them.",
+    "category": "game",
+    "setting": "outdoors",
+    "mood": "playful",
+    "minutes": 20,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [
+      "chalk"
+    ],
+    "steps": [
+      "Draw small islands on an adult-approved paved area.",
+      "Name the islands and their imaginary residents.",
+      "Walk slowly or point along a clear route between islands.",
+      "Redraw one island with a new theme."
+    ],
+    "safety": "Use washable chalk on a dry traffic-free surface with permission; no running or hopping.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 3,
+      "seated": false,
+      "adaptation": "Make a small map so players can point instead of walking."
+    }
+  },
+  {
+    "id": "friendly-detective",
+    "title": "Friendly Detective",
+    "description": "Guess ordinary objects from carefully chosen clues.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 15,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose an ordinary object in view.",
+      "Describe three clues about shape or color.",
+      "Let other players guess and offer more clues.",
+      "Choose a different object or theme."
+    ],
+    "safety": "Do not search private belongings, identify people or touch fragile objects.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Choose objects visible from a seat and allow yes-or-no questions."
+    }
+  },
+  {
+    "id": "rolling-post-office",
+    "title": "Rolling Post Office",
+    "description": "Deliver imaginary messages by gently rolling a soft ball toward cup destinations.",
+    "category": "game",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 20,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [
+      "cups",
+      "soft ball"
+    ],
+    "steps": [
+      "Set empty plastic cups on a wide stable table.",
+      "Name each cup as a fictional destination.",
+      "Gently roll a soft ball toward a cup and stop it before the edge.",
+      "Invent a new delivery map."
+    ],
+    "safety": "Use a soft ball and stable table; never throw. An adult retrieves anything that falls.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 3,
+      "seated": true,
+      "adaptation": "Let a partner roll while the player chooses destinations."
+    }
+  },
+  {
+    "id": "folded-worlds",
+    "title": "Folded Worlds",
+    "description": "Turn paper into an imaginary landscape using broad folds and drawn details.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Fold a sheet into broad shapes or leave it flat.",
+      "Draw a landscape around the shapes.",
+      "Name a creature that lives there.",
+      "Make a different landscape next time."
+    ],
+    "safety": "Use paper and ordinary pencils only; no scissors, glue or tiny pieces.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "Use a flat drawing or let a partner help with folds."
+    }
+  },
+  {
+    "id": "creature-combine",
+    "title": "Creature Combine",
+    "description": "Mix fictional creature features to invent a friendly character.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Choose two fictional creatures and one feature from each.",
+      "Sketch or describe a friendly creature combining them.",
+      "Give it a habitat and imaginary skill.",
+      "Swap a feature and change the story."
+    ],
+    "safety": "Keep characters fictional and kind; never compare real people's bodies.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "Dictate features or choose simple shapes while a partner draws."
+    }
+  },
+  {
+    "id": "cloud-architects",
+    "title": "Cloud Architects",
+    "description": "Imagine a building made of clouds and describe its rooms.",
+    "category": "creative",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Sit comfortably and imagine a cloud building.",
+      "Invent an entrance and a room with a playful purpose.",
+      "Describe another room or imaginary visitor.",
+      "Replay with a cloud library or new theme."
+    ],
+    "safety": "Imagination only; no climbing or looking directly at the sun.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use words, gestures or a partner's description."
+    }
+  },
+  {
+    "id": "tiny-theater",
+    "title": "Tiny Theater",
+    "description": "Make a small paper stage and tell a friendly fictional scene.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 25,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Draw a background and two characters on a large sheet.",
+      "Invent a harmless problem for the characters.",
+      "Tell how they solve it together.",
+      "Replay with another ending."
+    ],
+    "safety": "Use full sheets; no cutting, staples or sharp props.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 3,
+      "seated": true,
+      "adaptation": "A partner can draw while others narrate, point or choose scenes."
+    }
+  },
+  {
+    "id": "pattern-garden",
+    "title": "Pattern Garden",
+    "description": "Draw a pretend garden of repeating chalk shapes.",
+    "category": "creative",
+    "setting": "outdoors",
+    "mood": "creative",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "chalk"
+    ],
+    "steps": [
+      "Choose a permitted flat outdoor area.",
+      "Draw simple shapes as imaginary flowers.",
+      "Add a different repeating pattern for the next row.",
+      "Change the garden theme another time."
+    ],
+    "safety": "Use washable chalk on a dry traffic-free surface; keep dust away from faces.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 3,
+      "seated": false,
+      "adaptation": "Have a partner draw shapes in a small reachable area."
+    }
+  },
+  {
+    "id": "cardboard-constellations",
+    "title": "Cardboard Constellations",
+    "description": "Make an imaginary night sky on clean flat cardboard.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 25,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "cardboard",
+      "pencils"
+    ],
+    "steps": [
+      "Ask an adult for a flat pre-cut piece of cardboard.",
+      "Draw large stars and connect them with lines.",
+      "Name the pretend constellations and tell a story.",
+      "Add a different constellation next time."
+    ],
+    "safety": "Use pre-cut cardboard with smooth edges; no tools or glue.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 5,
+      "seated": true,
+      "adaptation": "Use a large work surface or let a partner draw your choices."
+    }
+  },
+  {
+    "id": "imaginary-invention-lab",
+    "title": "Imaginary Invention Lab",
+    "description": "Invent a pretend machine to solve a harmless fictional problem.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a fictional problem, such as a dragon losing its hat.",
+      "Describe a pretend invention that might help.",
+      "Add features and explain why they belong.",
+      "Reinvent it with a different purpose."
+    ],
+    "safety": "Keep inventions fictional; do not build or test electrical or mechanical objects.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Describe ideas aloud or with gestures; a partner can restate choices."
+    }
+  },
+  {
+    "id": "make-believe-map",
+    "title": "Make-Believe Map",
+    "description": "Draw a fictional place and invent gentle quests for its travelers.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 30,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Draw an imaginary island or planet.",
+      "Add three pretend landmarks and name them.",
+      "Invent a harmless quest between landmarks.",
+      "Create another route or setting next time."
+    ],
+    "safety": "Do not draw real addresses, schools or routes; no real travel required.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 3,
+      "seated": true,
+      "adaptation": "Let a partner sketch based on spoken directions."
+    }
+  },
+  {
+    "id": "museum-of-lines",
+    "title": "Museum of Lines",
+    "description": "Make a little collection of drawings from simple lines.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "calm",
+    "minutes": 10,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Draw one simple line on paper.",
+      "Add another line to turn it into an imaginary object.",
+      "Give the drawing a title if you like.",
+      "Make another from a different kind of line."
+    ],
+    "safety": "Use large sheets and ordinary pencils with supervision; no cutting.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 1,
+      "seated": true,
+      "adaptation": "Use large marks or ask a partner to draw described lines."
+    }
+  },
+  {
+    "id": "make-a-language",
+    "title": "Make a Language",
+    "description": "Invent a few playful fictional words and their meanings.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 20,
+    "min_players": 2,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose three objects or imaginary creatures.",
+      "Invent a friendly word for each.",
+      "Tell a short pretend story using the words.",
+      "Add a word or change a meaning next time."
+    ],
+    "safety": "Keep language fictional, kind and understandable to the adult; no secret messages.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use gestures, words or a partner's narration."
+    }
+  },
+  {
+    "id": "shape-stories",
+    "title": "Shape Stories",
+    "description": "Turn simple drawn shapes into an illustrated fictional story.",
+    "category": "creative",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Draw a few large shapes.",
+      "Imagine one shape as a character.",
+      "Add a setting and describe what happens.",
+      "Pick another shape or ending when you replay."
+    ],
+    "safety": "Use large sheets and pencils with adult supervision; keep stories friendly.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 1,
+      "seated": true,
+      "adaptation": "A partner can draw while the player chooses shapes."
+    }
+  },
+  {
+    "id": "texture-trail",
+    "title": "Texture Trail",
+    "description": "Notice visible textures without collecting or touching unfamiliar things.",
+    "category": "adventure",
+    "setting": "either",
+    "mood": "adventurous",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a familiar adult-approved area.",
+      "Look for three visible textures, such as striped or bumpy.",
+      "Describe them without touching unfamiliar surfaces.",
+      "Repeat with another texture theme."
+    ],
+    "safety": "Stay in the approved area with an adult; do not touch unfamiliar plants or belongings.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": false,
+      "adaptation": "Let a partner describe nearby surfaces from one position."
+    }
+  },
+  {
+    "id": "window-expedition",
+    "title": "Window Expedition",
+    "description": "Imagine an expedition from ordinary shapes seen through a safe window.",
+    "category": "adventure",
+    "setting": "indoors",
+    "mood": "calm",
+    "minutes": 10,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Sit at a comfortable distance from a closed window.",
+      "Notice a color, shape and gentle movement.",
+      "Imagine them as a fictional landscape.",
+      "Try another time of day and invent a new landscape."
+    ],
+    "safety": "Keep windows closed; stay away from ledges and direct sunlight; do not identify people.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Choose a safe seated position and use a partner's descriptions."
+    }
+  },
+  {
+    "id": "shadow-safari",
+    "title": "Shadow Safari",
+    "description": "Explore the shapes of shadows on familiar outdoor surfaces.",
+    "category": "adventure",
+    "setting": "outdoors",
+    "mood": "adventurous",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a shaded familiar area with an adult.",
+      "Notice three shadows on the ground or wall.",
+      "Describe and name the shapes.",
+      "Return another time and compare them."
+    ],
+    "safety": "Never look at the sun; stay away from traffic and walk slowly with the adult.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": false,
+      "adaptation": "Observe from one comfortable spot or ask a partner to describe shadows."
+    }
+  },
+  {
+    "id": "sound-map",
+    "title": "Sound Map",
+    "description": "Imagine ordinary sounds or visible movements as landmarks on a map.",
+    "category": "adventure",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 10,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a quiet adult-approved place.",
+      "Notice an ordinary sound or visible movement.",
+      "Give it an imaginary landmark name.",
+      "Repeat another day with new observations."
+    ],
+    "safety": "Avoid loud sounds; no recording conversations; stop if uncomfortable.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use visible movement or a partner's description instead of sounds."
+    }
+  },
+  {
+    "id": "tiny-viewfinder",
+    "title": "Tiny Viewfinder",
+    "description": "Frame an imaginary scene beside an ordinary object using cardboard.",
+    "category": "adventure",
+    "setting": "indoors",
+    "mood": "adventurous",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "cardboard"
+    ],
+    "steps": [
+      "Ask an adult for a flat pre-cut piece of cardboard.",
+      "Hold it beside a nearby approved object as a pretend picture frame.",
+      "Choose a detail and describe a tiny fictional scene.",
+      "Change the theme and choose another object."
+    ],
+    "safety": "Use smooth pre-cut cardboard; do not cut it, cover vision or touch fragile objects.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "A partner can hold the cardboard or describe the object."
+    }
+  },
+  {
+    "id": "cloud-name-walk",
+    "title": "Cloud Name Walk",
+    "description": "Take a gentle walk and invent names for cloud shapes.",
+    "category": "adventure",
+    "setting": "outdoors",
+    "mood": "calm",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a familiar adult-approved place with a clear path.",
+      "Walk slowly and pause in a shaded spot.",
+      "Notice a cloud away from the sun and name its fictional shape.",
+      "Choose a new theme next time."
+    ],
+    "safety": "Stay away from roads, never look toward the sun and stop in unsuitable weather.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": false,
+      "adaptation": "Observe from a shaded seat or use a partner's description."
+    }
+  },
+  {
+    "id": "doorway-expedition",
+    "title": "Doorway Expedition",
+    "description": "Reimagine familiar rooms as friendly fictional locations.",
+    "category": "adventure",
+    "setting": "indoors",
+    "mood": "adventurous",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Agree with an adult on two safe familiar rooms.",
+      "Walk slowly to each room and invent a fictional name.",
+      "Describe a visible object as part of the imaginary world.",
+      "Replay with a different world."
+    ],
+    "safety": "Stay in approved rooms; avoid stairs, kitchens and private belongings; keep paths clear.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": false,
+      "adaptation": "Describe rooms from a comfortable position with a partner's help."
+    }
+  },
+  {
+    "id": "alphabet-lookout",
+    "title": "Alphabet Lookout",
+    "description": "Find ordinary objects whose names begin with chosen letters.",
+    "category": "adventure",
+    "setting": "either",
+    "mood": "adventurous",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a familiar place and three simple letters.",
+      "Look for objects in view starting with those letters.",
+      "Describe them without collecting anything.",
+      "Choose new letters or a theme."
+    ],
+    "safety": "Stay in the adult-approved area; no roads, strangers or private belongings.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use objects visible from a seat or partner descriptions."
+    }
+  },
+  {
+    "id": "nature-patterns",
+    "title": "Nature's Patterns",
+    "description": "Spot repeating shapes outdoors and imagine a pattern collection.",
+    "category": "adventure",
+    "setting": "outdoors",
+    "mood": "adventurous",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose a safe familiar area with an adult.",
+      "Look for a repeating pattern in a tree or path.",
+      "Describe patterns without touching or collecting anything.",
+      "Revisit and notice a new pattern another day."
+    ],
+    "safety": "Stay away from roads and water; do not touch wildlife or unfamiliar plants.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": false,
+      "adaptation": "Observe one nearby feature or listen to a partner's description."
+    }
+  },
+  {
+    "id": "familiar-place-reimagined",
+    "title": "Familiar Place Reimagined",
+    "description": "Give ordinary visible objects new imaginary purposes.",
+    "category": "adventure",
+    "setting": "either",
+    "mood": "adventurous",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Choose an adult-approved familiar space.",
+      "Notice three objects from a comfortable spot.",
+      "Imagine a new fictional use for each without moving it.",
+      "Replay with a different fictional theme."
+    ],
+    "safety": "Do not move furniture, touch fragile objects or leave the approved area.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Observe seated or ask a partner to describe nearby objects."
+    }
+  },
+  {
+    "id": "future-postcard",
+    "title": "Future Postcard",
+    "description": "Make a recurring pretend postcard from an imaginary adventure.",
+    "category": "tradition",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Draw a place a fictional character might visit.",
+      "Tell a short greeting from that imaginary place.",
+      "Give the postcard a title and keep it privately if desired.",
+      "Choose a different fictional destination another day."
+    ],
+    "safety": "No real addresses, contacts or travel plans; keep drawings private.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "Draw simple shapes or dictate a fictional greeting."
+    }
+  },
+  {
+    "id": "opening-gesture",
+    "title": "Opening Gesture",
+    "description": "Invent a small welcoming ritual everyone may choose to join.",
+    "category": "tradition",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 5,
+    "min_players": 1,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "Choose a comfortable greeting such as a wave.",
+      "Invite anyone who wants to offer their own greeting.",
+      "Repeat before a shared activity if everyone agrees.",
+      "Try a new greeting when desired."
+    ],
+    "safety": "Participation and eye contact are optional; no touching or forced gestures.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use spoken greetings, gestures or quiet participation seated."
+    }
+  },
+  {
+    "id": "question-cup",
+    "title": "Question Cup",
+    "description": "Take turns choosing a playful fictional question from a cup.",
+    "category": "tradition",
+    "setting": "indoors",
+    "mood": "playful",
+    "minutes": 15,
+    "min_players": 2,
+    "max_players": 8,
+    "materials": [
+      "cups",
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Write harmless imaginary questions on large sheets.",
+      "Place folded sheets in a clean plastic cup.",
+      "Choose a question and answer or pass.",
+      "Replace the questions with a new fictional theme."
+    ],
+    "safety": "No personal questions, secret disclosures or small paper scraps; adult checks prompts.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 3,
+      "seated": true,
+      "adaptation": "An adult can read prompts and choose sheets for anyone who prefers not to reach."
+    }
+  },
+  {
+    "id": "season-sketch",
+    "title": "Season Sketch",
+    "description": "Create a recurring drawing of colors and shapes suggesting the season.",
+    "category": "tradition",
+    "setting": "indoors",
+    "mood": "calm",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Choose two colors or shapes that remind you of the season.",
+      "Draw a small fictional scene.",
+      "Give it a title if you like.",
+      "Make another sketch and compare the colors."
+    ],
+    "safety": "Use ordinary drawing supplies; avoid real names or locations; sharing is optional.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 1,
+      "seated": true,
+      "adaptation": "Use broad lines, descriptions or a partner who draws choices."
+    }
+  },
+  {
+    "id": "weekly-tale",
+    "title": "The Weekly Tale",
+    "description": "Invent a new episode of a friendly fictional story whenever you gather.",
+    "category": "tradition",
+    "setting": "either",
+    "mood": "creative",
+    "minutes": 15,
+    "min_players": 1,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "Choose a friendly fictional character and setting.",
+      "Invent a harmless challenge.",
+      "Tell a short ending together, with anyone free to pass.",
+      "At the next gathering, choose a new challenge."
+    ],
+    "safety": "Keep stories kind and fictional; avoid upsetting topics and stop if requested.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use a few words, gestures or a partner's narration."
+    }
+  },
+  {
+    "id": "table-flag",
+    "title": "Table Flag",
+    "description": "Design a temporary paper symbol for a shared activity.",
+    "category": "tradition",
+    "setting": "indoors",
+    "mood": "creative",
+    "minutes": 20,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "steps": [
+      "Choose two shapes for an imaginary team.",
+      "Draw a paper symbol with those shapes.",
+      "Name the imaginary team and a friendly motto.",
+      "Create a new symbol before a future activity."
+    ],
+    "safety": "Use paper and pencils only; avoid real names, identifying symbols or exclusionary messages.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 2,
+      "seated": true,
+      "adaptation": "Choose shapes while a partner draws on a reachable surface."
+    }
+  },
+  {
+    "id": "kind-idea",
+    "title": "One Kind Idea",
+    "description": "Imagine a small helpful action without requiring personal disclosure.",
+    "category": "tradition",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 5,
+    "min_players": 1,
+    "max_players": 8,
+    "materials": [],
+    "steps": [
+      "Sit somewhere comfortable and think of a fictional character.",
+      "Imagine a simple kind action the character could choose.",
+      "Share the idea if you wish or keep it private.",
+      "Choose another fictional character next time."
+    ],
+    "safety": "No required disclosure, promises, contact with strangers or pressure to act.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "3-4",
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Offer a word, gesture or quiet participation."
+    }
+  },
+  {
+    "id": "tomorrows-quest",
+    "title": "Tomorrow's Tiny Quest",
+    "description": "Choose an easy imaginary theme for the next shared play session.",
+    "category": "tradition",
+    "setting": "either",
+    "mood": "calm",
+    "minutes": 10,
+    "min_players": 1,
+    "max_players": 6,
+    "materials": [],
+    "steps": [
+      "Think of a fictional theme, such as friendly robots.",
+      "Choose a safe activity idea for next time.",
+      "Agree that anyone may change or skip the idea.",
+      "At the next gathering, try it or invent a new one."
+    ],
+    "safety": "Only suggest adult-approved low-risk activities; no dares, deadlines or obligations.",
+    "parent_id": null,
+    "change_note": null,
+    "suitability": {
+      "age_bands": [
+        "5-8",
+        "9-12",
+        "13-17",
+        "adults"
+      ],
+      "prep_minutes": 0,
+      "seated": true,
+      "adaptation": "Use short spoken choices or gestures while seated."
+    }
+  }
+]

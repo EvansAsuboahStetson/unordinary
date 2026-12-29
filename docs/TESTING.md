@@ -56,3 +56,7 @@ New synthetic API cases test stale browser context, bounded declared/chunked bod
 ## Isolated media worker (v0.6.2)
 
 New worker protocol tests cover valid FFmpeg normalization, invalid input, malformed/oversized/truncated output and unavailable worker without fallback, and configurable storage bounds. The separate `isolated-media-smoke` CI job uses a disposable Compose project to verify actual container controls and an authenticated synthetic upload, worker outage preservation, playback and deletion. It deletes only its CI project's volumes. Never use that smoke script against an existing local workspace. Legacy host tests opt into the in-process codec explicitly; Compose does not. Confirm fresh CI on the exact revision before declaring isolation verified.
+
+## Expanded catalog
+
+`tests/test_catalog.py` validates the exact 50 editorial IDs, title uniqueness, category mix, Pydantic payload and suitability contracts, variety thresholds, filter constraints, detail routes, and idempotent nine-to-fifty upgrade while preserving old rows and private drafts. Existing API, live HTTP and browser counts/filter sets are updated for the intentional content expansion. The browser suite includes search, details, saving and opening the reinvention form for a new seed. CI runs the new suite with all previous tests. Verify actual CI results and independent editorial/safeguarding review before readiness.

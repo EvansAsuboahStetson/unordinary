@@ -27,7 +27,7 @@ def test_live_http(tmp_path):
                 raise AssertionError('HTTP server failed to start')
             assert 'unordinary' in client.get('/').text
             assert client.get('/static/app.js').status_code == 200
-            assert len(client.get('/api/experiences').json()) == 9
+            assert len(client.get('/api/experiences').json()) == 50
             assert client.put('/api/experiences/cup-kingdom/completed', headers={'Origin': url}).status_code == 200
             assert client.get('/api/workshop').json()['completed'][0]['id'] == 'cup-kingdom'
     finally:

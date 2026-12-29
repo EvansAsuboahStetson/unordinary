@@ -78,3 +78,42 @@ def test_expanded_catalog_filters_and_detail(tmp_path):
         for a in result:
             assert c.get('/api/experiences/'+a['id']).json()==a
         assert c.post('/api/discover',json=query|{'players':20,'minutes':5}).json()==[]
+
+
+def test_authenticated_upgrade_preserves_journal_preferences_and_video(tmp_path,monkeypatch):
+    import secrets
+    import uuid
+    from app import video
+    admin_password=secrets.token_urlsafe(24)
+    password=secrets.token_urlsafe(24)
+    monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD',admin_password)
+    db=tmp_path/'household-upgrade.sqlite'
+    credentials={'username':'upgrade-family','password':password}
+    preferences={'players':2,'max_minutes':20,'age_bands':['5-8'],'materials':[],'seated_only':True}
+    monkeypatch.setattr(store,'SEEDS',SEEDS[:9])
+    with TestClient(create_app(db,household_auth=True)) as c:
+        assert c.post('/api/admin/login',json={'password':admin_password}).status_code==200
+        assert c.post('/api/admin/households',json=credentials|{'adult_confirmed':True}).status_code==201
+        c.cookies.clear()
+        actor=c.post('/api/household/login',json=credentials).json()['id']
+        assert c.put('/api/household/preferences',json=preferences).status_code==200
+        saved_preferences=c.get('/api/household/discovery').json()['preferences']
+        assert c.put('/api/experiences/cup-kingdom/saved').is_success
+        assert c.post('/api/experiences/cup-kingdom/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).status_code==201
+        journal=c.get('/api/plays').json()
+        # Synthetic bytes exercise persistence, not codec behavior.
+        clip=video.save(store.Store(db),'cup-kingdom',2,b'synthetic-clip',actor)['video']
+        context=c.get('/api/local/experiences/cup-kingdom/origin').json()
+    monkeypatch.setattr(store,'SEEDS',SEEDS)
+    with TestClient(create_app(db,household_auth=True)) as c:
+        assert c.post('/api/household/login',json=credentials).json()['id']==actor
+        assert len(c.get('/api/experiences').json())==50
+        discovery=c.get('/api/household/discovery').json()
+        assert discovery['preferences']==saved_preferences
+        assert 'mirror-makers' in discovery['eligible_ids']
+        assert 'cup-kingdom' not in discovery['eligible_ids']
+        assert c.get('/api/plays').json()==journal
+        assert c.get('/api/workshop').json()['saved'][0]['id']=='cup-kingdom'
+        assert c.get('/api/local/experiences/cup-kingdom/origin').json()==context
+        assert c.get('/api/local/videos/cup-kingdom').json()['video']==clip
+        assert c.get('/api/local/videos/cup-kingdom/content',params={'version_id':clip['version_id']}).content==b'synthetic-clip'

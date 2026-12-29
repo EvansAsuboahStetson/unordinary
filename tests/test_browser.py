@@ -109,14 +109,16 @@ def test_category_and_surprise(browser_page):
     p = browser_page
     p.set_viewport_size({'width': 320, 'height': 740})
     p.get_by_role('button', name='Traditions', exact=True).click()
-    expect(p.locator('#cards article')).to_have_count(1)
+    expect(p.locator('#cards article')).to_have_count(9)
     assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    p.get_by_role('searchbox',name='Search activities').fill('Memory Minute')
+    expect(p.locator('#cards article')).to_have_count(1)
     p.get_by_role('button', name='Surprise me').click()
     expect(p.locator('#detail h1')).to_have_text('Memory Minute')
     p.get_by_role('button', name='Back to discovery').click()
     expect(p.locator('#cards article')).to_have_count(1)
     p.get_by_role('button', name='See all').click()
-    expect(p.locator('#cards article')).to_have_count(9)
+    expect(p.locator('#cards article')).to_have_count(50)
 
 
 def test_empty_filters_and_recovery(browser_page):
@@ -126,7 +128,7 @@ def test_empty_filters_and_recovery(browser_page):
     p.get_by_role('button', name='Find my experience').click()
     expect(p.get_by_role('button', name='Surprise me')).to_be_disabled()
     p.get_by_role('button', name='Clear filters').click()
-    expect(p.locator('#cards article')).to_have_count(9)
+    expect(p.locator('#cards article')).to_have_count(50)
     expect(p.get_by_role('button', name='Surprise me')).to_be_enabled()
 
 def test_video_upload_in_create_form(browser_page,tmp_path):
@@ -515,7 +517,7 @@ def test_suitability_filter_intersects_existing_constraints(browser_page):
     expect(p.locator('#cards').get_by_role('heading',name='Seated Kingdom',exact=True)).to_be_visible()
     expect(p.locator('#cards').get_by_role('heading',name='Cup Kingdom',exact=True)).to_have_count(0)
     p.get_by_role('searchbox',name='Search activities').fill('soft ball')
-    expect(p.locator('#cards h3')).to_have_text(['Seated Kingdom'])
+    expect(p.locator('#cards h3')).to_have_text(['Seated Kingdom','Rolling Post Office'])
 
 
 def test_stale_tab_cannot_save_to_another_household(account_server):
@@ -575,3 +577,19 @@ def test_preference_refresh_during_save_does_not_overwrite_editor(account_server
             expect(prefs).to_be_hidden()
             assert api.get(account_server+'/api/household/discovery').json()['preferences']['players']==4
         finally:browser.close()
+
+
+def test_new_editorial_activity_search_and_reinvent(browser_page):
+    p=browser_page
+    search=p.get_by_role('searchbox',name='Search activities')
+    search.fill('Cardboard Constellations')
+    expect(p.locator('#cards h3')).to_have_text(['Cardboard Constellations'])
+    p.get_by_role('button',name='View experience Cardboard Constellations').click()
+    expect(p.locator('#detail h1')).to_have_text('Cardboard Constellations')
+    expect(p.get_by_role('heading',name='Is this right for us?')).to_be_visible()
+    p.get_by_role('button',name='Save for later').click()
+    expect(p.get_by_role('button',name='Remove from saved')).to_be_visible()
+    p.get_by_role('button',name='Reinvent this').click()
+    expect(p.get_by_label('Experience name')).to_have_value('')
+    expect(p.get_by_label('Describe it')).to_have_value('Make an imaginary night sky on clean flat cardboard.')
+    expect(p.get_by_label('What did you change?')).to_be_visible()

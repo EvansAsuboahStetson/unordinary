@@ -31,3 +31,18 @@ EDITORIAL_SUITABILITY={
     'memory-minute':guidance(['3-4',*_FAMILY],0,True,'Sit comfortably; use a word, gesture or drawing, and allow everyone to pass.'),
     'cardboard-world':guidance(_FAMILY,5,True,'An adult prepares flat pre-cut cardboard; arrange it on an accessible table.')
 }
+
+
+# Phase 2.5: additional locally authored editorial roots. Preserve the nine
+# original payloads and their provenance; suitability remains separate.
+from pathlib import Path
+import json
+
+_expansion = json.loads(Path(__file__).with_name('catalog_expansion.json').read_text(encoding='utf-8'))
+for _entry in _expansion:
+    _seed = {k:v for k,v in _entry.items() if k != 'suitability'}
+    if _seed['id'] in EDITORIAL_SUITABILITY:
+        raise ValueError('Duplicate editorial catalog ID')
+    SEEDS.append(_seed)
+    EDITORIAL_SUITABILITY[_seed['id']] = _entry['suitability']
+del _expansion, _entry, _seed
