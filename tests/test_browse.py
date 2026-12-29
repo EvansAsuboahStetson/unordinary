@@ -57,3 +57,12 @@ def test_editorial_illustrations_are_local_distinct_and_safe():
                 assert not name.lower().startswith('on')
                 if name.split('}')[-1]=='href':assert value.startswith('#')
     assert len(contents)==50
+
+def test_summary_in_legacy_mode_and_module_asset(tmp_path):
+    with TestClient(create_app(tmp_path/'legacy-browse.sqlite',household_auth=False)) as c:
+        assert c.get('/api/discovery/summary').json()=={'saved_ids':[],'reinventions':{'cup-kingdom':1}}
+        assert c.put('/api/experiences/cup-kingdom/saved').is_success
+        assert c.get('/api/discovery/summary').json()['saved_ids']==['cup-kingdom']
+        response=c.get('/static/browse.mjs')
+        assert response.status_code==200
+        assert 'javascript' in response.headers['content-type']

@@ -39,7 +39,7 @@ def test_discover_try_save_and_collection(browser_page):
     expect(p.get_by_role('heading',name='Cup Kingdom',exact=True)).to_be_visible()
     p.get_by_role('combobox',name='Time',exact=True).select_option('10');p.get_by_role('button',name='Find my experience').click()
     expect(p.get_by_role('heading',name='The Story Circle')).to_be_visible();expect(p.get_by_role('heading',name='Cup Kingdom',exact=True)).to_have_count(0)
-    p.locator('article').filter(has=p.get_by_role('heading',name='The Story Circle')).get_by_role('button').click()
+    p.locator('article').filter(has=p.get_by_role('heading',name='The Story Circle')).get_by_role('button',name=re.compile('^View experience ')).click()
     expect(p.get_by_role('heading',name='The Story Circle')).to_be_visible()
     p.get_by_role('button',name='We tried it!').click();expect(p.get_by_role('button',name='Tried ✓')).to_be_visible()
     p.get_by_role('button',name='Save for later').click();expect(p.get_by_role('button',name='Remove from saved')).to_be_visible()
@@ -48,7 +48,7 @@ def test_discover_try_save_and_collection(browser_page):
 
 def test_remix_pending_and_not_published(browser_page):
     p=browser_page
-    p.locator('article').filter(has=p.get_by_role('heading',name='Cup Kingdom',exact=True)).get_by_role('button').click()
+    p.locator('article').filter(has=p.get_by_role('heading',name='Cup Kingdom',exact=True)).get_by_role('button',name=re.compile('^View experience ')).click()
     p.get_by_role('button',name='Reinvent this').click();p.get_by_label('Experience name').fill('Paper Kingdom');p.get_by_label('What did you change?').fill('We added a paper map to the kingdom.')
     p.get_by_role('button',name='Submit for review').click();expect(p.get_by_role('status').filter(has_text='Saved for review')).to_be_visible()
     p.get_by_role('button',name='My collection').click();expect(p.get_by_role('heading',name='Paper Kingdom')).to_be_visible()
@@ -59,7 +59,7 @@ def test_desktop_layout_keyboard(browser_page):
 
 def test_share_link_and_deep_link(browser_page):
     p=browser_page
-    p.locator('article').filter(has=p.get_by_role('heading',name='Cup Kingdom',exact=True)).get_by_role('button').click()
+    p.locator('article').filter(has=p.get_by_role('heading',name='Cup Kingdom',exact=True)).get_by_role('button',name=re.compile('^View experience ')).click()
     p.get_by_role('button',name='Share link').click()
     expect(p.get_by_label('Shareable experience link')).to_have_value(p.url)
     assert '?experience=cup-kingdom' in p.url
@@ -79,7 +79,7 @@ def test_missing_link_recovers(browser_page, live_server):
 def test_activity_instructions(browser_page):
     page = browser_page
     page.set_viewport_size({'width': 1280, 'height': 900})
-    page.locator('article').filter(has=page.get_by_role('heading', name='Cup Kingdom', exact=True)).get_by_role('button').click()
+    page.locator('article').filter(has=page.get_by_role('heading', name='Cup Kingdom', exact=True)).get_by_role('button',name=re.compile('^View experience ')).click()
     detail = page.locator('#detail')
     expect(detail.get_by_role('heading', name='Cup Kingdom', exact=True)).to_be_visible()
     expect(detail.locator('ol li').first).to_be_visible()
@@ -117,7 +117,7 @@ def test_category_and_surprise(browser_page):
     expect(p.locator('#detail h1')).to_have_text('Memory Minute')
     p.get_by_role('button', name='Back to discovery').click()
     expect(p.locator('#cards article')).to_have_count(1)
-    p.get_by_role('button', name='See all').click()
+    p.get_by_role('button', name='Clear filters').click()
     expect(p.locator('#cards article')).to_have_count(50)
 
 
@@ -593,3 +593,82 @@ def test_new_editorial_activity_search_and_reinvent(browser_page):
     expect(p.get_by_label('Experience name')).to_have_value('')
     expect(p.get_by_label('Describe it')).to_have_value('Make an imaginary night sky on clean flat cardboard.')
     expect(p.get_by_label('What did you change?')).to_be_visible()
+
+
+def test_quick_collections_sort_and_back_preserve_filters(browser_page,live_server):
+    p=browser_page
+    catalog=p.request.get(live_server+'/api/experiences').json()
+    expected=[x for x in catalog if x['category']=='tradition' and x['suitability'] is not None
+              and x['minutes']+x['suitability']['prep_minutes']<=10]
+    p.locator('[data-collection=quick]').click()
+    expect(p.locator('[data-collection=quick]')).to_have_attribute('aria-pressed','true')
+    p.get_by_role('button',name='Traditions',exact=True).click()
+    p.get_by_role('combobox',name='Sort activities').select_option('shortest')
+    expected.sort(key=lambda x:x['minutes']+x['suitability']['prep_minutes'])
+    expect(p.locator('#cards h3')).to_have_text([x['title'] for x in expected])
+    expect(p.locator('#result-count')).to_have_text(str(len(expected)))
+    p.get_by_role('searchbox',name='Search activities').fill('Memory Minute')
+    p.get_by_role('button',name='View experience Memory Minute').click()
+    expect(p.locator('#detail h1')).to_have_text('Memory Minute')
+    p.get_by_role('button',name='Back to discovery').click()
+    expect(p.locator('[data-collection=quick]')).to_have_attribute('aria-pressed','true')
+    expect(p.get_by_role('combobox',name='Sort activities')).to_have_value('shortest')
+    expect(p.get_by_role('searchbox',name='Search activities')).to_have_value('Memory Minute')
+    expect(p.locator('#cards h3')).to_have_text(['Memory Minute'])
+    p.get_by_role('button',name='Clear filters').click()
+    expect(p.locator('#cards article')).to_have_count(len(catalog))
+    expect(p.locator('[data-collection=quick]')).to_have_attribute('aria-pressed','false')
+    for width in (320,390,1280):
+        p.set_viewport_size({'width':width,'height':844})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+def test_quick_save_survives_late_summary_and_updates_detail(browser_page,live_server):
+    p=browser_page
+    endpoint=live_server+'/api/experiences/mirror-makers/saved'
+    assert p.request.delete(endpoint).ok
+    p.reload()
+    bookmark=p.get_by_role('button',name='Save Mirror Makers',exact=True)
+    expect(bookmark).to_have_attribute('aria-pressed','false')
+    expect(bookmark).to_be_enabled()
+    stale=p.request.get(live_server+'/api/discovery/summary').json()
+    bookmark.evaluate("element => element.setAttribute('data-before-refresh','yes')")
+    delayed=[]
+    p.route('**/api/discovery/summary',lambda route:delayed.append(route))
+    p.get_by_role('button',name='Discover',exact=True).click()
+    for _ in range(40):
+        if delayed:break
+        p.wait_for_timeout(25)
+    assert delayed
+    bookmark.click()
+    expect(bookmark).to_have_attribute('aria-pressed','true')
+    expect(p.locator('#discover')).to_be_visible()
+    expect(p.locator('#detail')).to_be_hidden()
+    delayed[0].fulfill(json=stale)
+    p.unroute('**/api/discovery/summary')
+    expect(p.locator('[data-before-refresh=yes]')).to_have_count(0)
+    expect(bookmark).to_have_attribute('aria-pressed','true')
+    p.get_by_role('button',name='View experience Mirror Makers').click()
+    expect(p.get_by_role('button',name='Remove from saved',exact=True)).to_be_visible()
+    p.get_by_role('button',name='Remove from saved',exact=True).click()
+    expect(p.get_by_role('button',name='Save for later')).to_be_visible()
+    p.get_by_role('button',name='Back to discovery').click()
+    expect(bookmark).to_have_attribute('aria-pressed','false')
+    assert 'mirror-makers' not in p.request.get(live_server+'/api/discovery/summary').json()['saved_ids']
+
+def test_quick_save_failure_does_not_change_confirmed_state(browser_page,live_server):
+    p=browser_page
+    endpoint=live_server+'/api/experiences/shape-switch/saved'
+    assert p.request.delete(endpoint).ok
+    p.reload()
+    bookmark=p.get_by_role('button',name='Save Shape Switch',exact=True)
+    expect(bookmark).to_be_enabled()
+    p.route('**/api/experiences/shape-switch/saved',lambda route:route.fulfill(status=503,json={'detail':'Synthetic save failure'}))
+    bookmark.click()
+    expect(p.locator('#browse-status')).to_contain_text('Synthetic save failure')
+    expect(bookmark).to_have_attribute('aria-pressed','false')
+    expect(bookmark).to_be_enabled()
+    p.unroute('**/api/experiences/shape-switch/saved')
+    bookmark.click()
+    expect(bookmark).to_have_attribute('aria-pressed','true')
+    bookmark.click()
+    expect(bookmark).to_have_attribute('aria-pressed','false')

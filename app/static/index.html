@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><script src="/static/app.js" type="module"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><script src="/static/app.js" type="module"></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="/" aria-label="Unordinary home"><svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="#fa613d" stroke-width="8" d="M20 0v40M0 20h40M6 6l28 28M6 34L34 6"/></svg>unordinary</a>
 <nav aria-label="Main navigation">
 <button data-page="discover" aria-current="page"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2 6-6 2 2-6z"/></svg>Discover</button>
@@ -37,6 +37,14 @@
   </form>
   <p id="surprise-preference-note" class="preference-muted" hidden>Surprise me also respects your saved preferences and current Explore results.</p>
 </section>
+<section aria-labelledby="collections-title" class="quick-collections">
+<div class="collections-intro"><div><p class="eyebrow">A little something for every day</p><h2 id="collections-title">What kind of day is it?</h2></div><p>Choose what fits your moment.</p></div>
+<div class="collection-options" role="group" aria-label="Quick collections">
+<button type="button" data-collection="quick" aria-pressed="false"><span class="collection-symbol" aria-hidden="true">◷</span><span><strong>Only 10 minutes?</strong><small>10 min including setup</small></span></button>
+<button type="button" data-collection="no-materials" aria-pressed="false"><span class="collection-symbol" aria-hidden="true">✧</span><span><strong>No materials</strong><small>Just bring yourselves</small></span></button>
+<button type="button" data-collection="outdoors" aria-pressed="false"><span class="collection-symbol" aria-hidden="true">☀</span><span><strong>Let's go outside</strong><small>Outdoor-friendly ideas</small></span></button>
+<button type="button" data-collection="calm" aria-pressed="false"><span class="collection-symbol" aria-hidden="true">☁</span><span><strong>A quieter moment</strong><small>Calm experiences</small></span></button>
+</div></section>
 <section aria-labelledby="results-title" id="results">
 <div class="section-heading"><h2 id="results-title">Explore activities</h2><span id="result-count" role="status"></span>
 <label class="search-box"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6"/></svg><input type="search" id="activity-search" aria-label="Search activities" placeholder="Search activities or materials" maxlength="100"></label><button type="button" id="reset" class="quiet">See all</button></div>
@@ -47,7 +55,7 @@
 <button data-category="adventure" aria-pressed="false">Adventures</button>
 <button data-category="creative" aria-pressed="false">Creative</button>
 <button data-category="tradition" aria-pressed="false">Traditions</button>
-</div></div><div class="cards" id="cards"></div></section></section>
+</div><label class="browse-sort">Sort by <select id="browse-sort" aria-label="Sort activities"><option value="catalog">Catalog order</option><option value="best">Best match</option><option value="shortest">Shortest first</option><option value="recent">Recently added</option></select></label></div><p id="browse-status" role="status" class="browse-status"></p><div class="cards" id="cards"></div></section></section>
 <section class="page" id="detail" hidden></section>
 <section class="page" id="create" hidden>
   <div class="work-title">

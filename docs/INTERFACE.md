@@ -30,3 +30,7 @@ References from Dribbble include [WanderPulse](https://dribbble.com/shots/278914
 - Search visible catalog titles, materials and descriptions locally, ignoring case and surrounding whitespace. Intersect with the selected category and submitted filters. Recompute count and random choice. Reset clears search. Keep queries out of URLs and storage.
 - Surface duration, group size and setting on cards. Preserve one keyboard action per public card. Test at 320px, 390px and desktop including empty results and escape from the materials picker.
 - In the signed-in layout, show the household name next to its initial at desktop and phone widths. Reserve space for navigation on tablets. Verify searching and clearing results before logging a play session.
+
+## Discovery refinement (Phase 2.6)
+
+Keep the original illustrated hero and three-column catalog. Add four quick collection tiles, a sort control, compact suggested-age and setup chips, and a clear card action. Bookmark is a separate 44px button with a stable accessible name and pressed state, never nested inside the open action. Only show direct visible variation counts. All editorial covers are local artwork. Clear filters resets category, quick collection, search, sort and submitted constraints, not household preferences. Preserve filter state and return focus on in-app Back. See DISCOVERY_REFINEMENT.md.

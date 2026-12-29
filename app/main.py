@@ -56,6 +56,8 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     def catalog(): return store.public()
     @app.post('/api/discover')
     def discover(query: Discovery): return store.discover(query)
+    @app.get('/api/discovery/summary')
+    def browse_summary(actor=Depends(sessions.require)): return store.browse_summary(actor)
     @app.get('/api/experiences/{id}')
     def detail(id: str): return store.get_public(id)
     @app.get('/api/experiences/{id}/lineage')
