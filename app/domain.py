@@ -16,6 +16,23 @@ Description = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 Step = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=220)]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=300)]
 
+class AgeBand(StrEnum):
+    PRESCHOOL='3-4'; EARLY='5-8'; LATER='9-12'; TEEN='13-17'; ADULT='adults'
+
+class Suitability(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    age_bands: Annotated[list[AgeBand], Field(min_length=1,max_length=5)]
+    prep_minutes: Annotated[int, Field(strict=True,ge=0,le=60)]
+    seated: bool=False
+    adaptation: Annotated[str,StringConstraints(strip_whitespace=True,max_length=300)]=''
+    @model_validator(mode='after')
+    def validate_details(self):
+        if len(set(self.age_bands))!=len(self.age_bands):
+            raise ValueError('Choose each age band once')
+        if self.seated and len(self.adaptation)<8:
+            raise ValueError('Describe how to adapt the activity for seated play')
+        return self
+
 class Submission(BaseModel):
     model_config = ConfigDict(extra='forbid')
     title: Title
@@ -29,6 +46,7 @@ class Submission(BaseModel):
     materials: Annotated[list[Material], Field(max_length=6)]
     steps: Annotated[list[Step], Field(min_length=2, max_length=8)]
     safety: Note
+    suitability: Suitability | None = None
     @field_validator('materials')
     @classmethod
     def unique_materials(cls, value):
@@ -51,8 +69,15 @@ class Discovery(BaseModel):
     materials: Annotated[list[Material], Field(max_length=6)] = []
     mood: Mood | None = None
     category: Category | None = None
+    age_band: AgeBand | None = None
+    max_prep_minutes: Annotated[int, Field(strict=True,ge=0,le=60)] | None = None
+    seated_only: bool = False
 
 def matches(activity: dict, query: Discovery) -> bool:
+    suitability=activity.get('suitability')
+    if query.age_band is not None and (not suitability or query.age_band not in suitability['age_bands']): return False
+    if query.max_prep_minutes is not None and (not suitability or suitability['prep_minutes']>query.max_prep_minutes): return False
+    if query.seated_only and (not suitability or not suitability['seated']): return False
     return (activity['min_players'] <= query.players <= activity['max_players']
             and activity['minutes'] <= query.minutes
             and (query.setting == Setting.EITHER or activity['setting'] in (query.setting, Setting.EITHER))

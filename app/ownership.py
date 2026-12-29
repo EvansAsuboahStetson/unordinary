@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS household (
  id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
  password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS household_preferences (
+ household_id TEXT PRIMARY KEY REFERENCES household(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS household_reset (
  household_id TEXT PRIMARY KEY REFERENCES household(id) ON DELETE CASCADE,
  code_digest TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL

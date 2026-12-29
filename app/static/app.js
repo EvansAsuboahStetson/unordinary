@@ -1,5 +1,6 @@
 import { videoPanel, uploadVideo, validateVideo } from './video.js';
 import { comparison, familyTree } from './dna.js';
+import { preferenceController, suitabilityDetails, suitabilitySummary } from './personalization.js';
 const $ = s => document.querySelector(s);
 const materials = ['paper','cups','soft ball','chalk','cardboard','pencils'];
 const categoryNames = {game:'Physical game',adventure:'Adventure',creative:'Creative challenge',tradition:'Tradition'};
@@ -13,7 +14,7 @@ async function request(path, method='GET', data) {
 }
 async function guard(fn) { $('#global-error').hidden=true;try{await fn();}catch(e){const err=$('#global-error');err.textContent=e.message||'Something went wrong. Please try again.';err.hidden=false;} }
 function show(id) { navigation++;if(id!=='detail' && location.search) history.replaceState(null,'',location.pathname);document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.page===id||(id==='detail'&&b.dataset.page==='discover'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});window.scrollTo(0,0);$('#main').focus({preventScroll:true});return navigation; }
-for(const id of ['filter-materials','submit-materials']){ for(const m of materials){const l=node('label');const c=node('input');c.type='checkbox';c.name='materials';c.value=m;l.append(c,document.createTextNode(m));$('#'+id).append(l);} }
+for(const id of ['filter-materials','submit-materials','preference-materials']){ for(const m of materials){const l=node('label');const c=node('input');c.type='checkbox';c.name='materials';c.value=m;l.append(c,document.createTextNode(m));$('#'+id).append(l);} }
 const illustrations = new Set(["cup-kingdom","seated-kingdom","color-safari","invisible-restaurant","story-circle","paper-city","quiet-gallery","memory-minute","cardboard-world"]);
 const covers = {game:'cup-kingdom', creative:'paper-city', adventure:'color-safari', tradition:'memory-minute'};
 function art(x) {
@@ -37,7 +38,7 @@ function card(x, pending=false, discover=false){
       fact.append($('#preview-'+key).previousElementSibling.cloneNode(true), value);
       facts.append(fact);
     }
-    content.append(node('h3', x.title), node('p', x.description), facts);
+    content.append(node('h3', x.title), node('p', x.description), facts,node('p',suitabilitySummary(x),'suitability-card-note'));
   } else content.append(node('p',meta(x),'meta'),node('h3',x.title),node('p',x.description));
   if(pending){
     const state=x.review_status||'pending',videoBox=node('div');videoBox.hidden=true;
@@ -59,7 +60,9 @@ function card(x, pending=false, discover=false){
   el.append(art(x),content);return el;
 }
 
-let pool = [], visible = [], category = '';
+let pool = [], visible = [], category = '', surpriseEligible=null;
+const surpriseChoices=()=>visible.filter(x=>surpriseEligible===null||surpriseEligible.has(x.id));
+const personalization=preferenceController({request,art,onOpen:id=>guard(()=>detail(id)),onChange:ids=>{surpriseEligible=ids;$('#surprise').disabled=!surpriseChoices().length;}});
 const tabs = document.querySelectorAll('[data-category]');
 function renderCards(items) {
   pool = items;
@@ -67,7 +70,7 @@ function renderCards(items) {
   visible = items.filter(x => (!category || category === x.category) &&
     [x.title, x.description, ...x.materials].some(value => value.toLowerCase().includes(term)));
   for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.category === category));
-  $('#surprise').disabled = !visible.length;
+  $('#surprise').disabled = !surpriseChoices().length;
   $('#cards').replaceChildren(...visible.map(x => card(x, false, true)));
   $('#result-count').textContent = String(visible.length);
   if (!visible.length) {
@@ -82,29 +85,31 @@ for (const tab of tabs) tab.addEventListener('click', () => {
 });
 $('#activity-search').addEventListener('input', () => renderCards(pool));
 $('#surprise').addEventListener('click', () => {
-  if (visible.length) guard(() => detail(visible[Math.floor(Math.random()*visible.length)].id));
+  const choices=surpriseChoices();
+  if (choices.length) guard(() => detail(choices[Math.floor(Math.random()*choices.length)].id));
 });
 function resetFilters() {
   ++navigation;
   category = '';
   $('#activity-search').value = '';
   $('#filter').reset();
-  $('#filter summary').textContent = 'Materials';
-  $('#filter details').open = false;
-  guard(catalog);
+  $('#materials-picker summary').textContent = 'Materials';
+  $('#materials-picker').open = false;
+  $('#filter .suitability-filter').open=false;
+  guard(async()=>{await catalog();if(householdMode)await personalization.refresh();});
 }
 document.addEventListener('click', e => {
-  if (!e.target.closest('#filter details')) $('#filter details').open = false;
+  if (!e.target.closest('#materials-picker')) $('#materials-picker').open = false;
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && $('#filter details').open) {
-    $('#filter details').open = false;
-    $('#filter summary').focus();
+  if (e.key === 'Escape' && $('#materials-picker').open) {
+    $('#materials-picker').open = false;
+    $('#materials-picker summary').focus();
   }
 });
 $('#filter-materials').addEventListener('change', () => {
   const count = document.querySelectorAll('#filter-materials :checked').length;
-  $('#filter summary').textContent = count ? 'Materials ('+count+')' : 'Materials';
+  $('#materials-picker summary').textContent = count ? 'Materials ('+count+')' : 'Materials';
 });
 async function catalog(){const seq=navigation;const data=await request('/experiences');if(seq===navigation)renderCards(data);}
 async function detail(id){const seq=show('detail');$('#detail').replaceChildren(node('p','Loading experience…'));
@@ -121,7 +126,7 @@ async function detail(id){const seq=show('detail');$('#detail').replaceChildren(
   if (seq !== navigation) return;
   const [x,line,work] = result;
   history.replaceState(null,'',location.pathname+'?experience='+encodeURIComponent(id));
-  const back=button('← Back to discovery',async()=>{show('discover');if(!pool.length) await catalog(); else $('#results').scrollIntoView();},'quiet');const layout=node('div',undefined,'detail-layout');const body=node('div');const instructions=node('ol');x.steps.forEach(s=>instructions.append(node('li',s)));const actions=node('div',undefined,'actions');const status=node('p');status.setAttribute('role','status');let isSaved=work.saved.some(s=>s.id===id),isDone=work.completed.some(s=>s.id===id);
+  const back=button('← Back to discovery',async()=>{show('discover');if(!pool.length) await catalog(); else $('#results').scrollIntoView();if(householdMode)await personalization.refresh();},'quiet');const layout=node('div',undefined,'detail-layout');const body=node('div');const instructions=node('ol');x.steps.forEach(s=>instructions.append(node('li',s)));const actions=node('div',undefined,'actions');const status=node('p');status.setAttribute('role','status');let isSaved=work.saved.some(s=>s.id===id),isDone=work.completed.some(s=>s.id===id);
   const save=button(isSaved?'Remove from saved':'Save for later',async()=>{await request('/experiences/'+id+'/saved',isSaved?'DELETE':'PUT');isSaved=!isSaved;save.textContent=isSaved?'Remove from saved':'Save for later';status.textContent=isSaved?'Saved to your collection.':'Removed from saved experiences.';});
   const playArea=node('div');
   const done=householdMode?button('Log play session',async()=>{
@@ -130,7 +135,7 @@ async function detail(id){const seq=show('detail');$('#detail').replaceChildren(
     if(!playArea.hidden)playArea.querySelector('select').focus();
   },'primary'):button(isDone?'Tried ✓':'We tried it!',async()=>{await request('/experiences/'+id+'/completed','PUT');isDone=true;done.textContent='Tried ✓';status.textContent='Added to your completed experiences.';},'primary');
   playArea.hidden=true;
-  const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>{const source=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');if(seq===navigation)openCreate(x,false,source);}),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));const videoArea=node('div');body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),videoArea,node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,playArea,share,status);
+  const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>{const source=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');if(seq===navigation)openCreate(x,false,source);}),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));const videoArea=node('div');body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),suitabilityDetails(x),videoArea,node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,playArea,share,status);
   const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected))));body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);
   if(!x.parent_id){videoArea.append(videoPanel(x));return;}
   videoArea.append(node('p','Loading source and reinvention…','dna-muted'));
@@ -243,6 +248,7 @@ function openCreate(x=null, revising=false, sourceContext=null) {
   show('create');
   if (!x) history.replaceState(null, '', location.pathname+'?create');
   editor.reset();
+  editor.querySelector('.creator-suitability').open=false;
   syncCreationControls();
   setPreviewLayout();
   $('#draft-video').replaceChildren();
@@ -265,10 +271,12 @@ function openCreate(x=null, revising=false, sourceContext=null) {
     }
     editor.elements.steps.value = x.steps.join('\n');
     for (const c of editor.querySelectorAll('[name=materials]')) c.checked = x.materials.includes(c.value);
+    if(revising&&x.suitability){const s=x.suitability;for(const c of editor.querySelectorAll('[name=suitability_age]'))c.checked=s.age_bands.includes(c.value);editor.elements.suitability_prep.value=s.prep_minutes;editor.elements.suitability_seated.checked=s.seated;editor.elements.suitability_adaptation.value=s.adaptation;editor.querySelector('.creator-suitability').open=true;}
+    else editor.querySelector('.creator-suitability').open=false;
   }
   updatePreview();
 }
-function formData(form){const f=new FormData(form);return {title:f.get('title'),description:f.get('description'),category:f.get('category'),setting:f.get('setting'),mood:f.get('mood'),minutes:Number(f.get('minutes')),min_players:Number(f.get('min_players')),max_players:Number(f.get('max_players')),materials:f.getAll('materials'),steps:f.get('steps').split('\n').map(s=>s.trim()).filter(Boolean),safety:f.get('safety'),...(parent?{change_note:f.get('change_note')}:{})};}
+function formData(form){const f=new FormData(form);const ages=f.getAll('suitability_age'),prep=f.get('suitability_prep'),seated=f.has('suitability_seated'),adaptation=f.get('suitability_adaptation').trim();const suitability=ages.length||prep!==''||seated||adaptation?{age_bands:ages,prep_minutes:prep===''?null:Number(prep),seated,adaptation}:null;return {suitability,title:f.get('title'),description:f.get('description'),category:f.get('category'),setting:f.get('setting'),mood:f.get('mood'),minutes:Number(f.get('minutes')),min_players:Number(f.get('min_players')),max_players:Number(f.get('max_players')),materials:f.getAll('materials'),steps:f.get('steps').split('\n').map(s=>s.trim()).filter(Boolean),safety:f.get('safety'),...(parent?{change_note:f.get('change_note')}:{})};}
 const createVideoFile=$('#create-video-file'), createVideoConsent=$('#create-video-consent'), createVideoNote=$('#create-video-note');
 function checkCreateVideo(){
   const file=createVideoFile.files[0];
@@ -350,12 +358,13 @@ $('#submission').addEventListener('submit',e=>{
   });
 });
 async function workshop(){const seq=show('workshop');$('#collections').replaceChildren(node('p','Loading collection…'));const [data,journal]=await Promise.all([request('/workshop'),householdMode?request('/plays'):Promise.resolve(null)]);if(seq!==navigation)return;$('#collections').replaceChildren();if(journal)$('#collections').append(journalPanel(journal));for(const [key,title] of [['saved','Saved for later'],['completed','Experiences tried'],['pending','Awaiting review'],['published','Approved submissions']]){const section=node('section',undefined,'collection-section');section.append(node('h2',title));const list=node('div',undefined,'cards');list.append(...data[key].map(x=>card(x,key==='pending'||key==='published')));if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here.',published:'Approved activities appear here after moderation.'})[key],'empty'));section.append(list);$('#collections').append(section);}}
-$('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const seq=++navigation;guard(async()=>{const b=form.querySelector('[type=submit]');b.disabled=true;try{const items=await request('/discover','POST',{players:Number(f.get('players')),minutes:Number(f.get('minutes')),setting:f.get('setting'),mood:f.get('mood')||null,materials:f.getAll('materials')});if(seq===navigation){renderCards(items);$('#filter details').open=false;$('#results').scrollIntoView();}}finally{b.disabled=false;}});});
+$('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const seq=++navigation;guard(async()=>{const b=form.querySelector('[type=submit]');b.disabled=true;try{const items=await request('/discover','POST',{players:Number(f.get('players')),minutes:Number(f.get('minutes')),setting:f.get('setting'),mood:f.get('mood')||null,materials:f.getAll('materials'),age_band:f.get('age_band')||null,max_prep_minutes:f.get('max_prep_minutes')===''?null:Number(f.get('max_prep_minutes')),seated_only:f.has('seated_only')});if(seq===navigation){renderCards(items);$('#materials-picker').open=false;$('#results').scrollIntoView();}}finally{b.disabled=false;}});});
 $('#reset').addEventListener('click',resetFilters);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>guard(async()=>{if(b.dataset.page==='discover'){show('discover');resetFilters();}else if(b.dataset.page==='create')openCreate();else await workshop();})));
 guard(async()=>{
   const session=await request('/household/session');
   householdMode=session.enabled;
+  if(householdMode)surpriseEligible=new Set();
   if(householdMode&&!session.household){location.replace('/account');return;}
   if(session.household){const link=$('#household-nav');const name = session.household.username;
     link.replaceChildren(node('span',name.slice(0,1).toUpperCase(),'initial'),node('span',name,'house-name'));
@@ -365,5 +374,5 @@ guard(async()=>{
   const deepLink=new URLSearchParams(location.search).get('experience');
   if (deepLink && /^[a-z0-9-]{1,80}$/.test(deepLink)) await detail(deepLink);
   else if (location.search === '?create') openCreate();
-  else await catalog();
+  else {await catalog();if(householdMode)await personalization.refresh();}
 });

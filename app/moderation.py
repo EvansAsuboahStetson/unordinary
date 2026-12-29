@@ -96,7 +96,7 @@ def before_video_change(conn,id):
 
 def screening(item):
     # Transparent, non-exhaustive keyword checks; not automated approval or image review.
-    text=' '.join([item['title'],item['description'],item['safety'],*item['steps']])
+    text=' '.join([item['title'],item['description'],item['safety'],*item['steps'],(item.get('suitability') or {}).get('adaptation','')])
     flags=[]
     if re.search(r'\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|(?:\+?\d[\d(). -]{7,}\d)',text,re.I):
         flags.append('Possible contact information: inspect privacy.')

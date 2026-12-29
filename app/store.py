@@ -2,7 +2,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import sqlite3, json, uuid
 from .domain import Submission, Remix, Discovery, matches
-from .seed import SEEDS
+from .seed import SEEDS, EDITORIAL_SUITABILITY
 from . import moderation, origin, ownership
 
 SCHEMA = '''
@@ -37,10 +37,13 @@ class Store:
             ownership.initialize(c)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
-                c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(),s['change_note'],'editorial'))
+                c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
     @staticmethod
     def decode(row):
-        return dict(id=row['id'],parent_id=row['parent_id'],change_note=row['change_note'],status=row['status'],created_at=row['created_at'],**json.loads(row['payload']))
+        payload=json.loads(row['payload'])
+        if row['status']=='editorial':payload['suitability']=EDITORIAL_SUITABILITY.get(row['id'])
+        else:payload.setdefault('suitability',None)
+        return dict(id=row['id'],parent_id=row['parent_id'],change_note=row['change_note'],status=row['status'],created_at=row['created_at'],**payload)
     def decode_visible(self,row):
         item=self.decode(row)
         if item['status']=='pending': item['status']='approved'

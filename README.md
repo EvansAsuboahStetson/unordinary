@@ -49,6 +49,14 @@ After actually playing an activity, select Log play session, choose completed or
 
 Household and admin sessions are separate. Passwords are salted and hashed with scrypt. No public registration, child profiles, password recovery or internet deployment is supported. See [household design](docs/HOUSEHOLDS.md).
 
+## Personalized discovery (v0.6)
+
+In Discover, Today’s experience offers an editorial activity to signed-in households. Select Personalize to save optional age bands, group size, time (including preparation), setting, available materials, preparation limit, interests and seated-play preference. Recommendations only use eligible approved activities with supplied suitability guidance. Surprise respects both saved preferences and currently visible Explore results. You can edit or clear preferences anytime. No match means no recommendation, not relaxed requirements.
+
+Activity details show suggested age ranges, preparation and practical adaptations; Create accepts optional suitability metadata for moderator review. Explore provides separate optional suitability filters. Existing data and catalog IDs remain intact. Age and accessibility guidance is provisional and requires an adult's judgment; it is not a certification.
+
+See [personalized discovery specification](docs/PERSONALIZED_DISCOVERY.md). Catalog expansion is separate.
+
 ## What works
 
 - Browse curated games, adventures, creative challenges and traditions.

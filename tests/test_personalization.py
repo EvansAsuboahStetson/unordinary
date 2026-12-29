@@ -37,7 +37,9 @@ def test_auth_and_private_preferences(client):
     result=r.json()
     assert result['preferences']==PREF
     assert result['mode']=='personalized'
-    assert result['recommendation']['experience']['id']=='seated-kingdom'
+    assert 'seated-kingdom' in result['eligible_ids']
+    assert result['recommendation']['experience']['id'] in result['eligible_ids']
+    assert result['recommendation']['experience']['suitability']['seated']
     assert 'cup-kingdom' not in result['eligible_ids']
     assert client.get('/api/household/discovery').json()==result
     login(client,'second-family')
@@ -109,3 +111,19 @@ def test_legacy_compatibility(tmp_path):
         assert c.get('/api/household/discovery').status_code==403
         assert c.put('/api/household/preferences',json=PREF).status_code==403
         assert c.get('/api/experiences/cup-kingdom').json()['suitability'] is not None
+
+
+def test_safety_constraints_never_relaxed(client):
+    login(client,'first-family')
+    for patch in [{'age_bands':['3-4','9-12'],'seated_only':True,'players':20},
+                  {'setting':'outdoors','seated_only':True,'players':20},
+                  {'max_minutes':5,'players':20},
+                  {'players':20,'materials':[]}]:
+        r=client.put('/api/household/preferences',json=PREF|patch)
+        assert r.status_code==200
+        assert r.json()['recommendation'] is None
+
+def test_preferences_cross_origin_rejected(client):
+    login(client,'first-family')
+    assert client.put('/api/household/preferences',json=PREF,headers={'Origin':'https://foreign.example'}).status_code==403
+    assert client.get('/api/household/discovery').json()['preferences'] is None
