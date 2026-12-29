@@ -1,3 +1,4 @@
+import { comparison } from './dna.js';
 const $=s=>document.querySelector(s);
 const states={pending:'Awaiting review',approved:'Approved',needs_changes:'Needs changes',rejected:'Rejected',unpublished:'Unpublished'};
 let page=0, epoch=0;
@@ -20,11 +21,16 @@ function render(item){
   const title=el('div',undefined,'review-top');title.append(el('h3',item.title),el('span',states[item.review_status]||item.review_status,'review-status'));card.append(title);
   card.append(el('p',item.description),el('p',item.category+' · '+item.minutes+' min · '+item.min_players+'–'+item.max_players+' players · '+item.setting,'review-muted'),el('p','Materials: '+(item.materials.join(', ')||'None')),el('h4','Instructions'));
   const steps=el('ol');item.steps.forEach(s=>steps.append(el('li',s)));card.append(steps,el('h4','Safety and supervision'),el('p',item.safety));
-  if(item.parent_id)card.append(el('p','Remix · Original ID: '+item.parent_id,'review-muted'),el('p',item.change_note));
+
   if(item.review_reason)card.append(el('p','Latest review note: '+item.review_reason));
   if(item.review_status==='approved'&&!item.published)card.append(el('p','Hidden because an ancestor is unpublished.','review-warning'));
   if(item.flags.length){const warning=el('div',undefined,'review-warning');warning.append(el('h4','Screening suggestions'));const ul=el('ul');item.flags.forEach(s=>ul.append(el('li',s)));warning.append(ul);card.append(warning);}
-  if(item.video){
+  if(item.parent_id){
+    const source=item.origin;
+    const sourceUrl=source?.clip?'/api/admin/submissions/'+encodeURIComponent(item.id)+'/source-video?version_id='+encodeURIComponent(source.clip.version_id):null;
+    const remixUrl=item.video?'/api/admin/submissions/'+encodeURIComponent(item.id)+'/video?version='+item.review_version:null;
+    card.append(comparison(item,source,item.video,{sourceUrl,remixUrl,admin:true}));
+  }else if(item.video){
     const player=el('video');player.controls=true;player.playsInline=true;player.preload='metadata';player.setAttribute('aria-label','Review video for '+item.title);
     player.src='/api/admin/submissions/'+encodeURIComponent(item.id)+'/video?version='+item.review_version;
     const result=el('p',Math.round(item.video.duration)+' seconds · silent clip','review-muted');
@@ -37,19 +43,23 @@ function render(item){
     const [safetyLabel,safety]=check('I reviewed the instructions, materials, physical safety and supervision.');
     const [privacyLabel,privacy]=check('I reviewed the text and clip for identifying details and consent concerns.');
     const [videoLabel,video]=check(item.video?'I watched the entire video and checked it for safety and privacy.':'I confirm that no video is attached.');
-    if(allowed.includes('approve'))form.append(safetyLabel,privacyLabel,videoLabel);
+    const [relationshipLabel,relationship]=check('I compared the source and the claimed changes, and confirm this is a relevant reinvention.');
+    if(allowed.includes('approve')){
+      form.append(safetyLabel,privacyLabel,videoLabel);
+      if(item.parent_id)form.append(relationshipLabel);
+    }
     const reasonLabel=el('label','Review note / reason (required except for approval)'),reason=el('textarea');reason.rows=3;reason.maxLength=600;reasonLabel.append(reason);form.append(reasonLabel);
     const result=el('p',undefined,'review-result');result.setAttribute('role','status');
     const actions=el('div',undefined,'review-actions');
     const labels={approve:'Approve & publish',request_changes:'Request changes',reject:'Reject',unpublish:'Unpublish'};
     let busy=false;
-    function sync(){for(const b of actions.querySelectorAll('button'))b.disabled=busy||(b.dataset.action==='approve'?!(safety.checked&&privacy.checked&&video.checked):!reason.value.trim());}
+    function sync(){for(const b of actions.querySelectorAll('button'))b.disabled=busy||(b.dataset.action==='approve'?!(safety.checked&&privacy.checked&&video.checked&&(!item.parent_id||(relationship.checked&&item.origin?.source_token))):!reason.value.trim());}
     for(const action of allowed){
       const b=button(labels[action],async()=>{
         if(busy)return;
         if(action==='unpublish'&&!confirm('Unpublish this experience? Its descendant remixes will also be hidden.'))return;
         busy=true;sync();result.textContent='Saving decision…';
-        try{await api('/submissions/'+encodeURIComponent(item.id)+'/decision','POST',{action,version:item.review_version,reason:reason.value.trim(),safety_checked:safety.checked,privacy_checked:privacy.checked,video_checked:video.checked});await load();notice('Review decision saved.');}
+        try{await api('/submissions/'+encodeURIComponent(item.id)+'/decision','POST',{action,version:item.review_version,reason:reason.value.trim(),safety_checked:safety.checked,privacy_checked:privacy.checked,video_checked:video.checked,relationship_checked:relationship.checked,source_token:item.origin?.source_token||null});await load();notice('Review decision saved.');}
         catch(e){if(e.status===401){showLogin(e.message);return;}result.textContent=e.message;result.classList.add('review-error');}
         finally{busy=false;sync();}
       },action==='approve'?'primary':'');b.dataset.action=action;actions.append(b);

@@ -35,7 +35,9 @@ def decision(c,id,action,version,reason='',checks=None):
     return c.post('/api/admin/submissions/'+id+'/decision',json={'action':action,'version':version,'reason':reason,**(checks or {})})
 
 def approve(c,id):
-    r=decision(c,id,'approve',current(c,id)['review_version'],checks=CHECKS)
+    item=current(c,id)
+    checks=CHECKS|({'relationship_checked':True,'source_token':item['origin']['source_token']} if item['parent_id'] else {})
+    r=decision(c,id,'approve',item['review_version'],checks=checks)
     assert r.status_code==200,r.text
 
 def test_admin_disabled_without_config(tmp_path,monkeypatch):
@@ -163,3 +165,112 @@ def test_media_revision_invalidates_stale_decision_and_approved_clip_locked(clie
     assert client.delete(url,headers=HEADERS).status_code==409
     assert decision(client,id,'unpublish',current(client,id)['review_version'],'Replace the demonstration.').status_code==200
     assert client.delete(url,headers=HEADERS).status_code==200
+
+
+@pytest.fixture
+def source_clip(tmp_path):
+    path=tmp_path/'source.mp4'
+    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=green:s=64x64:r=24','-t','2','-c:v','libx264','-pix_fmt','yuv420p',str(path)],check=True)
+    return path.read_bytes()
+
+def source_context(c,id):
+    return c.get('/api/local/experiences/'+id+'/origin').json()
+
+def test_remix_source_version_and_review_guard(client,source_clip):
+    parent='cup-kingdom'
+    url='/api/local/videos/'+parent
+    assert client.put(url,content=source_clip,headers=HEADERS).status_code==200
+    source=source_context(client,parent)
+    version=source['clip']['version_id']
+    id=submit(client,DATA|{'title':'Remix with a source video','change_note':'Use a paper target instead.','source_token':source['source_token']},parent)
+    assert client.get('/api/local/experiences/'+id+'/origin').status_code==404
+    sign_in(client)
+    item=current(client,id)
+    origin=item['origin']
+    assert origin['source']['id']==parent
+    assert origin['status']=='exact_version'
+    assert origin['source_video_version_id']==version
+    assert 'source_token' not in item
+    assert decision(client,id,'approve',item['review_version'],checks=CHECKS).status_code==422
+    # Source version access is bound to the actual parent, not an arbitrary video ID.
+    endpoint='/api/admin/submissions/'+id+'/source-video'
+    assert client.get(endpoint,params={'version_id':version},headers={'Range':'bytes=0-9'}).status_code==206
+    old_token=origin['source_token']
+    assert client.put(url,content=source_clip,headers=HEADERS).status_code==200
+    new_version=source_context(client,parent)['clip']['version_id']
+    assert new_version!=version
+    assert client.get(endpoint,params={'version_id':version}).status_code==409
+    assert client.get(url+'/content',params={'version_id':version}).status_code==409
+    assert decision(client,id,'approve',item['review_version'],checks=CHECKS|{'relationship_checked':True,'source_token':old_token}).status_code==409
+    now=current(client,id)['origin']
+    assert now['status']=='version_unavailable'
+    assert now['source_video_version_id']==version
+    assert now['clip']['version_id']==new_version
+    approve(client,id)
+    published=source_context(client,id)
+    assert published['origin']['source_video_version_id']==version
+    assert published['origin']['status']=='version_unavailable'
+    assert client.delete(url,headers=HEADERS).status_code==200
+    after=source_context(client,id)['origin']
+    assert after['source_video_version_id']==version and after['clip'] is None
+    assert client.get(url+'/content',params={'version_id':version}).status_code==404
+
+def test_remix_creation_rejects_stale_source_and_preserves_no_video_status(client,source_clip):
+    parent='cup-kingdom'
+    context=source_context(client,parent)
+    assert context['clip'] is None
+    child=submit(client,DATA|{'change_note':'Use a paper target.','source_token':context['source_token']},parent)
+    assert client.put('/api/local/videos/'+parent,content=source_clip,headers=HEADERS).status_code==200
+    before=len(client.get('/api/workshop').json()['pending'])
+    r=client.post('/api/experiences/'+parent+'/remix',json=DATA|{'change_note':'Use a paper target.','source_token':context['source_token']})
+    assert r.status_code==409
+    assert len(client.get('/api/workshop').json()['pending'])==before
+    sign_in(client)
+    o=current(client,child)['origin']
+    assert o['status']=='no_video_at_creation' and o['source_video_version_id'] is None
+    assert o['clip'] is not None
+
+def test_legacy_origin_does_not_claim_current_clip_was_source(client,source_clip):
+    assert client.put('/api/local/videos/cup-kingdom',content=source_clip,headers=HEADERS).status_code==200
+    origin=source_context(client,'seated-kingdom')['origin']
+    assert origin['status']=='legacy' and origin['source_video_version_id'] is None
+    assert origin['clip'] is not None
+
+def test_revision_cannot_relink_source(client):
+    context=source_context(client,'cup-kingdom')
+    id=submit(client,DATA|{'change_note':'Use a different target.'},'cup-kingdom')
+    sign_in(client)
+    assert decision(client,id,'request_changes',0,'Clarify your change.').status_code==200
+    revision={'version':1,'experience':DATA|{'change_note':'Use a new paper target.','source_token':context['source_token']}}
+    assert client.put('/api/submissions/'+id,json=revision).status_code==422
+    del revision['experience']['source_token']
+    assert client.put('/api/submissions/'+id,json=revision).status_code==200
+
+def test_origin_hidden_when_ancestor_unpublished(client):
+    parent=submit(client);sign_in(client);approve(client,parent)
+    child=submit(client,DATA|{'change_note':'Added a paper target.'},parent)
+    approve(client,child)
+    assert source_context(client,child)['origin']['source']['id']==parent
+    assert decision(client,parent,'unpublish',current(client,parent)['review_version'],'Review again.').status_code==200
+    assert client.get('/api/local/experiences/'+child+'/origin').status_code==404
+    assert current(client,child)['origin']['status']=='source_hidden'
+    assert current(client,child)['origin']['source'] is None
+
+def test_migrates_existing_video_without_inventing_historical_provenance(tmp_path,monkeypatch,source_clip):
+    import sqlite3
+    db=tmp_path/'old.sqlite'
+    monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD',PASSWORD)
+    with TestClient(create_app(db)) as c:
+        assert c.put('/api/local/videos/cup-kingdom',content=source_clip,headers=HEADERS).status_code==200
+        legacy=submit(c,DATA|{'change_note':'Historical remix change.'},'cup-kingdom')
+    # Emulate the old schema with existing clip and activity rows.
+    with sqlite3.connect(db) as conn:
+        conn.execute('DROP TABLE remix_origin')
+        conn.execute('DROP TABLE video_identity')
+    with TestClient(create_app(db)) as c:
+        clip=source_context(c,'cup-kingdom')['clip']
+        assert clip['version_id']
+        sign_in(c)
+        assert current(c,legacy)['origin']['status']=='legacy'
+    with TestClient(create_app(db)) as c:
+        assert source_context(c,'cup-kingdom')['clip']['version_id']==clip['version_id']

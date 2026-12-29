@@ -83,7 +83,7 @@ export function videoPanel(experience) {
     if(data?.video){
       const player=el('video'); player.controls=true;player.playsInline=true;player.preload='metadata';
       player.setAttribute('aria-label',titles[expectedKind]+' video');
-      player.src=url+'/content?v='+Date.now();
+      player.src=url+'/content?version_id='+encodeURIComponent(data.video.version_id);
       player.addEventListener('error',()=>{status.textContent='Playback failed. Try replacing the clip.';});
       view.append(player,el('p',Math.round(data.video.duration)+' sec · Silent demonstration · Written instructions remain available.','video-rules'));
     }else if(data){

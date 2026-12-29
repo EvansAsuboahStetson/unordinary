@@ -282,3 +282,22 @@ nav button{font-size:13px;padding:7px}
   .create-video h2{flex-wrap:wrap}
   .sheet .file-box{padding:10px}
 }
+
+/* Experience DNA: scoped additions; existing discovery and workshop layouts unchanged. */
+.dna-origin{background:#eeeaff;border-radius:16px;padding:16px;display:grid;gap:6px}
+.dna-origin h3{font-size:21px}.dna-source-link{justify-content:flex-start;justify-self:start;padding:0;border:0;background:transparent;font-size:20px;text-align:left;color:var(--ink)}
+.dna-comparison{display:grid;gap:13px;border:1px solid var(--line);border-radius:20px;padding:16px;margin:18px 0;min-width:0;background:#fff}
+.dna-comparison h3,.dna-comparison h4{font-size:19px;margin:0}
+.dna-muted{color:var(--muted);font-size:13px;line-height:1.5}
+.dna-detail>summary{justify-content:flex-start;border:1px solid var(--line);width:100%;margin:3px 0 10px}
+.dna-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dna-pane{display:grid;align-content:start;gap:8px;min-width:0;background:var(--paper);padding:10px;border:1px solid var(--line);border-radius:14px}
+.dna-pane video{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:var(--ink);border-radius:9px;max-height:330px}
+.dna-no-video{min-height:100px;background:#eeeaff;border-radius:9px;padding:12px;font-size:13px}
+.dna-source-instructions{padding:14px 4px;display:grid;gap:8px}
+.dna-tree,.dna-tree ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.dna-tree ul{border-left:2px solid #bcb0ff;margin:9px 0 0 10px;padding-left:14px}
+.dna-node{border:1px solid var(--line);border-radius:12px;background:white;padding:10px;display:grid;gap:4px}
+.dna-node button{justify-content:flex-start;justify-self:start;text-align:left;padding:4px 0;min-height:44px}
+.dna-current{background:#eeeaff;border-color:#7560bd}
+@media(max-width:560px){.dna-panes{grid-template-columns:1fr}.dna-tree ul{margin-left:3px;padding-left:6px}}

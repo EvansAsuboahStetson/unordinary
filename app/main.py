@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
-from . import video, moderation, admin
+from . import video, moderation, admin, origin
 
 STATIC=Path(__file__).parent/'static'
 def create_app(db_path: Path | None = None):
@@ -15,7 +15,7 @@ def create_app(db_path: Path | None = None):
     @asynccontextmanager
     async def lifespan(app):
         store.initialize(); video.initialize(store); yield
-    app=FastAPI(title='Unordinary local pilot',version='0.3.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+    app=FastAPI(title='Unordinary local pilot',version='0.4.0',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     # This pilot has one local workspace, not multi-user authentication.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     @app.middleware('http')
@@ -43,6 +43,8 @@ def create_app(db_path: Path | None = None):
     def detail(id: str): return store.get_public(id)
     @app.get('/api/experiences/{id}/lineage')
     def lineage(id: str): return store.lineage(id)
+    @app.get('/api/local/experiences/{id}/origin')
+    def experience_origin(id: str): return origin.local_context(store,id)
     @app.post('/api/experiences',status_code=201)
     def submit(data: Submission): return store.submit(data)
     @app.post('/api/experiences/{id}/remix',status_code=201)

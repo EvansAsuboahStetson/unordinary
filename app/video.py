@@ -9,7 +9,7 @@ import subprocess
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
-from . import moderation
+from . import moderation, origin
 
 MAX_INPUT = 20 * 1024 * 1024
 MAX_CLIP = 12 * 1024 * 1024
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS video (
 def initialize(store):
     with store.connection() as conn:
         conn.execute(SCHEMA)
+        origin.initialize(conn)
 
 
 def _process(args, timeout):
@@ -97,8 +98,7 @@ def _kind(experience):
 def metadata(store, experience_id):
     with store.connection() as conn:
         experience = _experience(conn, experience_id)
-        row = conn.execute('SELECT duration,length(content) AS size FROM video WHERE experience_id=?', (experience_id,)).fetchone()
-        result={'kind': _kind(experience), 'visibility': 'local_only', 'video': dict(row) if row else None}
+        result={'kind': _kind(experience), 'visibility': 'local_only', 'video': origin.clip(conn,experience_id)}
         if experience['status']=='pending' and moderation.state(conn,experience_id)['review_state'] in ('approved','rejected'):
             result['editable']=False
         return result
@@ -113,6 +113,7 @@ def save(store, experience_id, duration, content):
         if other + len(content) > MAX_LIBRARY:
             raise HTTPException(507, 'Local video storage is full. Remove a clip before uploading another.')
         conn.execute('INSERT INTO video(experience_id,duration,content) VALUES(?,?,?) ON CONFLICT(experience_id) DO UPDATE SET duration=excluded.duration,content=excluded.content', (experience_id, duration, content))
+        origin.new_video_version(conn,experience_id)
     return metadata(store, experience_id)
 
 
@@ -178,12 +179,9 @@ def router(store):
             _slots.release()
 
     @api.get('/{experience_id}/content')
-    def stream(experience_id: str, request: Request):
+    def stream(experience_id: str, request: Request, version_id: str | None = None):
         with store.connection() as conn:
-            row = conn.execute('SELECT content FROM video WHERE experience_id=?', (experience_id,)).fetchone()
-            if row is None:
-                raise HTTPException(404, 'Video not found.')
-            return playback(row['content'], request.headers.get('range'))
+            return playback(origin.versioned_bytes(conn,experience_id,version_id), request.headers.get('range'))
 
     @api.delete('/{experience_id}')
     def delete(experience_id: str, request: Request):

@@ -1,4 +1,5 @@
 import { videoPanel, uploadVideo, validateVideo } from './video.js';
+import { comparison, familyTree } from './dna.js';
 const $ = s => document.querySelector(s);
 const materials = ['paper','cups','soft ball','chalk','cardboard','pencils'];
 const categoryNames = {game:'Physical game',adventure:'Adventure',creative:'Creative challenge',tradition:'Tradition'};
@@ -99,10 +100,24 @@ async function detail(id){const seq=show('detail');$('#detail').replaceChildren(
   const back=button('← Back to discovery',async()=>{show('discover');if(!pool.length) await catalog(); else $('#results').scrollIntoView();},'quiet');const layout=node('div',undefined,'detail-layout');const body=node('div');const instructions=node('ol');x.steps.forEach(s=>instructions.append(node('li',s)));const actions=node('div',undefined,'actions');const status=node('p');status.setAttribute('role','status');let isSaved=work.saved.some(s=>s.id===id),isDone=work.completed.some(s=>s.id===id);
   const save=button(isSaved?'Remove from saved':'Save for later',async()=>{await request('/experiences/'+id+'/saved',isSaved?'DELETE':'PUT');isSaved=!isSaved;save.textContent=isSaved?'Remove from saved':'Save for later';status.textContent=isSaved?'Saved to your collection.':'Removed from saved experiences.';});
   const done=button(isDone?'Tried ✓':'We tried it!',async()=>{await request('/experiences/'+id+'/completed','PUT');isDone=true;done.textContent='Tried ✓';status.textContent='Added to your completed experiences.';},'primary');
-  const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>openCreate(x)),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),videoPanel(x),node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,share,status);
-  const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));const ul=node('ul');for(const v of line){const li=node('li');li.append(button(v.title,()=>detail(v.id),'quiet'),node('p',v.change_note||'Original experience'));ul.append(li);}lineage.append(ul);body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);}
+  const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button('Reinvent this',async()=>{const source=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');if(seq===navigation)openCreate(x,false,source);}),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));const videoArea=node('div');body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),videoArea,node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,share,status);
+  const lineage=node('section',undefined,'lineage');lineage.append(node('h2','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected))));body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);
+  if(!x.parent_id){videoArea.append(videoPanel(x));return;}
+  videoArea.append(node('p','Loading source and reinvention…','dna-muted'));
+  try{
+    const context=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');
+    if(seq!==navigation)return;
+    const source=context.origin;
+    const clipUrl=(experience,clip)=>clip?'/api/local/videos/'+encodeURIComponent(experience)+'/content?version_id='+encodeURIComponent(clip.version_id):null;
+    videoArea.replaceChildren(comparison(x,source,context.clip,{sourceUrl:clipUrl(source?.parent_id,source?.clip),remixUrl:clipUrl(id,context.clip),onSource:selected=>guard(()=>detail(selected))}));
+  }catch(error){
+    if(seq!==navigation)return;
+    const original=line.find(v=>v.id===x.parent_id);
+    videoArea.replaceChildren(node('p','Reinvented from: '+(original?.title||'Source unavailable')),node('p',x.change_note||''),node('p','Comparison could not load. Refresh to retry.','dna-muted'),videoPanel(x));
+  }
+}
 const editor = $('#submission');
-let savedDraft = null, videoNeedsRetry = false, creationBusy = false, revisionDraft = null;
+let savedDraft = null, videoNeedsRetry = false, creationBusy = false, revisionDraft = null, remixSource = null;
 const wideWorkshop = matchMedia('(min-width: 901px)');
 function setPreviewLayout() {
   $('#card-preview').open = wideWorkshop.matches;
@@ -139,11 +154,12 @@ function updatePreview() {
 editor.addEventListener('input', updatePreview);
 editor.addEventListener('reset', () => queueMicrotask(updatePreview));
 
-function openCreate(x=null, revising=false) {
+function openCreate(x=null, revising=false, sourceContext=null) {
   if (creationBusy) return;
   savedDraft = null;
   videoNeedsRetry = false;
   revisionDraft = revising ? x : null;
+  remixSource = sourceContext;
   parent = revising ? x.parent_id : x?.id || null;
   show('create');
   if (!x) history.replaceState(null, '', location.pathname+'?create');
@@ -152,6 +168,13 @@ function openCreate(x=null, revising=false) {
   setPreviewLayout();
   $('#draft-video').replaceChildren();
   $('#submit-status').textContent = '';
+  const sourceNotice=$('#remix-source');
+  sourceNotice.hidden=!parent;
+  sourceNotice.replaceChildren();
+  if(parent){
+    sourceNotice.append(node('p','REINVENTION','eyebrow'),node('h3',revising?'Original relationship preserved':'Reinventing '+x.title));
+    sourceNotice.append(node('p',revising?'Your recorded source will not change when you resubmit.':sourceContext?.clip?'This submission will reference the current source video version.':'This source has no video right now. Your remix will reference the activity itself.','dna-muted'));
+  }
   $('#create-title').textContent = revising ? 'Revise your experience.' : x ? 'Reinvent '+x.title+'.' : 'Make something new.';
   $('#create-description').textContent = revising ? 'Review note: '+(x.review_reason||'Update your activity before resubmitting.') : x ? 'Give this activity a new name and tell us what you changed.' : 'Turn a family favorite into an activity others can try.';
   $('#change-label').hidden = !parent;
@@ -215,6 +238,7 @@ $('#submission').addEventListener('submit',e=>{
   const seq=navigation,source=parent,revision=revisionDraft;
   // Read the editable fields before disabling them; retries do not use FormData.
   const payload=savedDraft ? null : formData(f);
+  if(payload&&source&&!revision&&remixSource)payload.source_token=remixSource.source_token;
   guard(async()=>{
     creationBusy=true;syncCreationControls();
     const message=$('#submit-status');message.textContent='Saving…';message.className='';

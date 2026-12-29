@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3, json, uuid
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS
-from . import moderation
+from . import moderation, origin
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS experience (
@@ -60,11 +60,13 @@ class Store:
     def submit(self, data: Submission, parent_id=None):
         id=str(uuid.uuid4())
         note=data.change_note if isinstance(data,Remix) else None
-        payload=data.model_dump_json(exclude={'change_note'})
+        payload=data.model_dump_json(exclude={'change_note','source_token'})
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             if parent_id and not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(parent_id,)).fetchone(): raise NotFound()
             c.execute('INSERT INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(id,parent_id,payload,note,'pending'))
+            if parent_id:
+                origin.capture(c,id,parent_id,data.source_token if isinstance(data,Remix) else None)
             moderation.log(c,id,'creator','submit','Submitted for review')
             return self.decode(c.execute('SELECT * FROM experience WHERE id=?',(id,)).fetchone())
     def lineage(self,id):

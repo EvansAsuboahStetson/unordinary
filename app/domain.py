@@ -41,6 +41,25 @@ class Submission(BaseModel):
 
 class Remix(Submission):
     change_note: Note
+    source_token: Annotated[str, StringConstraints(pattern=r'^[a-f0-9]{64}
+
+class Discovery(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    players: Annotated[int, Field(ge=1, le=20)] = 3
+    minutes: Annotated[int, Field(ge=5, le=120)] = 30
+    setting: Setting = Setting.EITHER
+    materials: Annotated[list[Material], Field(max_length=6)] = []
+    mood: Mood | None = None
+    category: Category | None = None
+
+def matches(activity: dict, query: Discovery) -> bool:
+    return (activity['min_players'] <= query.players <= activity['max_players']
+            and activity['minutes'] <= query.minutes
+            and (query.setting == Setting.EITHER or activity['setting'] in (query.setting, Setting.EITHER))
+            and set(activity['materials']).issubset(set(query.materials))
+            and (query.mood is None or activity['mood'] == query.mood)
+            and (query.category is None or activity['category'] == query.category))
+)] | None = None
 
 class Discovery(BaseModel):
     model_config = ConfigDict(extra='forbid')

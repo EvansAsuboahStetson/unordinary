@@ -55,6 +55,12 @@ Review the original instructions, safety notes and optional video. Approve & pub
 - Clips are normalized into silent MP4s, limited to 960 pixels on the longest side, and stored in the existing SQLite volume. No raw source is retained after processing. Source metadata and audio are removed, but visible identifying information is not automatically detected or redacted.
 - One local clip per experience; total normalized video content limited to 100 MB. No public sharing, automatic montages, in-app trimming or authenticated multi-household uploads. All local workspace users can access these clips. Do not expose the pilot publicly.
 
+## Experience DNA and source comparisons (v0.4)
+
+Approved reinventions link to their direct source under Reinvented from, show What changed, and offer a side-by-side comparison of the source and remix. Expand Compare source and reinvention to watch available clips. The family tree highlights the current creation and shows actual parent-child branches.
+
+New remixes record the source video version and a digest of the source instructions. If a clip is replaced or removed, its original version ID remains associated with the remix, but old media bytes are not retained. Older remixes are labeled as having unknown original video provenance. The source at submission is a recorded relationship, not proof a user watched the clip. Admin review now requires an explicit relevance comparison and rejects stale decisions if the source changes during review. See [Experience DNA](docs/EXPERIENCE_DNA.md).
+
 ## Tests
 
 ```sh

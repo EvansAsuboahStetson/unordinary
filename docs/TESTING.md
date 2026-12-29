@@ -28,3 +28,7 @@ Added eight API test cases using synthetic FFmpeg clips: encoding and metadata/a
 ## Admin moderation
 
 The earlier video/form fix CI run (52446032803) verified JavaScript syntax and 42 backend tests; browser installation failed because ubuntu-latest resolved to Ubuntu 26.04, unsupported by the pinned Playwright. CI now pins Ubuntu 24.04 and adds admin syntax, API and browser regression tests. New cases cover disabled admin, unauthorized/forged role access, session expiration/logout, login throttling, review confirmation, rejection, stale decisions, creator revisions, publication, ancestor visibility, flags and versioned video approval. Browser coverage exercises the administrator requesting changes, creator editing the same draft and moderator publishing. These new checks require verification on the current commit; older results do not certify the new release.
+
+## Experience DNA
+
+The prior local admin moderation commit 02d22b7 passed its GitHub Actions workflow. New regression cases cover source-version capture, stale source rejection, immutable source links, missing/legacy clips, version-specific playback, relevance review, hidden ancestors, additive migration and persistence. Browser coverage exercises source navigation, branching tree, remix attribution and the relevance gate. Verify the new revision in CI; prior results do not certify it.

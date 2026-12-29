@@ -8,7 +8,7 @@ from threading import Lock
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from . import moderation, video
+from . import moderation, video, origin
 
 COOKIE='unordinary_admin'
 TTL=8*60*60
@@ -89,4 +89,13 @@ def router(store,password):
             row=conn.execute('SELECT content FROM video WHERE experience_id=?',(id,)).fetchone()
             if not row: raise HTTPException(404,'Video not found.')
             return video.playback(row['content'],request.headers.get('range'))
+    @api.get('/submissions/{id}/source-video')
+    def source_clip(id:str,version_id:str,request:Request,role=Depends(sessions.require)):
+        with store.connection() as conn:
+            conn.execute('BEGIN')
+            row=moderation.state(conn,id)
+            parent=row['parent_id']
+            if not parent or origin.visible(conn,parent) is None:
+                raise HTTPException(404,'Source video not available.')
+            return video.playback(origin.versioned_bytes(conn,parent,version_id),request.headers.get('range'))
     return api

@@ -25,3 +25,7 @@ Open /admin, sign in, read the entire submission and watch the whole video if pr
 ## Production gates
 
 Verified guardian consent, household account authentication, row/object ownership, separated moderator identities, permission management, MFA, secure session infrastructure, CSRF/rate limits appropriate for an internet-facing deployment, quarantine and sandboxed video processing, actual moderation staffing and escalation, robust privacy/safety assessments, retention/deletion, appeals, audit integrity and independent legal/security review remain necessary. Do not bind this pilot to public interfaces or deploy it as a public child-facing service.
+
+## Reinvention relevance
+
+Remix review displays the actual direct source, claimed changes, source instructions and available clips. Approvals require a separate relevance confirmation and a source token matching the source's current text and clip version. Changes to the source invalidate a stale approval request. Older remixes and removed/replaced source footage have explicit provenance limitations. See [Experience DNA](EXPERIENCE_DNA.md).
