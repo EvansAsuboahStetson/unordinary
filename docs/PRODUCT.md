@@ -39,3 +39,7 @@ A household can invite another adult on this installation to try an approved cre
 ## Homecoming
 
 After an approved handoff the current contributor can end the journey and send it back to its creator, or it returns at the existing cap. The creator receives an in-app reveal, sees the ordered approved variations and compares the original and final activity. A private keepsake links to the current visible story. See [Homecoming](HOMECOMING.md). No private participant identity, journal, video, push or public sharing is added.
+
+## Living Experiences
+
+Homecoming is a recurring celebration rather than a return command. Approved route milestones are private creator receipts. The same idea continues traveling, and a household can pass it along unchanged, release, renew or recover an expired turn according to its role. See [Living Experiences](LIVING_EXPERIENCES.md), which supersedes the original terminal design.

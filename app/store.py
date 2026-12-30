@@ -41,7 +41,9 @@ class Store:
             c.executescript(drafts.SCHEMA)
             c.executescript(travel.SCHEMA)
             c.executescript(homecoming.SCHEMA)
-            homecoming.backfill(c,travel.LIMIT)
+            c.execute('BEGIN IMMEDIATE')
+            travel.initialize(c)
+            homecoming.migrate(c)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
                 c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
@@ -135,6 +137,7 @@ class Store:
                 raise HTTPException(409,'Cannot discard an approved activity or an activity with remixes.')
             c.execute('DELETE FROM saved WHERE experience_id=?',(id,))
             c.execute('DELETE FROM completed WHERE experience_id=?',(id,))
+            c.execute('UPDATE journey SET revision=revision+1 WHERE pending=?',(id,))
             c.execute('DELETE FROM experience WHERE id=?',(id,))
         return {'id':id,'deleted':True}
     def workshop(self,actor=None):
