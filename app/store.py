@@ -4,7 +4,7 @@ import sqlite3, json, uuid
 from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
-from . import moderation, origin, ownership, drafts
+from . import moderation, origin, ownership, drafts, travel
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS experience (
@@ -39,6 +39,7 @@ class Store:
             moderation.initialize(c)
             ownership.initialize(c)
             c.executescript(drafts.SCHEMA)
+            c.executescript(travel.SCHEMA)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
                 c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
@@ -150,6 +151,6 @@ class Store:
                 else:
                     rows=c.execute(f'SELECT e.* FROM visible_experience e JOIN household_{table} s ON s.experience_id=e.id WHERE s.household_id=? ORDER BY e.id',(actor,))
                 return [self.decode_visible(r) for r in rows]
-            return {'saved':marks('saved'),'completed':marks('completed'),
+            return {**({'turns':travel.turns(c,actor)} if actor else {}),'saved':marks('saved'),'completed':marks('completed'),
                     'pending':[x for x in drafts if x['review_status']!='approved'],
                     'published':[x for x in drafts if x['review_status']=='approved']}

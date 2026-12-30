@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
-from . import video, moderation, admin, origin, household, ownership, personalization, security, drafts
+from . import video, moderation, admin, origin, household, ownership, personalization, security, drafts, travel
 
 STATIC=Path(__file__).parent/'static'
 def create_app(db_path: Path | None = None, *, household_auth: bool | None = None):
@@ -95,6 +95,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     @app.get('/admin')
     def admin_page(): return FileResponse(STATIC/'admin.html')
     app.include_router(sessions.router())
+    app.include_router(travel.router(store,sessions.require))
     app.include_router(drafts.router(store,sessions.require))
     app.include_router(video.router(store,sessions.require))
     app.include_router(admin.router(store,os.getenv('UNORDINARY_ADMIN_PASSWORD'),enabled))

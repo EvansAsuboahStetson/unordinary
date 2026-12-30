@@ -31,3 +31,7 @@ Signed-in households can start an original idea or reinvent a visible activity, 
 ## Practice round and moderation
 
 Guided submissions now require the adult to try the current version and confirm it worked. The private draft remains editable when it needs changes. A moderator reviews this report separately from safety, privacy, video, screening and reinvention relevance. See [practice and review](PLAYTEST_REVIEW.md). Existing direct submissions have no guided test report and require manual review.
+
+## Traveling experiences
+
+A household can invite another adult on this installation to try an approved creation and reinvent it. My collection tracks approved changes in order. Participants choose whether to accept and when to pass onward. Discover and ordinary remixes remain separate from this opt-in journey. See [Traveling Experiences](TRAVELING_EXPERIENCES.md) for pilot limits and verification.

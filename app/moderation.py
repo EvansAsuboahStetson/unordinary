@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from .domain import Submission, Remix
-from . import origin, ownership
+from . import origin, ownership, travel, drafts
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS submission_trial (
@@ -165,6 +165,7 @@ def decide(store,id,data):
             if trial_info(conn,id): checks.append('play test')
             if screening(store.decode(row)): checks.append('screening flags')
             log(conn,id,'admin','checks_confirmed',', '.join(checks))
+        travel.decision(conn,row,data.action)
         write_state(conn,id,next_state,data.reason,row['review_version']+1)
         log(conn,id,'admin',data.action,data.reason)
         return local_info(conn,state(conn,id))
@@ -186,6 +187,11 @@ def revise(store,id,data,actor=None):
             raise HTTPException(422,'A revision cannot change the original ancestry.')
         if isinstance(experience,Remix) and 'source_token' in experience.model_fields_set:
             raise HTTPException(422,'A revision cannot replace the recorded source.')
+        if conn.execute('SELECT 1 FROM journey WHERE pending=? UNION SELECT 1 FROM journey_stop WHERE experience_id=? AND position>0',(id,id)).fetchone():
+            source=origin.visible(conn,row['parent_id'])
+            if not source:
+                raise HTTPException(409,'This journey source is unavailable.')
+            drafts.check_change(trial_info(conn,id)['focus'],experience,store.decode_visible(source))
         note=experience.change_note if isinstance(experience,Remix) else None
         conn.execute('UPDATE experience SET payload=?,change_note=? WHERE id=?',
                      (experience.model_dump_json(exclude={'change_note','source_token'}),note,id))

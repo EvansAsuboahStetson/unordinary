@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from . import origin
+from . import origin, travel
 from .domain import AgeBand, Category, Material, Mood, Remix, Setting, Submission
 
 SCHEMA = """
@@ -56,6 +56,7 @@ class Trial(Revision):
 
 
 class Draft(Revision):
+    journey_id: UUID | None = None
     fields: Fields
     step: int = Field(strict=True, ge=0, le=4)
     parent_id: str | None = Field(None, pattern=r'^[a-z0-9-]{1,80}$')
@@ -86,7 +87,7 @@ class Draft(Revision):
             raise HTTPException(422, 'Check your idea, setup, play steps and safety notes before submitting.') from None
 
 
-def check_change(draft, data, source):
+def check_change(focus, data, source):
     def normalized(value):
         return ''.join(c for c in value.casefold() if c.isalnum())
 
@@ -101,7 +102,7 @@ def check_change(draft, data, source):
                'setting': changed['setting'], 'difficulty': changed['difficulty'] or changed['steps'],
                'objective': changed['description'] or changed['steps'],
                'story': changed['description'] or changed['steps']}
-    if not matches.get(draft.focus):
+    if not matches.get(focus):
         raise HTTPException(422, 'Make a change that matches your chosen focus before submitting.')
 
 
@@ -130,7 +131,7 @@ def router(store, require):
             row = origin.visible(c,draft.parent_id)
             if not row or origin.token(row,origin.clip(c,draft.parent_id,actor)) != draft.source_token:
                 raise HTTPException(409,'The original activity or video changed. Reopen Create.')
-            check_change(draft,data,store.decode_visible(row))
+            check_change(draft.focus,data,store.decode_visible(row))
         return data
 
     @api.get('')
@@ -146,6 +147,8 @@ def router(store, require):
         with store.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             old = current(c, actor, key, draft.version)
+            if old and old.journey_id != draft.journey_id:
+                raise HTTPException(409,'A draft cannot switch journeys.')
             if old and (old.parent_id,old.source_token) != (draft.parent_id,draft.source_token):
                 raise HTTPException(409, 'Start a new idea to change the source.')
             if not old:
@@ -162,6 +165,8 @@ def router(store, require):
                          ON CONFLICT(household_id,id) DO UPDATE SET version=excluded.version,
                          payload=excluded.payload,updated=CURRENT_TIMESTAMP""",
                       (actor,str(key),draft.version,draft.model_dump_json()))
+            if draft.journey_id:
+                travel.link(c,str(draft.journey_id),actor,str(key),draft.parent_id)
             return {'version':draft.version}
 
     @api.delete('/{key}')
@@ -199,6 +204,8 @@ def router(store, require):
             if not trial or trial['outcome']!='worked':
                 raise HTTPException(422,'Try this version first and confirm how it went.')
             result = store.insert_submission(c,data,draft.parent_id,actor)
+            if draft.journey_id:
+                travel.submitted(c,str(draft.journey_id),actor,str(key),result)
             c.execute('INSERT INTO submission_trial(experience_id,focus,reported_at) VALUES(?,?,?)',
                       (result['id'],draft.focus,trial['reported_at']))
             c.execute('DELETE FROM creation_draft WHERE household_id=? AND id=?',(actor,str(key)))

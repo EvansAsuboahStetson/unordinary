@@ -836,3 +836,62 @@ def test_guided_detail_entry_and_discard(creator):
     expect(p.locator('#idea-list')).to_contain_text('as you write')
     p.reload()
     expect(p.locator('#idea-list')).not_to_contain_text('Practice round')
+
+
+def test_travel_between_adults(creator,account_server):
+    p=creator
+    api=p.request
+    base=account_server+'/api'
+    data={'title':'Paper Post','description':'Send a paper note through a pretend town.',
+          'category':'game','setting':'indoors','mood':'playful','minutes':10,'min_players':2,'max_players':4,
+          'materials':['paper'],'steps':['Fold a paper note.','Pass the note across the table.'],
+          'safety':'Use a stable table and supervise play.'}
+    root=api.post(base+'/experiences',data=data).json()['id']
+    assert api.post(base+'/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
+    checks=dict(version=0,action='approve',privacy_checked=True,safety_checked=True,video_checked=True)
+    assert api.post(base+'/admin/submissions/'+root+'/decision',data=checks).ok
+    password=secrets.token_urlsafe(20)
+    receiver='travel-'+secrets.token_hex(3)
+    assert api.post(base+'/admin/households',data={'username':receiver,'password':password,'adult_confirmed':True}).ok
+    p.goto(account_server+'/?experience='+root)
+    p.get_by_role('button',name='Start a journey').click()
+    code=p.get_by_label('One-use invitation code').input_value()
+    assert len(code)==24
+    p.context.clear_cookies()
+    assert api.post(base+'/household/login',data={'username':receiver,'password':password}).ok
+    p.goto(account_server+'/')
+    p.get_by_role('button',name='My collection').click()
+    p.locator('.receive-journey summary').click()
+    p.get_by_label('Invitation code').fill(code)
+    p.get_by_text('Preview invitation',exact=True).click()
+    expect(p.locator('.receive-journey')).to_contain_text(data['safety'])
+    p.get_by_text('Accept journey',exact=True).click()
+    p.get_by_role('button',name='Open activity').click()
+    p.get_by_role('button',name='Log play session').click()
+    p.get_by_role('button',name='Save play session').click()
+    expect(p.locator('#play-status')).to_contain_text('Ready to reinvent')
+    p.get_by_role('button',name='Reinvent for this journey').click()
+    p.get_by_label('Rules',exact=True).check()
+    p.locator('#idea-name').fill('The Silent Post')
+    p.locator('#idea-next').click()
+    p.locator('#idea-next').click()
+    p.locator('textarea[name=steps]').fill('Fold a paper note.\nPass it using only silent signals.')
+    p.locator('textarea[name=change_note]').fill('Deliver each letter using only gestures.')
+    p.locator('#idea-next').click()
+    p.locator('#trial-worked').click()
+    p.locator('#submission [type=submit]').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review')
+    assert api.post(base+'/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
+    item=next(x for x in api.get(base+'/admin/submissions').json() if x['parent_id']==root)
+    checks.update(relationship_checked=True,trial_checked=True,source_token=item['origin']['source_token'])
+    assert api.post(base+'/admin/submissions/'+item['id']+'/decision',data=checks).ok
+    p.get_by_role('button',name='My collection').click()
+    expect(p.locator('.route-stops li')).to_have_count(2)
+    expect(p.locator('.route-stops')).to_contain_text('The Silent Post')
+    for width in (320,1200):
+        p.set_viewport_size({'width':width,'height':930})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if folder:=os.getenv('TRAVEL_REVIEW'):
+            p.locator('.journeys').screenshot(path=Path(folder)/f'journey-{width}.png')
+    p.get_by_role('button',name='Pass it onward').click()
+    assert p.locator('.route-card input').input_value()!=code

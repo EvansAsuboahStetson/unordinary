@@ -42,7 +42,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
   }
 
   function snapshot(d) {
-    return {fields:fields(),step:d.step,focus:f.focus?.value || null,
+    return {journey_id:d.journey,fields:fields(),step:d.step,focus:f.focus?.value || null,
       parent_id:d.source?.id || null,source_token:d.token};
   }
 
@@ -125,7 +125,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     for (const draft of drafts) {
       const row=node('article'), info=node('div');
       info.append(node('h3',draft.fields.title.trim()||'Untitled idea'),
-        node('p',(draft.parent_id?'Reinvention':'Original')+' · Step '+(draft.step+1)+' of 5'+(draft.trial==='worked'?' · Tried':draft.trial==='needs_changes'?' · Needs changes':'')));
+        node('p',(draft.journey_id?'Traveling · ':'')+(draft.parent_id?'Reinvention':'Original')+' · Step '+(draft.step+1)+' of 5'+(draft.trial==='worked'?' · Tried':draft.trial==='needs_changes'?' · Needs changes':'')));
       row.append(info,button('Resume',()=>start(draft.parent_id,draft)),
         button('Discard',async()=>{
           if (!window.confirm('Permanently discard this private draft?')) return;
@@ -334,7 +334,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     schedule();
   });
 
-  function begin(enabled,source,context,draft) {
+  function begin(enabled,source,context,draft,journey) {
     ++screen;
     home.hidden=true;grid.hidden=false;
     $('#create').classList.toggle('guided',enabled);
@@ -348,11 +348,12 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     f.steps.removeAttribute('maxlength');
     if (!enabled) return;
     history.replaceState(null,'',location.pathname+'?create');
-    active={source,token:context?.source_token||null,trial:draft?.trial||null,
+    active={source,journey:draft?.journey_id||journey||null,token:context?.source_token||null,trial:draft?.trial||null,
       step:draft?.step===4 && draft.trial!=='worked'?3:draft?.step||0,
       id:draft?.id||crypto.randomUUID(),version:draft?.version||0};
     $('#create-title').textContent=source?'Reinvent '+source.title:'Create something new';
     $('#create-description').textContent=source?'Keep what you loved. Change how it plays.':'Shape a small idea into something you can try together.';
+    if (active.journey) $('#create-description').textContent='Traveling experience · Your version joins the journey only after approval.';
     if (source) {
       const group=node('fieldset'),choices=node('div',undefined,'focus-options');
       group.append(node('legend','What would you change?'),choices);

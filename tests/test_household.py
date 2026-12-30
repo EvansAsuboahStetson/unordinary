@@ -113,7 +113,7 @@ def test_households_isolated_and_journal_records_distinct_sessions(client,clip):
     assert client.get('/api/plays').json()['stats']=={'sessions':2,'completed':1,'completed_days':1}
     assert len(client.get('/api/workshop').json()['completed'])==1
     login(client,'family-b')
-    assert client.get('/api/workshop').json()=={'saved':[],'completed':[],'pending':[],'published':[]}
+    assert client.get('/api/workshop').json()=={'saved':[],'completed':[],'pending':[],'published':[],'turns':[]}
     assert client.get('/api/plays').json()['stats']=={'sessions':0,'completed':0,'completed_days':0}
     assert client.get('/api/local/videos/'+draft).status_code==404
     assert client.get('/api/local/videos/'+draft+'/content').status_code==404
@@ -383,3 +383,151 @@ def test_trial_is_private_versioned_and_invalidated_on_change(client):
     public=client.get('/api/experiences/'+key).json()
     assert public['id']==key
     assert not {'trial','guided','reported_at','focus'} & public.keys()
+
+
+JOURNEYS='/api/household/journeys'
+
+
+def travel_setup(c):
+    admin_login(c)
+    for user in ('first-home','second-home','third-home'):
+        provision(c,user)
+    login(c,'first-home')
+    root=make(c)
+    assert c.post(JOURNEYS+'/start/'+root).status_code==404
+    admin_login(c)
+    review(c,root,'approve')
+    invite=c.post(JOURNEYS+'/start/'+root)
+    assert invite.status_code==201
+    return root,invite.json()
+
+
+def contribution(c,journey,parent,title):
+    token=c.get('/api/local/experiences/'+parent+'/origin').json()['source_token']
+    fields=DATA|dict(title=title,minutes='10',min_players='2',max_players='4',
+                     steps='Draw a doorway.\nInvent a visitor for '+title+'.',change_note='Invent a new visitor.')
+    return dict(version=0,step=3,focus='rules',journey_id=journey,
+                parent_id=parent,source_token=token,fields=fields)
+
+
+def test_three_households_travel_and_visibility(client):
+    c=client
+    root,invite=travel_setup(c)
+    url=JOURNEYS+'/'+invite['id']
+    assert c.post(JOURNEYS+'/start/'+root).status_code==409
+    assert c.post(JOURNEYS+'/accept',json={'code':invite['code']}).status_code==404
+    parent=root
+    for n,user in enumerate(('second-home','third-home'),1):
+        login(c,user)
+        assert c.get(JOURNEYS).json()==[]
+        code={'code':invite['code']}
+        preview=c.post(JOURNEYS+'/preview',json=code).json()
+        assert 'safety' in preview and 'household' not in preview and 'id' not in preview
+        assert c.get(JOURNEYS).json()==[]
+        assert c.post(JOURNEYS+'/accept',json=code).json()['state']=='play'
+        assert c.post(JOURNEYS+'/accept',json=code).status_code==404
+        path=DRAFTS+'/'+str(uuid.uuid4())
+        draft=contribution(c,invite['id'],parent,'Traveler '+str(n))
+        assert c.put(path,json=draft).status_code==409
+        assert c.post('/api/experiences/'+parent+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed','reflection':'Private journal'}).is_success
+        assert c.put(path,json=draft).is_success
+        assert c.put(DRAFTS+'/'+str(uuid.uuid4()),json=draft).status_code==409
+        assert c.post(path+'/trial',json={'version':1,'outcome':'worked'}).is_success
+        child=c.post(path+'/submit',json={'version':2}).json()['id']
+        assert c.get(JOURNEYS).json()[0]['state']=='submitted'
+        login(c,'first-home')
+        timeline=c.get(JOURNEYS).json()[0]
+        assert len(timeline['stops'])==n and child not in str(timeline)
+        assert c.post(url+'/pass',json={'revision':timeline['revision']}).status_code==404
+        admin_login(c)
+        item=next(x for x in c.get('/api/admin/submissions').json() if x['id']==child)
+        checks=CHECKS|dict(action='approve',version=0,relationship_checked=True,trial_checked=True,
+                           source_token=item['origin']['source_token'])
+        assert c.post('/api/admin/submissions/'+child+'/decision',json=checks).is_success
+        login(c,user)
+        route=c.get(JOURNEYS).json()[0]
+        assert route['state']=='ready' and len(route['stops'])==n+1
+        assert route['stops'][-1]['id']==child
+        assert 'Private journal' not in str(route) and user not in str(route)
+        invitation=c.post(url+'/pass',json={'revision':route['revision']}).json()
+        invite['code']=invitation['code']
+        parent=child
+    login(c,'first-home')
+    assert c.post(JOURNEYS+'/accept',json={'code':invite['code']}).status_code==404
+    admin_login(c)
+    review(c,root,'unpublish','Recheck the original.')
+    assert c.get(JOURNEYS).json()[0]['stops']==[]
+
+
+def test_journey_invite_controls(client,monkeypatch):
+    from app import travel
+    c=client
+    root,invite=travel_setup(c)
+    url=JOURNEYS+'/'+invite['id']
+    assert c.post(url+'/withdraw',json={'revision':1}).is_success
+    assert c.post(url+'/pass',json={'revision':1}).status_code==409
+    fresh=c.post(url+'/pass',json={'revision':2}).json()
+    login(c,'second-home')
+    assert c.post(JOURNEYS+'/start/'+root).status_code==404
+    assert c.post(JOURNEYS+'/preview',json={'code':invite['code']}).status_code==404
+    with monkeypatch.context() as m:
+        m.setattr(travel,'time',type('Clock',(),{'time':lambda:2**40}))
+        assert c.post(JOURNEYS+'/accept',json=fresh).status_code==404
+    received=c.post(JOURNEYS+'/accept',json=fresh).json()
+    assert c.post(url+'/release',json={'revision':received['revision']}).is_success
+    assert c.get(JOURNEYS).json()==[]
+    login(c,'first-home')
+    assert c.get(JOURNEYS).json()[0]['state']=='ready'
+
+
+def test_journey_simultaneous_claim_and_rejected_turn(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    c=client
+    root,invite=travel_setup(c)
+    barrier=Barrier(2)
+    accounts=('second-home','third-home')
+    def claim(name):
+        other=TestClient(c.app)
+        try:
+            login(other,name)
+            barrier.wait(timeout=10)
+            return other.post(JOURNEYS+'/accept',json={'code':invite['code']}).status_code
+        finally:
+            other.close()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses=list(pool.map(claim,accounts))
+    assert sorted(statuses)==[200,404]
+    winner=accounts[statuses.index(200)]
+    login(c,winner)
+    path=DRAFTS+'/'+str(uuid.uuid4())
+    draft=contribution(c,invite['id'],root,'Try again')
+    assert c.post('/api/experiences/'+root+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
+    assert c.put(path,json=draft).is_success
+    assert c.post(path+'/trial',json={'version':1,'outcome':'worked'}).is_success
+    child=c.post(path+'/submit',json={'version':2}).json()['id']
+    admin_login(c)
+    review(c,child,'reject','The instructions need more work.')
+    route=c.get(JOURNEYS).json()[0]
+    assert route['state']=='reinvent' and len(route['stops'])==1
+    assert c.post(JOURNEYS+'/'+invite['id']+'/release',json={'revision':route['revision']}).is_success
+
+
+def test_returned_journey_still_requires_a_real_change(client):
+    c=client
+    root,invite=travel_setup(c)
+    login(c,'second-home')
+    assert c.post(JOURNEYS+'/accept',json={'code':invite['code']}).is_success
+    assert c.post('/api/experiences/'+root+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
+    path=DRAFTS+'/'+str(uuid.uuid4())
+    assert c.put(path,json=contribution(c,invite['id'],root,'New rules')).is_success
+    assert c.post(path+'/trial',json={'version':1,'outcome':'worked'}).is_success
+    child=c.post(path+'/submit',json={'version':2}).json()['id']
+    admin_login(c)
+    review(c,child,'request_changes','Clarify the new rules.')
+    login(c,'second-home')
+    revision=dict(version=1,retested=True,experience=DATA|dict(title='Renamed',change_note='Try new rules.'))
+    url='/api/submissions/'+child
+    assert c.put(url,json=revision).status_code==422
+    revision['experience']['steps']=['Fold a paper note.','Pass it using gestures only.']
+    assert c.put(url,json=revision).is_success
