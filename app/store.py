@@ -4,7 +4,7 @@ import sqlite3, json, uuid
 from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
-from . import moderation, origin, ownership, drafts, travel
+from . import moderation, origin, ownership, drafts, travel, homecoming
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS experience (
@@ -40,6 +40,8 @@ class Store:
             ownership.initialize(c)
             c.executescript(drafts.SCHEMA)
             c.executescript(travel.SCHEMA)
+            c.executescript(homecoming.SCHEMA)
+            homecoming.backfill(c,travel.LIMIT)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
                 c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))

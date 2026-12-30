@@ -64,3 +64,7 @@ New worker protocol tests cover valid FFmpeg normalization, invalid input, malfo
 ## Discovery refinement
 
 `node --test tests/test_browse.mjs` covers collection intersections, stable sorting, truthful compact age labels and count formatting. `tests/test_browse.py` checks private summary ownership and approved visibility, unique local SVG assets, and stale context denial. Browser journeys cover quick collection/search/category/sort intersections, in-app Back, bookmark retry and delayed summary handling. Existing tests target the explicit card action instead of the former single button. No prior tests skipped. Full CI and independent review remain required.
+
+## Homecoming (Phase 5)
+
+Household tests exercise the three-household return, creator-only access, terminal state, unused invitation revocation, concurrent return/accept, automatic cap, unread state, private keepsake, final activity play and hidden ancestor. The existing travel browser journey extends into a creator-side Homecoming reveal, comparison and journal at narrow and desktop widths. CI also checks the new Homecoming, creation and travel JavaScript modules. Confirm execution results on the proposed revision; no production or real-family clearance follows from simulated tests.

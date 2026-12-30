@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import origin, ownership
+from . import origin, ownership, homecoming
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS journey (
@@ -78,6 +78,7 @@ def invite(c,code,actor):
     row=c.execute('SELECT * FROM journey WHERE digest=? AND expires>?',
                   (hashlib.sha256(code.strip().encode()).hexdigest(),int(time.time()))).fetchone()
     verify(c,row)
+    if homecoming.completed(c,row['id']):unavailable()
     if row['receiver'] or c.execute('SELECT 1 FROM journey_stop WHERE journey_id=? AND household_id=?',
                                     (row['id'],actor)).fetchone():
         unavailable()
@@ -95,7 +96,7 @@ def turns(c,actor):
 
 def check_turn(c,key,actor,parent):
     row=route(c,key)
-    if not row or row['receiver']!=actor or row['pending'] or row['tip']!=parent:
+    if not row or row['receiver']!=actor or row['pending'] or row['tip']!=parent or homecoming.completed(c,key):
         unavailable()
     verify(c,row)
     if not played(c,actor,parent):
@@ -148,6 +149,7 @@ def decision(c,item,action):
     c.execute('INSERT INTO journey_stop VALUES(?,?,?,?)',(row['id'],number,item['id'],actor))
     c.execute('UPDATE journey SET tip=?,receiver=NULL,pending=NULL,revision=revision+1 WHERE id=?',
               (item['id'],row['id']))
+    if number==LIMIT:homecoming.record(c,row['id'])
 
 
 def summary(c,row,actor):
@@ -161,7 +163,7 @@ def summary(c,row,actor):
     result['stops']=[{'id':r[0],'title':json.loads(r[1])['title'],'change':r[2] if i else None}
                      for i,r in enumerate(stops)]
     state='waiting'
-    if len(result['stops'])>LIMIT:
+    if homecoming.completed(c,key) or len(result['stops'])>LIMIT:
         state='complete'
     elif row['receiver']==actor:
         if row['pending']:
@@ -172,7 +174,7 @@ def summary(c,row,actor):
             state='reinvent' if played(c,actor,row['tip']) else 'play'
     elif not row['receiver'] and ownership.owns(c,actor,row['tip']):
         state='invited' if row['digest'] and row['expires']>time.time() else 'ready'
-    return result|{'state':state}
+    return result|{'state':state,'can_return':state in ('ready','invited') and len(result['stops'])>=2}
 
 
 def router(store,require):
@@ -234,10 +236,19 @@ def router(store,require):
                     unavailable()
                 if row['pending'] or c.execute('SELECT 1 FROM journey_draft WHERE journey_id=?',(str(key),)).fetchone():
                     raise HTTPException(409,'Discard the linked draft or pending submission first.')
-            elif action not in ('pass','withdraw') or row['receiver'] or not ownership.owns(c,actor,row['tip']):
+            elif action not in ('pass','withdraw','return') or row['receiver'] or not ownership.owns(c,actor,row['tip']):
                 unavailable()
             if row['revision']!=data.revision:
                 raise HTTPException(409,'This journey changed. Reopen My collection.')
+            if homecoming.completed(c,str(key)):
+                raise HTTPException(409,'Journey complete.')
+            if action=='return':
+                if row['pending'] or c.execute('SELECT 1 FROM journey_draft WHERE journey_id=?',(str(key),)).fetchone():
+                    raise HTTPException(409,'Finish the current turn before returning this journey.')
+                if c.execute('SELECT count(*) FROM journey_stop WHERE journey_id=?',(str(key),)).fetchone()[0]<2:
+                    raise HTTPException(409,'An approved reinvention from another household is required before Homecoming.')
+                homecoming.record(c,str(key))
+                return {'ok':True}
             if action=='pass':
                 if summary(c,row,actor)['state']=='complete':
                     raise HTTPException(409,'Journey complete.')

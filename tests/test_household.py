@@ -624,3 +624,31 @@ def test_homecoming_automatic_at_existing_cap(client,monkeypatch):
     story=client.get(HOMECOMINGS+'/'+invite['id']).json()
     assert story['households']==2 and story['reinventions']==1
     assert story['final']['id']==child and story['unread']
+
+
+def test_homecoming_return_races_invite_acceptance(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    root,invite=travel_setup(client)
+    child,route=approved_turn(client,invite,root,'second-home','Return race')
+    url=JOURNEYS+'/'+invite['id']
+    new_code=client.post(url+'/pass',json={'revision':route['revision']}).json()
+    rev=client.get(JOURNEYS).json()[0]['revision']
+    barrier=Barrier(2)
+    def run(actor,endpoint,body):
+        other=TestClient(client.app)
+        try:
+            login(other,actor)
+            barrier.wait(timeout=10)
+            return other.post(endpoint,json=body).status_code
+        finally:other.close()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        returning=pool.submit(run,'second-home',url+'/return',{'revision':rev})
+        accepting=pool.submit(run,'third-home',JOURNEYS+'/accept',new_code)
+        result=(returning.result(),accepting.result())
+    assert result in ((200,404),(404,200)),result
+    login(client,'first-home')
+    receipts=client.get(HOMECOMINGS).json()
+    assert len(receipts)==(1 if result[0]==200 else 0)
+    if receipts:
+        assert client.get(JOURNEYS).json()[0]['state']=='complete'
