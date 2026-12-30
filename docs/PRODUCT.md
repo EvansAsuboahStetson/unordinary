@@ -43,3 +43,7 @@ After an approved handoff the current contributor can end the journey and send i
 ## Living Experiences
 
 Homecoming is a recurring celebration rather than a return command. Approved route milestones are private creator receipts. The same idea continues traveling, and a household can pass it along unchanged, release, renew or recover an expired turn according to its role. See [Living Experiences](LIVING_EXPERIENCES.md), which supersedes the original terminal design.
+
+## Living Experience UI (Phase 5.8)
+
+[Living UI refinement](LIVING_UI.md) makes journeys and private celebrations easier to find, compare and revisit. Collection sections separate active journeys, Homecomings, the household library and ideas. Milestone receipts remain private and journeys continue unchanged. The visual identity and Discover remain intact.

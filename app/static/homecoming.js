@@ -1,4 +1,5 @@
 // The creator's private, visibility-checked return story. No copied video or journal data.
+import { milestoneLabel } from './living-ui.mjs';
 const api='/household/homecomings';
 export function homecomingController({request,node,button,art,show,current,detail,workshop}){
   const banner=document.querySelector('#homecoming-banner'),page=document.querySelector('#homecoming');
@@ -9,22 +10,43 @@ export function homecomingController({request,node,button,art,show,current,detai
   }
   function heading(item){
     if(item.kind==='inspired')return 'Your idea inspired someone!';
-    if(item.kind==='anniversary')return item.ordinal===1?'An anniversary for your idea!':item.ordinal+' years of your idea!';
+    if(item.kind==='anniversary')return item.legacy_start?'Another year to remember':item.ordinal===1?'An anniversary for your idea!':item.ordinal+' years of your idea!';
     if(item.kind==='legacy')return 'Your original Homecoming';
     return 'Your idea has come home!';
   }
   function contextLine(item){
-    if(item.kind==='legacy')return 'This keepsake records your earlier return. The journey can continue.';
+    if(item.kind==='legacy')return 'A memory from the earlier return of your idea.';
     if(item.kind==='anniversary'&&item.legacy_start)return 'Celebrating time since journey tracking began, not the original start date.';
-    return 'A moment in your idea’s story. Homecoming does not end its journey.';
+    return 'Every reinvention is another chapter. Homecoming is a moment to remember, not the end.';
+  }
+  function decoration(){
+    const image=node('img',undefined,'homecoming-art');
+    image.src='/static/art/homecoming-letter.svg';
+    image.alt='';image.decoding='async';image.loading='lazy';
+    return image;
+  }
+  function stamp(item){
+    const date=new Date(item.returned_at);
+    const formatted=Number.isFinite(date.getTime())?new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'}).format(date):'';
+    return milestoneLabel(item)+(formatted?' · '+formatted:'');
+  }
+  function tone(item){
+    return item.kind==='anniversary'?'anniversary':item.kind==='milestone'?'milestone':item.kind==='legacy'?'legacy':'inspired';
   }
   function invite(item){
     const card=node('article',undefined,'homecoming-invitation');
-    card.append(node('p',item.unread?'A LITTLE SURPRISE FROM YOUR JOURNEY':'THE JOURNEY CONTINUES IN YOUR MEMORIES','eyebrow'),
-      node('h2',heading(item)),
-      node('p',numberLine(item)),node('p',contextLine(item)));
-    if(item.saved)card.append(node('p','Saved to your private keepsakes.','homecoming-muted'));
-    card.append(button('View my Homecoming',()=>open(item.id),'primary'));
+    card.dataset.kind=tone(item);
+    const copy=node('div',undefined,'homecoming-invitation-copy');
+    copy.append(node('p',stamp(item),'eyebrow'),
+      node('h2',item.title,'homecoming-idea-title'),
+      node('p',heading(item),'homecoming-celebration-title'),
+      node('p',numberLine(item)),node('p',item.kind==='anniversary'&&item.legacy_start?'Since journey tracking began.':'A little moment in a continuing story.','homecoming-muted'));
+    if(item.saved)copy.append(node('p','Saved to your private keepsakes.','homecoming-muted'));
+    if(item.unread)copy.append(node('span','New celebration','homecoming-new'));
+    const reveal=button('See what it became',()=>open(item.id),'primary');
+    reveal.setAttribute('aria-label','See what it became: '+item.title+' — '+milestoneLabel(item));
+    copy.append(reveal);
+    card.append(copy,decoration());
     return card;
   }
   async function refreshBanner(){
@@ -45,7 +67,7 @@ export function homecomingController({request,node,button,art,show,current,detai
   }
   function collection(){
     const section=node('section',undefined,'homecoming-collection');
-    section.append(node('h2','Homecomings'),node('p','Milestones in the lives of your ideas. Your keepsakes are private.','homecoming-muted'));
+    section.append(node('h2','Little surprises from your journeys'),node('p','Your celebrations and private keepsakes.','homecoming-muted'));
     const list=node('div',undefined,'homecoming-list');
     list.setAttribute('aria-live','polite');section.append(list);
     let offset=0;
@@ -58,7 +80,7 @@ export function homecomingController({request,node,button,art,show,current,detai
         if(offset===0)list.replaceChildren();
         list.querySelector('.homecoming-more')?.remove();
         list.append(...items.map(invite));
-        if(offset===0&&!items.length)list.append(node('p','When someone contributes an approved traveling reinvention, its celebration will appear here.','empty'));
+        if(offset===0&&!items.length)list.append(node('p','Send an idea on a journey. When it inspires a new way to play, a little surprise will appear here.','empty'));
         offset+=items.length;
         if(items.length===25){const more=node('div',undefined,'homecoming-more');more.append(button('Load more Homecomings',load,'quiet'));list.append(more);}
       }catch(error){
@@ -78,23 +100,27 @@ export function homecomingController({request,node,button,art,show,current,detai
     if(key==='materials')return x.materials.length?x.materials.join(', '):'No materials';
     if(key==='suitability'){
       const s=x.suitability;
-      return s?[s.age_bands.join(', '),s.prep_minutes+' min setup',s.seated?'Seated option':'No seated option specified',s.adaptation].filter(Boolean).join(' · '):'Not specified';
+      return s?[s.age_bands.join(', '),s.prep_minutes==null?'Setup time not specified':s.prep_minutes+' min setup',s.seated?'Seated option':'No seated option specified',s.adaptation].filter(Boolean).join(' · '):'Not specified';
     }
     return x[key];
   }
   function comparison(item){
     const area=node('section',undefined,'homecoming-compare');
-    area.append(node('h2','Look how it changed.'),node('p','Compare the original with the approved version at this milestone, not the latest tip. Only currently visible activities are included; this is not an archived copy.','homecoming-muted'));
+    area.append(node('h2','Look how it changed.'),node('p','Here is how the currently approved versions compare at this milestone.','homecoming-muted'));
     const headings=node('div',undefined,'homecoming-pair');
     for(const [label,x] of [['The original',item.original],['At this milestone',item.final]]){
       const cell=node('div');cell.append(art(x),node('p',label,'eyebrow'),node('h3',x.title));headings.append(cell);
     }
     area.append(headings);
+    const changed=node('div',undefined,'homecoming-changes');
+    const full=node('details',undefined,'homecoming-full-comparison');
+    full.append(node('summary','View full comparison'));
     for(const [key,label] of [['title','Name'],['description','Idea'],['category','Category'],['mood','Mood'],['setting','Setting'],['minutes','Play time'],['players','Players'],['materials','Materials'],['steps','Instructions'],['safety','Safety'],['suitability','Suitability']]){
       const a=value(item.original,key),b=value(item.final,key);
       const row=node('div',undefined,'homecoming-field');
       const heading=node('h3',label);
-      if(JSON.stringify(a)!==JSON.stringify(b))heading.append(node('span','Changed','homecoming-changed'));
+      const differs=JSON.stringify(a)!==JSON.stringify(b);
+      if(differs)heading.append(node('span','Changed','homecoming-changed'));
       row.append(heading);
       const pair=node('div',undefined,'homecoming-pair');
       for(const [name,v] of [['Original',a],['Evolved',b]]){
@@ -103,8 +129,12 @@ export function homecomingController({request,node,button,art,show,current,detai
         else cell.append(node('p',String(v)));
         pair.append(cell);
       }
-      row.append(pair);area.append(row);
+      row.append(pair);
+      // Changed fields appear first; the rest remain in the full comparison.
+      (differs?changed:full).append(row);
     }
+    if(!changed.childNodes.length)changed.append(node('p','No visible field differences at this milestone.','homecoming-muted'));
+    area.append(changed,full,node('p','Only visible approved activities are included; this is not an archived copy.','homecoming-muted'));
     return area;
   }
   async function open(id){
@@ -112,10 +142,14 @@ export function homecomingController({request,node,button,art,show,current,detai
     page.replaceChildren(node('p','Opening your Homecoming…'));
     let item;
     try{item=await request(path(id));}
-    catch(error){if(seq===current())page.replaceChildren(node('p',error.message),button('Back to my collection',workshop));return;}
+    catch(error){if(seq===current())page.replaceChildren(node('p',error.message),button('Back to Homecomings',workshop));return;}
     if(seq!==current())return;
     const hero=node('section',undefined,'homecoming-reveal');
-    hero.append(node('p','A LIFE OF ITS OWN','eyebrow'),node('h1',heading(item)),node('p',numberLine(item)),node('p',contextLine(item)));
+    hero.dataset.kind=tone(item);
+    const heroCopy=node('div',undefined,'homecoming-reveal-copy');
+    const title=node('h1',item.title);title.tabIndex=-1;
+    heroCopy.append(node('p',stamp(item),'eyebrow'),title,node('p',heading(item),'homecoming-celebration-title'),node('p',numberLine(item)),node('p',contextLine(item),'homecoming-muted'));
+    hero.append(heroCopy,decoration());
     const route=node('ol',undefined,'homecoming-story');
     route.setAttribute('aria-label','Approved journey in order');
     function appendStops(stops){
@@ -123,7 +157,9 @@ export function homecomingController({request,node,button,art,show,current,detai
         const cell=node('li');
         cell.append(node('span',String(stop.position+1),'homecoming-number'),node('p',stop.position===0?'Your original':stop.position===item.reinventions?'At this milestone':'A new variation','eyebrow'),node('h3',stop.title));
         if(stop.change)cell.append(node('p',stop.change));
-        cell.append(button('Open activity',()=>detail(stop.id),'quiet'));route.append(cell);
+        const openActivity=button('Open activity',()=>detail(stop.id),'quiet');
+        openActivity.setAttribute('aria-label','Open activity: '+stop.title);
+        cell.append(openActivity);route.append(cell);
       }
     }
     appendStops(item.stops);
@@ -150,9 +186,10 @@ export function homecomingController({request,node,button,art,show,current,detai
       }catch(error){status.textContent=error.message;}
     });
     ending.append(save,node('p','Your keepsake links to approved versions. If an activity is withdrawn, its story is no longer available.','homecoming-muted'),status);
-    page.replaceChildren(button('← Back to my collection',workshop,'quiet'),hero,story,comparison(item),ending);
+    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,ending,story,comparison(item));
+    title.focus({preventScroll:true});
     if(item.unread){
-      const notice=node('p');notice.setAttribute('role','status');hero.append(notice);
+      const notice=node('p');notice.setAttribute('role','status');heroCopy.append(notice);
       async function acknowledge(){
         try{await request(path(id)+'/seen');if(seq===current())notice.replaceChildren();}
         catch(error){

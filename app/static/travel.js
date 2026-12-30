@@ -1,13 +1,14 @@
 // The shared timeline contains approved activities only. Keep invitation codes out of URLs.
+import { nextMilestone, calendarDate } from './living-ui.mjs';
 const api='/household/journeys';
 const states={
   ready:'Ready to pass on', invited:'Invitation open', waiting:'With another household',
   play:'Your turn to play', reinvent:'Ready to reinvent', draft:'Draft in progress',
   submitted:'Your submission is in review', expired:'Your turn has expired',
-  'expired-steward':'Handoff needs attention', unavailable:'Journey unavailable'
+  'expired-steward':'Ready to recover', unavailable:'Journey unavailable'
 };
 
-export function traveling({request,node,button,art,detail,workshop,openCreate,guide,current}) {
+export function traveling({request,node,button,art,detail,workshop,openIdeas,openCreate,guide,current}) {
   function action(label,area,fn,style='secondary') {
     const error=node('p','','journey-error');
     error.setAttribute('role','alert');
@@ -24,7 +25,7 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
     code.setAttribute('aria-label','One-use invitation code');
     const box=node('div',undefined,'journey-code');
     box.append(node('strong','Your invitation is ready'),code,
-      node('p','Share this code privately with one adult on this installation. They can enter it in My collection before the handoff deadline, for up to seven days. It appears here only once.'));
+      node('p','Share this code privately with one adult on this installation. They can enter it in My collection before the handoff deadline, for up to seven days. Copy it before leaving this page; it appears here only once.'));
     action('Copy code',box,async()=>{
       code.select();
       await navigator.clipboard.writeText(code.value);
@@ -44,6 +45,7 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
     const existing=node('p');
     panel.append(existing);
     request(api).then(items=>{
+      if(!panel.isConnected||panel.closest('[hidden]'))return;
       if(items.some(t=>t.stops.some(stop=>stop.id===x.id)) && !controls.querySelector('.journey-code')){
         existing.textContent='This activity is already on a journey.';
         controls.querySelector('button').hidden=true;
@@ -69,7 +71,7 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
       const code=input.value.trim();
       preview.replaceChildren();
       const item=await request(api+'/preview','POST',{code});
-      if (code!==input.value.trim() || !box.isConnected) return;
+      if (code!==input.value.trim() || !box.isConnected || box.closest('[hidden]')) return;
       const steps=node('ol');
       for(const step of item.steps) steps.append(node('li',step));
       preview.append(node('h3',item.title),node('p',item.description),
@@ -93,44 +95,73 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
       card.append(node('h3','Journey unavailable'),node('p','An activity on this route is no longer visible.'));
       return card;
     }
-    const title=node('div',undefined,'route-title');
-    title.append(node('h3',item.stops[0].title),node('strong',states[item.state]));
+    card.setAttribute('aria-label','Journey: '+item.stops[0].title);
+    const title=node('div',undefined,'route-title'),heading=node('div');
+    heading.append(node('h3',item.stops[0].title),node('p',item.households+' contributing '+(item.households===1?'household':'households')+' · '+item.reinventions+' '+(item.reinventions===1?'new way to play':'new ways to play'),'journey-count'));
+    title.append(heading,node('strong',states[item.state]));
+    const preview=node('div',undefined,'route-preview');
+    function previewStop(stop,label){
+      const cell=node('div',undefined,'route-preview-stop');
+      cell.append(node('small',label),button(stop.title,()=>detail(stop.id),'quiet'));
+      return cell;
+    }
+    preview.append(previewStop(item.stops[0],'Where it began'));
+    if(item.reinventions){
+      const arrow=node('span','→','route-preview-arrow');arrow.setAttribute('aria-hidden','true');
+      preview.append(arrow,previewStop(tip,'Latest variation'));
+    }
+    card.append(title,preview);
+    const target=nextMilestone(item.reinventions);
+    const milestone=node('div',undefined,'route-milestone');
+    const description=node('p',undefined,'journey-count');
+    description.append(node('strong',target===1?'First inspiration':'Next Homecoming'),document.createTextNode(' · '+item.reinventions+' of '+target+' approved '+(target===1?'reinvention':'reinventions')));
+    const progress=node('progress');
+    progress.max=target;progress.value=item.reinventions;
+    progress.setAttribute('aria-label','Approved reinventions toward the next celebration');
+    milestone.append(description,progress);
+    card.append(milestone);
+    const history=node('details',undefined,'route-history');
+    const summary=node('summary','View journey');
+    summary.setAttribute('aria-label','View journey: '+item.stops[0].title);
+    history.append(summary);
     const route=node('ol',undefined,'route-stops');
-    function renderStops(stops) {
-      for(const stop of stops) {
+    route.setAttribute('aria-label','Journey stops in order');
+    const status=node('div',undefined,'route-history-status');
+    status.setAttribute('aria-live','polite');
+    history.append(route,status);
+    let offset=0,loading=false,finished=false;
+    function renderStops(stops){
+      for(const stop of stops){
         const li=node('li');
-        li.append(node('small',stop.position?'Stop '+stop.position:'Original'),button(stop.title,()=>detail(stop.id),'quiet'));
-        if(stop.change) li.append(node('p',stop.change));
+        li.append(node('small',stop.position?'Reinvention '+stop.position:'Original'),button(stop.title,()=>detail(stop.id),'quiet'));
+        if(stop.change)li.append(node('p',stop.change));
         route.append(li);
       }
     }
-    renderStops(item.stops);
-    if(item.stops.length>2) {
-      route.tabIndex=0;
-      route.setAttribute('aria-label','Journey stops in order');
-      requestAnimationFrame(()=>{route.scrollLeft=route.scrollWidth;});
-    }
-    card.append(title,node('p',item.reinventions+' approved '+(item.reinventions===1?'reinvention':'reinventions')+' · '+item.households+' contributing '+(item.households===1?'household':'households')),route);
-    if(item.has_earlier_stops){
-      const pager=node('div');card.append(node('p','Showing the original and recent stops.'),pager);
-      let offset=0;
-      action('View full journey',pager,async()=>{
+    async function loadHistory(){
+      if(loading||finished)return;
+      loading=true;status.replaceChildren(node('p','Loading journey…'));
+      try{
         const page=await request(api+'/'+encodeURIComponent(item.id)+'/stops?offset='+offset);
-        if(!pager.isConnected||pager.closest('[hidden]'))return;
-        if(offset===0)route.replaceChildren();
+        if(!history.isConnected||history.closest('[hidden]'))return;
         renderStops(page.stops);
-        offset=page.next_offset;
-        const next=pager.querySelector('button');
-        if(offset===null)pager.hidden=true;else next.textContent='Load more stops';
-      },'quiet');
+        offset=page.next_offset;finished=offset===null;
+        status.replaceChildren();
+        if(!finished)status.append(button('Load more stops',loadHistory,'quiet'));
+      }catch(error){
+        if(history.isConnected&&!history.closest('[hidden]')){
+          status.replaceChildren(node('p',error.message),button('Retry history',loadHistory,'quiet'));
+        }
+      }finally{loading=false;}
     }
+    history.addEventListener('toggle',()=>{if(history.open&&!route.childNodes.length)void loadHistory();});
     const area=node('div',undefined,'travel-actions');
-    card.append(area);
+    card.append(area,history);
     const change=verb=>request(api+'/'+item.id+'/'+verb,'POST',{revision:item.revision});
     const reload=async verb=>{
       const seq=current();
       await change(verb);
-      if (seq===current()) await workshop();
+      if (seq===current()&&area.isConnected&&!area.closest('[hidden]')) await workshop();
     };
     if (['ready','invited'].includes(item.state)) {
       const replace=item.state==='invited';
@@ -141,14 +172,6 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
       },'primary');
       if (replace) action('Withdraw invitation',area,()=>reload('withdraw'),'quiet');
     }
-    if(item.deadline && item.state!=='submitted'){
-      const deadline=new Date(item.deadline*1000);
-      area.append(node('p','Current handoff deadline: '+deadline.toLocaleString()+'. An expired turn can be recovered.','homecoming-muted'));
-    }
-    if(item.can_renew)action('Extend my turn by 14 days',area,()=>reload('renew'),'quiet');
-    if(item.can_recover)action('Recover journey',area,async()=>{
-      if(confirm('Recover this expired handoff? Any unfinished writing stays private with its author.'))await reload('recover');
-    },'secondary');
     if (item.state==='play') {
       area.append(node('p','Try the activity offline, then log a completed play session. Your reflection stays private.'));
       action('Open activity',area,()=>detail(tip.id),'primary');
@@ -157,9 +180,10 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
       action('Reinvent for this journey',area,async()=>{
         const seq=current(),id=encodeURIComponent(tip.id);
         const [source,context]=await Promise.all([request('/experiences/'+id),request('/local/experiences/'+id+'/origin')]);
-        if(seq===current()) openCreate(source,false,context,null,item.id);
+        if(seq===current()&&area.isConnected&&!area.closest('[hidden]')) openCreate(source,false,context,null,item.id);
       },'primary');
     }
+    if (item.state==='draft') action('Open private drafts',area,guide.landing,'primary');
     if (['play','reinvent','draft'].includes(item.state)) {
       action('Pass it along unchanged',area,async()=>{
         if(!confirm('Pass the approved activity without a new variation? Any linked writing becomes a private independent draft.'))return;
@@ -172,8 +196,19 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
         if(confirm('Release the turn to its previous custodian? Any unfinished writing remains in your private drafts.')) await reload('release');
       },'quiet');
     }
-    if (item.state==='draft') action('Open private drafts',area,guide.landing,'primary');
-    if (item.state==='submitted') area.append(node('p','Check Awaiting review below for updates. Your version joins this route after approval.'));
+    if(item.deadline && item.state!=='submitted'){
+      const label=['play','reinvent','draft'].includes(item.state)?'Your turn until ':['expired','expired-steward'].includes(item.state)?'Deadline passed on ':'Handoff available until ';
+      const clock=new Date(item.deadline*1000).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+      area.append(node('p',label+calendarDate(item.deadline)+' at '+clock+'.','homecoming-muted'));
+    }
+    if(item.can_renew)action('Extend my turn by 14 days',area,()=>reload('renew'),'quiet');
+    if(item.can_recover)action('Recover journey',area,async()=>{
+      if(confirm('Recover this expired handoff? Any unfinished writing stays private with its author.'))await reload('recover');
+    },'secondary');
+    if (item.state==='submitted') {
+      area.append(node('p','Your version joins this journey after approval. Check My ideas for updates.'));
+      action('View my submissions',area,openIdeas,'primary');
+    }
     return card;
   }
 
@@ -181,7 +216,7 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
     const panel=node('section',undefined,'journeys');
     const intro=node('div',undefined,'travel-intro'),copy=node('div');
     copy.append(node('p','HOUSEHOLD JOURNEYS','eyebrow'),node('h2','Traveling experiences'),
-      node('p','One idea, a life of its own. Homecoming celebrates approved reinventions without ending the journey. Start from an approved submission or enter a code from another household on this installation.'));
+      node('p','Send an idea into the world and see where it goes. A Homecoming celebrates its story without ending its journey.'));
     const image=art({id:'sound-map'});
     intro.append(copy,image);
     panel.append(intro);
@@ -189,8 +224,18 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
     const list=node('div',undefined,'route-list');
     list.setAttribute('aria-live','polite');
     panel.append(list);
-    request(api).then(items=>list.replaceChildren(...items.map(timeline)))
-      .catch(error=>{list.textContent=error.message;});
+    async function load(){
+      list.replaceChildren(node('p','Loading journeys…'));
+      try{
+        const items=await request(api);
+        if(!panel.isConnected||panel.closest('[hidden]'))return;
+        list.replaceChildren(...items.map(timeline));
+        if(!items.length)list.append(node('p','No journeys yet. Receive an experience above or start a journey from one of your approved ideas.','empty'));
+      }catch(error){
+        if(panel.isConnected&&!panel.closest('[hidden]'))list.replaceChildren(node('p',error.message),button('Retry journeys',load));
+      }
+    }
+    void load();
     return panel;
   }
   return {collection,startPanel};
