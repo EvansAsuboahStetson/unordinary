@@ -692,3 +692,116 @@ def test_discovery_invitation_layout(browser_page):
     heading = card.locator('h3').bounding_box()
     p.mouse.click(heading['x'] + 10, heading['y'] + 10)
     expect(p.locator('#detail')).to_contain_text('familiar outdoor surfaces')
+
+
+@pytest.fixture
+def creator(account_server):
+    with sync_playwright() as playwright:
+        exe=os.getenv('CHROMIUM_PATH')
+        if not exe and not Path(playwright.chromium.executable_path).is_file():
+            exe=shutil.which('chromium')
+        browser=playwright.chromium.launch(headless=True,**({'executable_path':exe} if exe else {}))
+        try:
+            p=browser.new_page(viewport={'width':390,'height':844})
+            p.set_default_timeout(4500)
+            api=p.request
+            password=secrets.token_urlsafe(20)
+            username='writer-'+secrets.token_hex(4)
+            assert api.post(account_server+'/api/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
+            assert api.post(account_server+'/api/admin/households',data={'username':username,'password':password,'adult_confirmed':True}).ok
+            p.context.clear_cookies()
+            assert api.post(account_server+'/api/household/login',data={'username':username,'password':password}).ok
+            p.goto(account_server+'/?create')
+            expect(p.locator('#idea-new')).to_be_visible()
+            yield p
+        finally:
+            browser.close()
+
+
+def test_guided_reinvention_and_comparison(creator):
+    p=creator
+    for width in (320,1200):
+        p.set_viewport_size({'width':width,'height':900})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if folder:=os.getenv('CREATION_REVIEW'):
+            p.evaluate('document.fonts.ready')
+            p.evaluate("Promise.all([...document.querySelectorAll('.idea-options img')].map(im=>im.decode()))")
+            p.screenshot(path=Path(folder)/f'home-{width}.png')
+    p.locator('#idea-remix').click()
+    p.locator('#source-search').fill('Cup Kingdom')
+    p.locator('#source-list button').first.click()
+    p.get_by_label('Objective',exact=True).check()
+    p.get_by_label('Experience name').fill('The Kingdom Rescue')
+    p.locator('#idea-next').click()
+    p.locator('#idea-next').click()
+    p.get_by_label('What did you change?').fill('Keep the kingdom standing instead.')
+    p.locator('#idea-next').click()
+    expect(p.locator('#guide-hint')).to_contain_text('new name alone')
+    p.locator('#idea-back').click()
+    p.locator('#idea-back').click()
+    p.locator('#idea-description').fill('Roll the ball between the towers without disturbing the kingdom.')
+    p.locator('#idea-next').click()
+    p.locator('#idea-next').click()
+    p.locator('textarea[name=steps]').fill('Arrange two cup towers.\nRoll between them without knocking either down.')
+    p.locator('#idea-next').click()
+    expect(p.locator('#idea-review')).to_contain_text('Cup Kingdom')
+    expect(p.locator('#idea-review')).to_contain_text('Roll between them')
+    expect(p.locator('#save-state')).to_have_text('Saved privately')
+    p.reload()
+    p.locator('#idea-list').get_by_text('Resume').click()
+    expect(p.locator('#idea-review')).to_contain_text('Keep the kingdom standing')
+    for width in (320,1200):
+        p.set_viewport_size({'width':width,'height':900})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if folder:=os.getenv('CREATION_REVIEW'):
+            p.locator('#idea-review').evaluate("el => el.scrollIntoView({block:'start'})")
+            p.screenshot(path=Path(folder)/f'review-{width}.png')
+    p.locator('#submission [type=submit]').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review')
+    p.locator('nav [data-page=create]').click()
+    expect(p.locator('#idea-list')).to_contain_text('as you write')
+
+
+def test_guided_original_save_retry_and_return(creator,account_server):
+    p=creator
+    p.locator('#idea-new').click()
+    p.locator('#idea-next').click()
+    expect(p.locator('#idea-name')).to_be_visible()
+    p.route('**/api/household/drafts/*',lambda route:route.fulfill(status=503,json={'detail':'Try again later.'}))
+    p.locator('#idea-name').fill('Cloud library')
+    expect(p.locator('#save-state')).to_contain_text('Unsaved')
+    p.unroute('**/api/household/drafts/*')
+    p.locator('#idea-retry').click()
+    expect(p.locator('#save-state')).to_have_text('Saved privately')
+    p.locator('#idea-description').fill('Invent a book for each cloud.')
+    p.locator('nav [data-page=discover]').click()
+    expect(p.locator('#cards article').first).to_be_visible()
+    p.locator('nav [data-page=create]').click()
+    p.get_by_role('button',name='Resume',exact=True).click()
+    expect(p.locator('#idea-description')).to_have_value('Invent a book for each cloud.')
+    p.locator('#idea-next').click()
+    p.locator('#idea-next').click()
+    p.locator('textarea[name=steps]').fill('Imagine a cloud.\nInvent a title for it.')
+    p.locator('textarea[name=safety]').fill('Sit with an adult indoors.')
+    p.locator('#idea-next').click()
+    expect(p.locator('#idea-review')).to_contain_text('Cloud library')
+    p.locator('#submission [type=submit]').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review')
+    assert p.request.get(account_server+'/api/household/drafts').json()==[]
+
+
+def test_guided_detail_entry_and_discard(creator):
+    p=creator
+    p.locator('nav [data-page=discover]').click()
+    p.locator('#cards [data-open-id=cup-kingdom]').click()
+    p.get_by_role('button',name='Reinvent this').click()
+    expect(p.locator('#remix-source')).to_contain_text('Reinventing Cup Kingdom')
+    p.get_by_label('Rules',exact=True).check()
+    p.locator('#idea-name').fill('Practice round')
+    p.locator('#idea-exit').click()
+    expect(p.locator('#idea-list')).to_contain_text('Practice round')
+    p.once('dialog',lambda dialog:dialog.accept())
+    p.locator('#idea-list').get_by_text('Discard').click()
+    expect(p.locator('#idea-list')).to_contain_text('as you write')
+    p.reload()
+    expect(p.locator('#idea-list')).not_to_contain_text('Practice round')

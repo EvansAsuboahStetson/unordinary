@@ -262,3 +262,78 @@ def test_recovery_is_admin_issued_single_use_and_scoped(client, monkeypatch):
     expired = client.post(issue,json=target).json()['code']
     monkeypatch.setattr(household,'reset_now',lambda: 2**40)
     assert client.post(redeem,json=dict(body,code=expired)).status_code == 400
+
+
+DRAFTS = '/api/household/drafts'
+
+
+def test_private_draft_lifecycle(client):
+    path = DRAFTS+'/'+str(uuid.uuid4())
+    text = {'version':0, 'step':0, 'fields':{'title':'Unfinished private idea'}}
+    assert client.put(path,json=text).status_code == 401
+    admin_login(client)
+    provision(client,'writer-one')
+    provision(client,'writer-two')
+    login(client,'writer-one')
+    assert client.put(path,json=text|{'video':'not allowed'}).status_code == 422
+    assert client.put(path,json=text,headers={'X-Household-Context':'other'}).status_code == 409
+    assert client.put(path,json=text).json() == {'version':1}
+    assert client.put(path,json=text).status_code == 409
+    assert client.post(path+'/submit',json={'version':1}).status_code == 422
+    assert 'Unfinished private idea' not in client.get('/api/experiences').text
+    login(client,'writer-two')
+    assert client.get(DRAFTS).json() == []
+    assert client.put(path,json=text|{'version':1}).status_code == 404
+    assert client.delete(path+'?version=1').status_code == 404
+    assert client.post(path+'/submit',json={'version':1}).status_code == 404
+    login(client,'writer-one')
+    assert client.get(DRAFTS).json()[0]['fields']['title'] == text['fields']['title']
+    assert client.put(path,json=text|{'version':1,'step':1}).json() == {'version':2}
+    assert client.delete(path+'?version=1').status_code == 409
+    assert client.delete(path+'?version=2').status_code == 200
+    assert client.get(DRAFTS).json() == []
+
+
+def test_guided_reinvention_atomic_submission(client):
+    admin_login(client)
+    provision(client,'kingdom-family')
+    login(client,'kingdom-family')
+    path = DRAFTS+'/'+str(uuid.uuid4())
+    source = client.get('/api/experiences/cup-kingdom').json()
+    token = client.get('/api/local/experiences/cup-kingdom/origin').json()['source_token']
+    fields = {k:source[k] for k in DATA}
+    for key in ('minutes','min_players','max_players'):
+        fields[key] = str(fields[key])
+    fields.update(title='The Kingdom Rescue',change_note='Rescue the towers.',steps='\n'.join(source['steps']))
+    draft = dict(version=0,fields=fields,step=3,focus='objective',parent_id=source['id'],source_token=token)
+    assert client.put(path,json=draft|{'source_token':'0'*64}).status_code == 409
+    assert client.put(path,json=draft).status_code == 200
+    assert client.post(path+'/submit',json={'version':1}).status_code == 422
+    assert client.put(path,json=draft|{'version':1,'parent_id':'paper-city'}).status_code == 409
+    fields['steps'] = 'Set the cups apart.\nRoll the ball through without disturbing either tower.'
+    assert client.put(path,json=draft|{'version':1}).status_code == 200
+    assert client.post(path+'/submit',json={'version':1}).status_code == 409
+    result = client.post(path+'/submit',json={'version':2})
+    assert result.status_code == 201
+    assert result.json()['parent_id'] == 'cup-kingdom'
+    assert result.json()['status'] == 'pending'
+    assert client.get(DRAFTS).json() == []
+    assert client.post(path+'/submit',json={'version':2}).status_code == 404
+    assert client.get('/api/experiences/'+result.json()['id']).status_code == 404
+
+
+def test_guided_source_change_rolls_back_and_keeps_draft(client,clip):
+    admin_login(client)
+    provision(client,'source-change')
+    login(client,'source-change')
+    path = DRAFTS+'/'+str(uuid.uuid4())
+    token = client.get('/api/local/experiences/cup-kingdom/origin').json()['source_token']
+    fields = DATA | {'change_note':'Switch to paper targets.', 'steps':'\n'.join(DATA['steps'])}
+    for key in ('minutes','min_players','max_players'):
+        fields[key] = str(fields[key])
+    draft = dict(version=0,fields=fields,step=3,focus='materials',parent_id='cup-kingdom',source_token=token)
+    assert client.put(path,json=draft).status_code == 200
+    assert client.put('/api/local/videos/cup-kingdom',content=clip,headers=HEADERS).status_code == 200
+    assert client.post(path+'/submit',json={'version':1}).status_code == 409
+    assert client.get(DRAFTS).json()[0]['source_token'] == token
+    assert client.get('/api/workshop').json()['pending'] == []

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><script src="/static/app.js" type="module"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><link rel="stylesheet" href="/static/creation.css"><script src="/static/app.js" type="module"></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="/" aria-label="Unordinary home"><svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="#fa613d" stroke-width="8" d="M20 0v40M0 20h40M6 6l28 28M6 34L34 6"/></svg>unordinary</a>
 <nav aria-label="Main navigation">
 <button data-page="discover" aria-current="page"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2 6-6 2 2-6z"/></svg>Discover</button>
@@ -77,6 +77,18 @@
       <path d="M135 68Q136 81 124 82Q136 83 135 96Q136 83 148 82Q136 82 135 68Z" fill="#bbafff"/>
     </svg>
   </div>
+  <div id="idea-home" hidden>
+    <div class="idea-options">
+      <button type="button" id="idea-new"><img src="/static/art/season-sketch.svg" alt=""><strong>Create something new ↗</strong><span>Turn your imagination into a real-world experience.</span></button>
+      <button type="button" id="idea-remix"><img src="/static/art/shape-switch.svg" alt=""><strong>Reinvent an experience ↗</strong><span>Take something you tried and make it your own.</span></button>
+    </div>
+    <section id="source-picker" hidden class="sheet">
+      <h2>Choose your starting point</h2>
+      <label>Find an experience<input type="search" id="source-search" placeholder="Try Cup Kingdom"></label>
+      <div id="source-list"></div>
+    </section>
+    <section id="idea-shelf"><h2>Private drafts</h2><div id="idea-list"></div></section>
+  </div>
   <div class="work-grid">
     <aside>
       <details id="card-preview" open>
@@ -101,6 +113,11 @@
       </div>
     </aside>
     <div class="editor">
+    <div id="guide" hidden>
+      <div class="guide-row"><button id="idea-exit" type="button">← My ideas</button><span id="save-state" role="status"></span><button type="button" id="idea-retry" hidden>Retry save</button></div>
+      <ol id="guide-progress"><li>Idea</li><li>Setup</li><li>Play</li><li>Review</li></ol>
+      <p id="guide-hint"></p>
+    </div>
     <form id="submission">
       <section id="remix-source" class="sheet dna-origin" hidden aria-label="Remix source"></section>
       <section class="sheet">
@@ -147,6 +164,7 @@
         <label>Safety and supervision notes<textarea name="safety" placeholder="What should an adult check before you start?" required minlength="8" maxlength="300"></textarea></label>
         <label id="change-label" hidden>What did you change?<textarea name="change_note" minlength="8" maxlength="300"></textarea></label>
       </section>
+      <section class="sheet" id="idea-review" hidden tabindex="-1" aria-label="Review your experience"></section>
       <section class="sheet create-video" aria-labelledby="create-video-title">
         <h2 id="create-video-title"><span aria-hidden="true">4</span>Video demonstration <small class="video-optional">(optional)</small></h2>
         <p>Show the activity in action. Your private clip is saved without sound or source metadata.</p>
@@ -159,6 +177,7 @@
         <label class="create-video-consent"><input id="create-video-consent" type="checkbox"><span>I am an adult and confirm this clip has no identifying details or people who have not agreed to be recorded.</span></label>
       </section>
       <p class="work-note">Adults only. Leave out names, addresses, contact details and anything that could identify a child.</p>
+      <div id="guide-actions" hidden><button id="idea-back" type="button">Back</button><button class="primary" id="idea-next" type="button">Continue →</button></div>
       <button class="primary" type="submit">Submit for review →</button>
       <p role="status" id="submit-status" tabindex="-1"></p>
       <div class="actions" aria-label="Saved experience actions">

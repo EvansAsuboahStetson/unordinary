@@ -4,7 +4,7 @@ import sqlite3, json, uuid
 from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
-from . import moderation, origin, ownership
+from . import moderation, origin, ownership, drafts
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS experience (
@@ -38,6 +38,7 @@ class Store:
             c.executescript(SCHEMA)
             moderation.initialize(c)
             ownership.initialize(c)
+            c.executescript(drafts.SCHEMA)
             for s in SEEDS:
                 payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
                 c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
@@ -76,21 +77,26 @@ class Store:
             if not row: raise NotFound()
             return self.decode_visible(row)
     def submit(self, data: Submission, parent_id=None, actor=None):
+        with self.connection() as c:
+            c.execute('BEGIN IMMEDIATE')
+            return self.insert_submission(c,data,parent_id,actor)
+
+    def insert_submission(self,c,data,parent_id,actor):
+        """Caller holds the write transaction, including any draft removal."""
         id=str(uuid.uuid4())
         note=data.change_note if isinstance(data,Remix) else None
         payload=data.model_dump_json(exclude={'change_note','source_token'})
-        with self.connection() as c:
-            c.execute('BEGIN IMMEDIATE')
-            if parent_id and not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(parent_id,)).fetchone(): raise NotFound()
-            if actor is not None and c.execute('SELECT count(*) FROM experience_owner WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_SUBMISSIONS:
-                raise HTTPException(429,'This household has reached its local submission limit.')
-            c.execute('INSERT INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(id,parent_id,payload,note,'pending'))
-            if actor is not None:
-                c.execute('INSERT INTO experience_owner VALUES(?,?)',(id,actor))
-            if parent_id:
-                origin.capture(c,id,parent_id,data.source_token if isinstance(data,Remix) else None,actor)
-            moderation.log(c,id,'creator','submit','Submitted for review')
-            return self.decode(c.execute('SELECT * FROM experience WHERE id=?',(id,)).fetchone())
+        if parent_id and not c.execute('SELECT 1 FROM visible_experience WHERE id=?',(parent_id,)).fetchone(): raise NotFound()
+        if actor is not None and c.execute('SELECT count(*) FROM experience_owner WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_SUBMISSIONS:
+            raise HTTPException(429,'This household has reached its local submission limit.')
+        c.execute('INSERT INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(id,parent_id,payload,note,'pending'))
+        if actor is not None:
+            c.execute('INSERT INTO experience_owner VALUES(?,?)',(id,actor))
+        if parent_id:
+            origin.capture(c,id,parent_id,data.source_token if isinstance(data,Remix) else None,actor)
+        moderation.log(c,id,'creator','submit','Submitted for review')
+        return self.decode(c.execute('SELECT * FROM experience WHERE id=?',(id,)).fetchone())
+
     def lineage(self,id):
         items={x['id']:x for x in self.public()}
         if id not in items: raise NotFound()
