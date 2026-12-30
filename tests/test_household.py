@@ -554,101 +554,88 @@ def approved_turn(c,invite,parent,user,title):
     return child,c.get(JOURNEYS).json()[0]
 
 
-def test_homecoming_return_reveal_and_keepsake(client):
+def test_living_homecoming_milestones_do_not_end_travel(client):
     c=client
     assert c.get(HOMECOMINGS).status_code==401
     root,invite=travel_setup(c)
     url=JOURNEYS+'/'+invite['id']
-    home=HOMECOMINGS+'/'+invite['id']
-    assert c.post(url+'/return',json={'revision':1}).status_code==409
-    assert c.get(HOMECOMINGS).json()==[]
-    child,route=approved_turn(c,invite,root,'second-home','First traveler')
-    assert c.get(HOMECOMINGS).json()==[]
-    assert c.get(home).status_code==404
-    onward=c.post(url+'/pass',json={'revision':route['revision']}).json()
-    child2,route=approved_turn(c,invite|onward,child,'third-home','Final traveler')
-    rev=route['revision']
-    login(c,'first-home')
-    assert c.get(HOMECOMINGS).json()==[]
-    assert c.post(url+'/return',json={'revision':rev}).status_code==404
-    login(c,'third-home')
-    assert c.post(url+'/return',json={'revision':rev-1}).status_code==409
-    next_invite=c.post(url+'/pass',json={'revision':rev}).json()
-    route=c.get(JOURNEYS).json()[0]
-    assert c.post(url+'/return',json={'revision':route['revision']}).status_code==200
-    route=c.get(JOURNEYS).json()[0]
-    assert route['state']=='complete'
-    assert c.post(url+'/pass',json={'revision':route['revision']}).status_code==409
-    assert c.post(url+'/return',json={'revision':route['revision']}).status_code==409
-    assert c.get(home).status_code==404
+    assert c.post(url+'/return',json={'revision':1}).status_code==404
     admin_login(c)
     provision(c,'fourth-home')
-    login(c,'fourth-home')
-    assert c.post(JOURNEYS+'/preview',json=next_invite).status_code==404
-    assert c.post(JOURNEYS+'/accept',json=next_invite).status_code==404
+    child,route=approved_turn(c,invite,root,'second-home','First traveler')
+    assert route['state']=='ready'
     assert c.get(HOMECOMINGS).json()==[]
-    assert c.put(home+'/keepsake').status_code==404
+    login(c,'first-home')
+    first=c.get(HOMECOMINGS).json()[0]
+    assert first['kind']=='inspired' and first['reinventions']==1 and first['unread']
+    path=HOMECOMINGS+'/'+first['id']
+    assert c.post(path+'/seen').is_success
+    assert c.put(path+'/keepsake').is_success
+    login(c,'second-home')
+    assert c.get(path).status_code==404
+    onward=c.post(url+'/pass',json={'revision':route['revision']}).json()
+    child2,route=approved_turn(c,invite|onward,child,'third-home','Second traveler')
+    assert route['state']=='ready'
+    onward=c.post(url+'/pass',json={'revision':route['revision']}).json()
+    child3,route=approved_turn(c,invite|onward,child2,'fourth-home','Third traveler')
+    assert route['state']=='ready'
+    assert c.post(url+'/return',json={'revision':route['revision']}).status_code==404
+    assert c.post(url+'/pass',json={'revision':route['revision']}).is_success
     login(c,'first-home')
     items=c.get(HOMECOMINGS).json()
-    assert len(items)==1 and items[0]['unread'] and items[0]['households']==3 and items[0]['reinventions']==2
-    story=c.get(home).json()
-    assert [x['id'] for x in story['stops']]==[root,child,child2]
-    assert story['original']['id']==root and story['final']['id']==child2
-    assert not story['tried_final']
-    assert all(x not in str(story) for x in ('Private test reflection','first-home','second-home','third-home','source_token','version_id','password','digest'))
-    assert c.post(home+'/seen').is_success
-    assert c.post(home+'/seen').is_success
-    assert not c.get(HOMECOMINGS).json()[0]['unread']
-    assert c.put(home+'/keepsake').is_success
-    assert c.put(home+'/keepsake').is_success
-    assert c.get(home).json()['saved']
-    assert c.post('/api/experiences/'+child2+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
-    assert c.get(home).json()['tried_final']
-    assert c.delete(home+'/keepsake').is_success
-    assert not c.get(home).json()['saved']
-    assert c.put(home+'/keepsake').is_success
+    assert len(items)==2
+    milestone=next(x for x in items if x['kind']=='milestone')
+    assert milestone['reinventions']==3 and milestone['households']==4 and milestone['unread']
+    story=c.get(HOMECOMINGS+'/'+milestone['id']).json()
+    assert [x['id'] for x in story['stops']]==[root,child,child2,child3]
+    assert story['final']['id']==child3
+    assert c.get(path).json()['final']['id']==child
+    assert c.get(path).json()['saved'] and not c.get(path).json()['unread']
+    assert not story['saved'] and not story['tried_final']
+    assert c.post('/api/experiences/'+child3+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
+    assert c.get(HOMECOMINGS+'/'+milestone['id']).json()['tried_final']
+    assert all(x not in str(story) for x in ('Private test reflection','first-home','second-home','third-home','fourth-home','source_token','digest'))
     admin_login(c)
-    review(c,root,'unpublish','Recheck the original.')
-    assert c.get(HOMECOMINGS).json()==[]
-    assert c.get(home).status_code==404
-    assert c.put(home+'/keepsake').status_code==404
+    review(c,child2,'unpublish','Review later variation.')
+    assert c.get(HOMECOMINGS+'/'+milestone['id']).status_code==404
+    assert c.get(path).json()['final']['id']==child
+    assert len(c.get(HOMECOMINGS).json())==1
 
 
-def test_homecoming_automatic_at_existing_cap(client,monkeypatch):
+def test_pass_along_and_recover_preserve_private_work(client,monkeypatch):
     from app import travel
-    monkeypatch.setattr(travel,'LIMIT',1)
-    root,invite=travel_setup(client)
-    child,route=approved_turn(client,invite,root,'second-home','Cap traveler')
-    assert route['state']=='complete'
-    login(client,'first-home')
-    story=client.get(HOMECOMINGS+'/'+invite['id']).json()
-    assert story['households']==2 and story['reinventions']==1
-    assert story['final']['id']==child and story['unread']
-
-
-def test_homecoming_return_races_invite_acceptance(client):
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Barrier
-    root,invite=travel_setup(client)
-    child,route=approved_turn(client,invite,root,'second-home','Return race')
+    c=client
+    root,invite=travel_setup(c)
     url=JOURNEYS+'/'+invite['id']
-    new_code=client.post(url+'/pass',json={'revision':route['revision']}).json()
-    rev=client.get(JOURNEYS).json()[0]['revision']
-    barrier=Barrier(2)
-    def run(actor,endpoint,body):
-        other=TestClient(client.app)
-        try:
-            login(other,actor)
-            barrier.wait(timeout=10)
-            return other.post(endpoint,json=body).status_code
-        finally:other.close()
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        returning=pool.submit(run,'second-home',url+'/return',{'revision':rev})
-        accepting=pool.submit(run,'third-home',JOURNEYS+'/accept',new_code)
-        result=(returning.result(),accepting.result())
-    assert result in ((200,404),(404,200)),result
-    login(client,'first-home')
-    receipts=client.get(HOMECOMINGS).json()
-    assert len(receipts)==(1 if result[0]==200 else 0)
-    if receipts:
-        assert client.get(JOURNEYS).json()[0]['state']=='complete'
+    login(c,'second-home')
+    route=c.post(JOURNEYS+'/accept',json={'code':invite['code']}).json()
+    assert route['state']=='play'
+    assert c.post('/api/experiences/'+root+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
+    draft=contribution(c,invite['id'],root,'Unfinished idea')
+    draftpath=DRAFTS+'/'+str(uuid.uuid4())
+    assert c.put(draftpath,json=draft).is_success
+    route=c.get(JOURNEYS).json()[0]
+    onward=c.post(url+'/pass-along',json={'revision':route['revision']})
+    assert onward.status_code==200,onward.text
+    retained=c.get(DRAFTS).json()[0]
+    assert retained['journey_id'] is None and retained['fields']['title']=='Unfinished idea'
+    assert retained['version']==2
+    assert c.put(draftpath,json=draft|{'version':1}).status_code==409
+    assert c.get(JOURNEYS).json()[0]['reinventions']==0
+    assert c.post(JOURNEYS+'/accept',json=onward.json()).status_code==404
+    login(c,'third-home')
+    accepted=c.post(JOURNEYS+'/accept',json=onward.json()).json()
+    assert accepted['state']=='play'
+    clock=travel.now()
+    monkeypatch.setattr(travel,'now',lambda:clock+travel.TURN_SECONDS-1)
+    assert c.post(url+'/renew',json={'revision':accepted['revision']}).is_success
+    updated=c.get(JOURNEYS).json()[0]
+    assert c.post(url+'/renew',json={'revision':updated['revision']}).status_code==409
+    login(c,'first-home')
+    assert c.post(url+'/recover',json={'revision':updated['revision']}).status_code==409
+    monkeypatch.setattr(travel,'now',lambda:clock+travel.TURN_SECONDS*3)
+    assert c.post(url+'/recover',json={'revision':updated['revision']}).is_success
+    route=c.get(JOURNEYS).json()[0]
+    assert route['state']=='ready' and route['reinventions']==0
+    assert c.get(HOMECOMINGS).json()==[]
+    assert c.post(url+'/pass',json={'revision':route['revision']}).is_success
