@@ -144,7 +144,7 @@ def detail(c,store,row,actor):
         record=c.execute('SELECT * FROM visible_experience WHERE id=?',(id,)).fetchone()
         if record is None:unavailable()
         item=store.decode_visible(record)
-        return {k:item[k] for k in FIELDS}
+        return {k:item[k] for k in FIELDS} | {'cover':item.get('cover','auto')}
     tried=bool(c.execute("""SELECT 1 FROM play_session WHERE household_id=? AND experience_id=?
                             AND outcome='completed' LIMIT 1""",(actor,row['tip'])).fetchone())
     return summary(row)|page(c,row,0)|dict(original=public(row['root']),final=public(row['tip']),tried_final=tried)

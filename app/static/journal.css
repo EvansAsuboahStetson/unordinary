@@ -1,0 +1,95 @@
+/* An unread letter stays small enough to leave room for Discover. */
+#homecoming-banner:not([hidden]){
+  display:flex;align-items:center;gap:16px;background:#e0efe6;border-radius:18px;
+  padding:12px 20px;margin:12px 0 18px;color:#194d3c;overflow-wrap:anywhere
+}
+#homecoming-banner .homecoming-art{width:74px}
+#homecoming-banner div{flex:1;min-width:0}
+#homecoming-banner p{font-size:14px;margin-top:3px}
+#homecoming-banner button{flex:none}
+#workshop>p{display:none}
+#workshop>h1{font-size:clamp(30px,4vw,44px);margin:12px 0}
+#collections .collection-switcher{margin:12px 0 16px}
+#collections .travel-intro{padding:12px 18px}
+#collections .travel-intro h2{font-size:25px;margin:0 0 4px}
+.travel-intro .eyebrow{display:none}
+#collections .travel-intro .art{width:135px}
+.journeys .receive-journey{padding:4px 14px;justify-self:stretch;border-radius:15px}
+.journeys .receive-journey[open]{padding:14px}
+.route-card .route-title strong{max-width:100%;overflow-wrap:anywhere}
+.route-card .route-preview{gap:0}
+.route-card .route-preview-stop{position:relative;padding:14px 18px 10px 72px;background:#fff2cd;border-radius:18px}
+.route-card .route-preview-stop:last-child:not(:only-child){background:#ede7ff}
+.stop-marker{position:absolute;left:16px;top:50%;transform:translateY(-50%) rotate(-8deg);width:42px;height:42px;display:grid;place-items:center;border:2px solid #252333;border-radius:50%;color:#252333;font-weight:800;background:#ffda71;box-shadow:2px 3px #252333}
+.route-preview-stop:last-child:not(:only-child) .stop-marker{background:#c4b0fa}
+.route-card .route-preview-arrow{width:clamp(48px,9vw,110px);border-top:3px dashed #52816a;position:relative}
+.route-preview-arrow:after{content:'';position:absolute;right:4px;top:-7px;width:9px;height:9px;border:solid #28583c;border-width:3px 3px 0 0;transform:rotate(45deg)}
+.route-history .route-stops,.homecoming-story{gap:20px}
+.route-history .route-stops li,.homecoming-story li{position:relative;overflow-wrap:anywhere;border:0;background:#e4f2e8}
+.route-history .route-stops li:nth-child(3n+1),.homecoming-story li:nth-child(3n+1){background:#fff2cd}
+.route-history .route-stops li:nth-child(3n),.homecoming-story li:nth-child(3n){background:#dff1f6}
+.route-history .route-stops li:last-child,.homecoming-story li:last-child{background:#ede7ff}
+.homecoming-story .homecoming-number{background:white;border:2px solid #252333;box-shadow:1px 2px #252333;color:#252333}
+#homecoming .homecoming-reveal{padding:clamp(16px,3vw,34px);grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
+#homecoming .homecoming-section{margin:10px 0}
+#homecoming .homecoming-ending{padding:clamp(18px,3vw,32px);background:#fff2cd;border:0}
+.homecoming-ending h2{margin-top:12px}
+#homecoming .homecoming-story .quiet{min-height:44px}
+.opening-letter{position:relative;width:132px;aspect-ratio:1.55;background:#a991e3;border:3px solid #252333;border-radius:9px;transform:rotate(-9deg);margin:54px 26px 14px;isolation:isolate}
+.opening-letter:before,.opening-letter:after{content:'';position:absolute;inset:0;background:#d5c5ff;clip-path:polygon(0 0,50% 60%,100% 0,100% 100%,0 100%);border-radius:5px}
+.opening-letter:before{z-index:-1;background:#b99eef;clip-path:polygon(0 0,50% 89%,100% 0);transform-origin:top;transform:scaleY(-1)}
+.opening-letter span{display:grid;place-items:center;background:#fffdf6;color:#f35c3e;border:2px solid #252333;border-radius:6px;position:absolute;inset:6% 7% 2%;font-size:34px;transform:translateY(-50%)}
+@media(prefers-reduced-motion:no-preference){
+  .opening-letter:before{animation:unfold .42s ease-out both}
+  .opening-letter span{animation:letter-rise .48s .32s ease-out both}
+  .homecoming-story li{animation:arrive .36s ease-out both;animation-delay:calc(.28s + var(--order)*.09s)}
+  .collection-tab,.route-preview-stop{transition:background-color .18s ease}
+  @keyframes unfold{from{transform:scaleY(1);z-index:3}50%{transform:scaleY(0);z-index:3}to{transform:scaleY(-1);z-index:-1}}
+  @keyframes letter-rise{from{transform:translateY(0)}}
+  @keyframes arrive{from{opacity:0;transform:translateY(10px)}}
+}
+:is(#workshop,#homecoming,#detail,#create,#homecoming-banner) :focus-visible{outline:3px solid #5d49bd;outline-offset:3px}
+@media(max-width:620px){
+  #homecoming-banner:not([hidden]){display:grid;grid-template-columns:46px 1fr;padding:12px;gap:6px 12px}
+  #homecoming-banner .homecoming-art{width:46px}
+  #homecoming-banner button{grid-column:2;justify-self:start;padding:8px 14px;font-size:14px}
+  #collections .collection-switcher{gap:2px;padding:3px;margin:8px 0 12px}
+  #workshop>h1{margin:4px 0}
+  #collections .travel-intro{padding:12px 14px}
+  #collections .travel-intro h2{font-size:21px}
+  #collections .travel-intro p{font-size:14px}
+  .journeys{gap:10px}
+  .route-card .route-title{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start}
+  .route-card .route-preview-arrow{height:26px;width:0;transform:none;border:0;border-left:3px dashed #52816a}
+  .route-preview-arrow:after{top:auto;bottom:3px;right:-5px;transform:rotate(135deg)}
+  .route-history .route-stops,.homecoming-story{grid-template-columns:minmax(0,1fr)}
+  .route-history .route-stops li+li:before,.homecoming-story li+li:before{content:'';position:absolute;top:-20px;left:32px;height:20px;border-left:3px dotted #52816a}
+  #homecoming .homecoming-reveal{grid-template-columns:minmax(0,1fr);gap:0}
+  .opening-letter{grid-row:1;justify-self:center;zoom:.62}
+}
+#workshop{padding-top:10px}
+#detail .lineage summary{padding:14px 0;font-weight:750;font-size:20px}
+#detail .detail-layout>div{min-width:0;overflow-wrap:anywhere}
+#cover-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+#cover-picker label{position:relative;display:grid;align-content:start;gap:6px;text-align:center;cursor:pointer;border:2px solid transparent;border-radius:14px;padding:4px 4px 8px;background:#f6f5f0;font-size:13px;overflow-wrap:anywhere}
+#cover-picker img{width:100%;height:auto;aspect-ratio:2/1;border-radius:9px;object-fit:cover}
+#cover-picker input{position:absolute;left:6px;top:6px;width:16px;height:16px;margin:0;accent-color:#20573e}
+#cover-picker label:has(:checked){background:#e0efe6;border-color:#20573e}
+#cover-picker label:focus-within{outline:3px solid #5d49bd;outline-offset:2px}
+@media(max-width:620px){
+  #detail .detail-layout{padding:14px}
+  #detail .detail-layout>.art{max-height:122px;object-fit:contain;margin-bottom:14px}
+  #detail .detail-layout h3{margin:16px 0 6px}
+  #detail .detail-layout h1{font-size:32px}
+  #cover-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.cover-field{margin:12px 0 0;border-top:1px solid var(--line)}
+.cover-field summary{min-height:46px;padding:12px 0;color:#194d3c;font-weight:750}
+.cover-field summary span{display:inline-block;background:#e4f2e8;padding:4px 10px;border-radius:18px;margin-left:4px;font-size:13px}
+.cover-field fieldset{min-width:0}
+.sheet .cover-field{justify-self:stretch}
+.cover-field fieldset{position:static;width:100%;padding:0;box-shadow:none}
+.cover-field legend{float:none}
+.homecoming-story li{display:flex;flex-direction:column;align-items:flex-start}
+.homecoming-story li .quiet{margin-top:auto}
+.return-to-story:before{content:'←' / '';margin-right:6px}

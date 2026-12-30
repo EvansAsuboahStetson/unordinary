@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 class Category(StrEnum):
@@ -33,7 +33,12 @@ class Suitability(BaseModel):
             raise ValueError('Describe how to adapt the activity for seated play')
         return self
 
+Cover = Literal['auto', 'cup-kingdom', 'future-postcard', 'color-safari',
+                'memory-minute', 'paper-city', 'sound-map', 'story-circle', 'secret-signal']
+
+
 class Submission(BaseModel):
+    cover: Cover = 'auto'
     model_config = ConfigDict(extra='forbid')
     title: Title
     description: Description

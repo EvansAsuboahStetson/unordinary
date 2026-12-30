@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from . import origin, travel
-from .domain import AgeBand, Category, Material, Mood, Remix, Setting, Submission
+from .domain import Cover, AgeBand, Category, Material, Mood, Remix, Setting, Submission
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS creation_draft (
@@ -27,6 +27,7 @@ Focus = Literal['rules','materials','objective','setting','difficulty','story']
 
 
 class Fields(BaseModel):
+    cover: Cover = 'auto'
     model_config = ConfigDict(extra='forbid')
     title: str = Field('', max_length=80)
     description: str = Field('', max_length=400)

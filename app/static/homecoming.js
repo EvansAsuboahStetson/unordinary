@@ -57,8 +57,11 @@ export function homecomingController({request,node,button,art,show,current,detai
       const unread=await request(api+'?unread=true');
       if(epoch!==bannerEpoch||seq!==current())return;
       if(unread.length){
-        banner.append(invite(unread[0]));
-        if(unread.length>1)banner.append(button('See more Homecomings',workshop,'quiet'));
+        const item=unread[0],copy=node('div');
+        copy.append(node('strong',heading(item)),node('p',numberLine(item)));
+        const reveal=button('See what it became',()=>open(item.id),'primary');
+        reveal.setAttribute('aria-label','See what it became: '+item.title+' — '+milestoneLabel(item));
+        banner.append(decoration(),copy,reveal);
         banner.hidden=false;
       }
     }catch{
@@ -144,20 +147,25 @@ export function homecomingController({request,node,button,art,show,current,detai
     try{item=await request(path(id));}
     catch(error){if(seq===current())page.replaceChildren(node('p',error.message),button('Back to Homecomings',workshop));return;}
     if(seq!==current())return;
+    const view=activity=>detail(activity,{label:'Homecoming',back:()=>open(id)});
     const hero=node('section',undefined,'homecoming-reveal');
     hero.dataset.kind=tone(item);
     const heroCopy=node('div',undefined,'homecoming-reveal-copy');
     const title=node('h1',item.title);title.tabIndex=-1;
-    heroCopy.append(node('p',stamp(item),'eyebrow'),title,node('p',heading(item),'homecoming-celebration-title'),node('p',numberLine(item)),node('p',contextLine(item),'homecoming-muted'));
-    hero.append(heroCopy,decoration());
+    heroCopy.append(node('p',stamp(item),'eyebrow'),title,node('p',numberLine(item)));
+    const letter=node('div',undefined,'opening-letter');
+    letter.setAttribute('aria-hidden','true');
+    letter.append(node('span','♥'));
+    hero.append(heroCopy,letter);
     const route=node('ol',undefined,'homecoming-story');
     route.setAttribute('aria-label','Approved journey in order');
     function appendStops(stops){
       for(const stop of stops){
         const cell=node('li');
+        cell.style.setProperty('--order',Math.min(stop.position,5));
         cell.append(node('span',String(stop.position+1),'homecoming-number'),node('p',stop.position===0?'Your original':stop.position===item.reinventions?'At this milestone':'A new variation','eyebrow'),node('h3',stop.title));
         if(stop.change)cell.append(node('p',stop.change));
-        const openActivity=button('Open activity',()=>detail(stop.id),'quiet');
+        const openActivity=button('Open activity',()=>view(stop.id),'quiet');
         openActivity.setAttribute('aria-label','Open activity: '+stop.title);
         cell.append(openActivity);route.append(cell);
       }
@@ -174,8 +182,8 @@ export function homecomingController({request,node,button,art,show,current,detai
       },'quiet');story.append(more);
     }
     const ending=node('section',undefined,'homecoming-ending');
-    ending.append(node('h2','Make a new memory with it.'),node('p',item.tried_final?'You have logged a completed play session for this experience.':'Try the evolved activity offline, and record a play session when you are done.'));
-    ending.append(button('Try the evolved experience',()=>detail(item.final.id),'primary'));
+    ending.append(node('p',heading(item),'homecoming-celebration-title'),node('p',contextLine(item)),node('h2','Make a new memory with it.'),node('p',item.tried_final?'You have logged a completed play session for this experience.':'Try the evolved activity offline, and record a play session when you are done.'));
+    ending.append(button('Try the evolved experience',()=>view(item.final.id),'primary'));
     const status=node('p');status.setAttribute('role','status');
     let saved=item.saved;
     const save=button(saved?'Remove keepsake':'Save private keepsake',async()=>{
@@ -186,14 +194,21 @@ export function homecomingController({request,node,button,art,show,current,detai
       }catch(error){status.textContent=error.message;}
     });
     ending.append(save,node('p','Your keepsake links to approved versions. If an activity is withdrawn, its story is no longer available.','homecoming-muted'),status);
-    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,ending,story,comparison(item));
+    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,story,comparison(item),ending);
     title.focus({preventScroll:true});
     if(item.unread){
       const notice=node('p');notice.setAttribute('role','status');heroCopy.append(notice);
       async function acknowledge(){
-        try{await request(path(id)+'/seen');if(seq===current())notice.replaceChildren();}
+        try{
+          await request(path(id)+'/seen','POST');
+          if(seq===current()){
+            notice.remove();
+            banner.hidden=true;
+            banner.replaceChildren();
+          }
+        }
         catch(error){
-          if(seq===current())notice.replaceChildren(node('span','Could not mark this Homecoming as read. '),button('Retry acknowledgement',acknowledge,'quiet'));
+          if(seq===current())notice.replaceChildren(node('span','Could not mark this Homecoming as read. '),button('Try again',acknowledge,'quiet'));
         }
       }
       await acknowledge();

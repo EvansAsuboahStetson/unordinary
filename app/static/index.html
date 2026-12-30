@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><link rel="stylesheet" href="/static/creation.css"><link rel="stylesheet" href="/static/travel.css"><link rel="stylesheet" href="/static/homecoming.css"><link rel="stylesheet" href="/static/living-ui.css"><script src="/static/app.js" type="module"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><link rel="stylesheet" href="/static/creation.css"><link rel="stylesheet" href="/static/travel.css"><link rel="stylesheet" href="/static/homecoming.css"><link rel="stylesheet" href="/static/living-ui.css"><link rel="stylesheet" href="/static/journal.css"><script src="/static/app.js" type="module"></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="/" aria-label="Unordinary home"><svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="#fa613d" stroke-width="8" d="M20 0v40M0 20h40M6 6l28 28M6 34L34 6"/></svg>unordinary</a>
 <nav aria-label="Main navigation">
 <button data-page="discover" aria-current="page"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2 6-6 2 2-6z"/></svg>Discover</button>
@@ -139,6 +139,10 @@
             <label><input type="radio" name="category" value="tradition" ><img src="/static/art/memory-minute.svg" alt="">Tradition</label>
           </div>
         </fieldset>
+        <details class="cover-field">
+          <summary>Cover illustration <span id="cover-name"></span></summary>
+          <fieldset><legend>Choose a cover</legend><div id="cover-picker"></div></fieldset>
+        </details>
       </section>
       <section class="sheet">
         <h2><span>2</span>The setup</h2>

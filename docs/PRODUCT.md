@@ -38,7 +38,7 @@ A household can invite another adult on this installation to try an approved cre
 
 ## Homecoming
 
-After an approved handoff the current contributor can end the journey and send it back to its creator, or it returns at the existing cap. The creator receives an in-app reveal, sees the ordered approved variations and compares the original and final activity. A private keepsake links to the current visible story. See [Homecoming](HOMECOMING.md). No private participant identity, journal, video, push or public sharing is added.
+The original return command and fixed journey limit have been retired. Approved milestones create private celebrations while travel continues. The creator receives an in-app reveal, sees the ordered approved variations and compares the original and the activity at that milestone. A private keepsake links to the current visible story. See [Homecoming](HOMECOMING.md). No private participant identity, journal, video, push or public sharing is added.
 
 ## Living Experiences
 
@@ -47,3 +47,7 @@ Homecoming is a recurring celebration rather than a return command. Approved rou
 ## Living Experience UI (Phase 5.8)
 
 [Living UI refinement](LIVING_UI.md) makes journeys and private celebrations easier to find, compare and revisit. Collection sections separate active journeys, Homecomings, the household library and ideas. Milestone receipts remain private and journeys continue unchanged. The visual identity and Discover remain intact.
+
+## Household journal (Phase 5.9)
+
+[Household journal](JOURNAL_UI.md) introduces a compact unread notice, an illustrated milestone story before keepsake actions, and contextual return links. Creators can select a local illustration or use the automatic category cover. Activity instructions and safety appear before supporting information.

@@ -269,15 +269,18 @@ DRAFTS = '/api/household/drafts'
 
 def test_private_draft_lifecycle(client):
     path = DRAFTS+'/'+str(uuid.uuid4())
-    text = {'version':0, 'step':0, 'fields':{'title':'Unfinished private idea'}}
+    text = {'version':0, 'step':0, 'fields':{'title':'Unfinished private idea','cover':'future-postcard'}}
     assert client.put(path,json=text).status_code == 401
     admin_login(client)
     provision(client,'writer-one')
     provision(client,'writer-two')
     login(client,'writer-one')
+    assert client.put(path,json=text|{'fields':{'cover':'../invalid'}}).status_code==422
+    assert client.post('/api/experiences',json=DATA|{'cover':'unknown'}).status_code==422
     assert client.put(path,json=text|{'video':'not allowed'}).status_code == 422
     assert client.put(path,json=text,headers={'X-Household-Context':'other'}).status_code == 409
     assert client.put(path,json=text).json() == {'version':1}
+    assert client.get(DRAFTS).json()[0]['fields']['cover']=='future-postcard'
     assert client.put(path,json=text).status_code == 409
     assert client.post(path+'/submit',json={'version':1}).status_code == 422
     assert 'Unfinished private idea' not in client.get('/api/experiences').text

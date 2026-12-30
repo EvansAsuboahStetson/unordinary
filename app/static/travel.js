@@ -65,7 +65,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     input.autocomplete='off';input.spellcheck=false;input.maxLength=80;
     label.append(input);
     const preview=node('div'),controls=node('div');
-    box.append(node('summary','Receive an experience'),label,controls,preview);
+    box.append(node('summary','Receive an experience'),node('p','Enter the code another household shared with you. You can preview the activity before deciding whether to join.'),label,controls,preview);
     input.oninput=()=>preview.replaceChildren();
     action('Preview invitation',controls,async()=>{
       const code=input.value.trim();
@@ -102,12 +102,15 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     const preview=node('div',undefined,'route-preview');
     function previewStop(stop,label){
       const cell=node('div',undefined,'route-preview-stop');
+      const marker=node('span',label==='Where it began'?'✦':String(item.reinventions),'stop-marker');
+      marker.setAttribute('aria-hidden','true');
+      cell.append(marker);
       cell.append(node('small',label),button(stop.title,()=>detail(stop.id),'quiet'));
       return cell;
     }
     preview.append(previewStop(item.stops[0],'Where it began'));
     if(item.reinventions){
-      const arrow=node('span','→','route-preview-arrow');arrow.setAttribute('aria-hidden','true');
+      const arrow=node('span','','route-preview-arrow');arrow.setAttribute('aria-hidden','true');
       preview.append(arrow,previewStop(tip,'Latest variation'));
     }
     card.append(title,preview);
@@ -165,6 +168,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     };
     if (['ready','invited'].includes(item.state)) {
       const replace=item.state==='invited';
+      if(replace)area.append(node('p','Waiting for another household to accept. Share your code privately with one adult. Lost it? Replacing it cancels the old code.'));
       action(replace?'Replace code':'Pass it onward',area,async()=>{
         if (replace && !confirm('Replace the existing invitation? Its code will stop working.')) return;
         const result=await change('pass');
@@ -193,7 +197,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     }
     if (['play','reinvent','draft','expired'].includes(item.state)) {
       action('Release my turn',area,async()=>{
-        if(confirm('Release the turn to its previous custodian? Any unfinished writing remains in your private drafts.')) await reload('release');
+        if(confirm('Give the previous household another chance to pass this on? Any unfinished writing remains in your private drafts.')) await reload('release');
       },'quiet');
     }
     if(item.deadline && item.state!=='submitted'){
@@ -216,7 +220,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     const panel=node('section',undefined,'journeys');
     const intro=node('div',undefined,'travel-intro'),copy=node('div');
     copy.append(node('p','HOUSEHOLD JOURNEYS','eyebrow'),node('h2','Traveling experiences'),
-      node('p','Send an idea into the world and see where it goes. A Homecoming celebrates its story without ending its journey.'));
+      node('p','Each Homecoming celebrates a milestone. Your idea can keep traveling.'));
     const image=art({id:'sound-map'});
     intro.append(copy,image);
     panel.append(intro);
@@ -230,7 +234,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         const items=await request(api);
         if(!panel.isConnected||panel.closest('[hidden]'))return;
         list.replaceChildren(...items.map(timeline));
-        if(!items.length)list.append(node('p','No journeys yet. Receive an experience above or start a journey from one of your approved ideas.','empty'));
+        if(!items.length)list.append(node('p','No journeys yet. Choose an approved idea to invite another household.','empty'),button('Find my approved ideas',openIdeas,'secondary'));
       }catch(error){
         if(panel.isConnected&&!panel.closest('[hidden]'))list.replaceChildren(node('p',error.message),button('Retry journeys',load));
       }
