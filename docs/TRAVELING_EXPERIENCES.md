@@ -33,3 +33,7 @@ Final local run passed 143 Python tests including the browser walkthrough and th
 ## Phase 5 follow-up
 
 [Homecoming](HOMECOMING.md) supersedes the original no-Homecoming scope above: a visible journey can return once it has an approved handoff, and returns automatically at its existing cap. Completion is terminal and clears unused invitations. The reveal is creator-only; other participants see a returned state.
+
+## Phase 5.7 — Living Experiences
+
+[Living Experiences](LIVING_EXPERIENCES.md) replaces the terminal Homecoming, 12-reinvention cap and original handoff lifecycle. Milestones are independent, steward and receiver are separate, and expired handoffs can be recovered. The current journey remains linear; branching is deferred.

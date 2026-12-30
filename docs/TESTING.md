@@ -68,3 +68,7 @@ New worker protocol tests cover valid FFmpeg normalization, invalid input, malfo
 ## Homecoming (Phase 5)
 
 Household tests exercise the three-household return, creator-only access, terminal state, unused invitation revocation, concurrent return/accept, automatic cap, unread state, private keepsake, final activity play and hidden ancestor. The existing travel browser journey extends into a creator-side Homecoming reveal, comparison and journal at narrow and desktop widths. CI also checks the new Homecoming, creation and travel JavaScript modules. Confirm execution results on the proposed revision; no production or real-family clearance follows from simulated tests.
+
+## Living Experiences (Phase 5.7)
+
+The updated household suite replaces terminal-return assumptions with recurring milestone and continued-travel assertions, tests old-receipt migration, anniversary idempotence and leap-day behavior, private draft detachment, expiry, renewal, pending review protection, invitation reassignment and pagination beyond the former cap. The long-chain test uses synthetic approved fixture history and a real guided approval for the 25th reinvention. The browser test expects the first inspiration notice while the next invitation remains open. Full CI and independent review are still release gates.

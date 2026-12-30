@@ -133,6 +133,6 @@ Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tes
 
 See [product scope](docs/PRODUCT.md), [architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [test plan](docs/TESTING.md). `AGENTS.md` provides implementation rules for future agents.
 
-## Homecoming (Phase 5)
+## Living Experiences (Phase 5.7)
 
-After another household's reinvention is approved, the current contributor can use Return to the creator in My collection. An unused invitation is cancelled and the journey is complete; the existing 12-reinvention limit also triggers a return. The original creator sees a private notice in Discover and can reopen the journey from Homecomings in My collection, compare the current approved original and evolved instructions, save a private keepsake and try the final activity. No public household names, private clips, or shared journal notes. The receipt does not archive withdrawn text. See [Homecoming](docs/HOMECOMING.md).
+Approved traveling reinventions celebrate milestones without ending travel. The creator receives private notifications at 1, 3, 10, 25 and subsequent multiples of 25 reinventions, with request-driven anniversaries after meaningful progress. Each keepsake references the approved version at its own milestone. Pass along unchanged, release a turn, extend once, or recover an expired handoff; unfinished writing is preserved privately and moderation remains protected. Earlier terminal receipts migrate into historical keepsakes. No public identity, private clip or journal data is shared. Back up the local database before updating; downgrading to the older binary after migration is unsupported. See [Living Experiences](docs/LIVING_EXPERIENCES.md).

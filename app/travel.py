@@ -1,11 +1,11 @@
-"""Consent-based handoffs between adult households on this installation."""
+"""Consent-based, renewable handoffs between adult households on one installation."""
 import hashlib
 import json
 import secrets
 import time
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import origin, ownership, homecoming
@@ -33,8 +33,40 @@ CREATE TABLE IF NOT EXISTS journey_draft (
  UNIQUE(household_id,draft_id),
  FOREIGN KEY(household_id,draft_id) REFERENCES creation_draft(household_id,id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS journey_handoff (
+ journey_id TEXT PRIMARY KEY REFERENCES journey(id) ON DELETE CASCADE,
+ steward TEXT NOT NULL REFERENCES household(id),
+ started_at INTEGER NOT NULL,
+ legacy_start INTEGER NOT NULL DEFAULT 0 CHECK(legacy_start IN (0,1)),
+ deadline INTEGER NOT NULL,
+ renewed INTEGER NOT NULL DEFAULT 0 CHECK(renewed IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS journey_steward ON journey_handoff(steward,journey_id);
+CREATE TABLE IF NOT EXISTS journey_courier (
+ journey_id TEXT NOT NULL REFERENCES journey(id) ON DELETE CASCADE,
+ household_id TEXT NOT NULL REFERENCES household(id),
+ PRIMARY KEY(journey_id,household_id)
+);
+CREATE INDEX IF NOT EXISTS journey_courier_actor ON journey_courier(household_id,journey_id);
 """
-LIMIT=12
+TURN_SECONDS=14*86400
+INVITE_SECONDS=7*86400
+PAGE_SIZE=25
+
+
+def now():
+    return int(time.time())
+
+
+def initialize(c):
+    # Existing journeys have no recorded start or acceptance time. Start tracking
+    # now, giving all existing receivers a full grace period, without fake dates.
+    stamp=now()
+    c.execute("""INSERT OR IGNORE INTO journey_handoff
+        (journey_id,steward,started_at,legacy_start,deadline)
+        SELECT j.id,s.household_id,?,1,? FROM journey j
+        JOIN journey_stop s ON s.journey_id=j.id AND s.experience_id=j.tip""",
+              (stamp,stamp+TURN_SECONDS))
 
 
 class Invitation(BaseModel):
@@ -47,15 +79,22 @@ class Action(BaseModel):
     revision: int=Field(strict=True,ge=0,le=2**53-1)
 
 
+PARTICIPATING = """(j.receiver=? OR h.steward=? OR j.id IN
+ (SELECT journey_id FROM journey_stop WHERE household_id=?) OR j.id IN
+ (SELECT journey_id FROM journey_courier WHERE household_id=?))"""
+JOIN = " FROM journey j JOIN journey_handoff h ON h.journey_id=j.id "
+SELECT = """SELECT j.*,h.steward,h.started_at,h.legacy_start,h.deadline,h.renewed,
+ (SELECT household_id FROM journey_stop WHERE journey_id=j.id AND position=0) AS creator"""
+
+
 def require_room(c,actor):
-    count=c.execute("""SELECT count(*) FROM journey WHERE receiver=? OR id IN
-        (SELECT journey_id FROM journey_stop WHERE household_id=?)""",(actor,actor)).fetchone()[0]
+    count=c.execute("SELECT count(*)"+JOIN+"WHERE "+PARTICIPATING,(actor,)*4).fetchone()[0]
     if count>=20:
         raise HTTPException(429,'Your household has reached the 20 journey pilot limit.')
 
 
 def route(c,key):
-    return c.execute('SELECT * FROM journey WHERE id=?',(str(key),)).fetchone()
+    return c.execute(SELECT+JOIN+'WHERE j.id=?',(str(key),)).fetchone()
 
 
 def unavailable():
@@ -67,38 +106,50 @@ def verify(c,row):
         unavailable()
 
 
+def set_steward(c,key,actor):
+    c.execute('UPDATE journey_handoff SET steward=?,deadline=?,renewed=0 WHERE journey_id=?',
+              (actor,now()+TURN_SECONDS,key))
+
+
 def issue(c,key):
     code=secrets.token_urlsafe(18)
+    deadline=c.execute('SELECT deadline FROM journey_handoff WHERE journey_id=?',(key,)).fetchone()[0]
+    expires=min(now()+INVITE_SECONDS,deadline)
     c.execute('UPDATE journey SET digest=?,expires=?,revision=revision+1 WHERE id=?',
-              (hashlib.sha256(code.encode()).hexdigest(),int(time.time())+604800,key))
+              (hashlib.sha256(code.encode()).hexdigest(),expires,key))
+    # Issuing another code does not reset stewardship indefinitely.
     return {'code':code}
 
 
 def invite(c,code,actor):
-    row=c.execute('SELECT * FROM journey WHERE digest=? AND expires>?',
-                  (hashlib.sha256(code.strip().encode()).hexdigest(),int(time.time()))).fetchone()
+    row=c.execute(SELECT+JOIN+'WHERE j.digest=? AND j.expires>? AND h.deadline>?',
+                  (hashlib.sha256(code.strip().encode()).hexdigest(),now(),now())).fetchone()
     verify(c,row)
-    if homecoming.completed(c,row['id']):unavailable()
-    if row['receiver'] or c.execute('SELECT 1 FROM journey_stop WHERE journey_id=? AND household_id=?',
-                                    (row['id'],actor)).fetchone():
+    if row['receiver'] or row['steward']==actor or c.execute(
+        """SELECT 1 FROM journey_stop WHERE journey_id=? AND household_id=?
+           UNION ALL SELECT 1 FROM journey_courier WHERE journey_id=? AND household_id=?""",
+        (row['id'],actor,row['id'],actor)).fetchone():
         unavailable()
     return row
 
 
 def turns(c,actor):
     rows=c.execute('''SELECT j.id,j.tip,d.draft_id FROM journey j
+                      JOIN journey_handoff h ON h.journey_id=j.id
                       JOIN visible_experience e ON e.id=j.tip
                       LEFT JOIN journey_draft d ON j.id=d.journey_id
-                      WHERE j.receiver=? AND j.pending IS NULL''',(actor,)).fetchall()
+                      WHERE j.receiver=? AND j.pending IS NULL AND h.deadline>?''',(actor,now())).fetchall()
     return [dict(id=r['id'],parent=r['tip'],draft=bool(r['draft_id']),
                  played=played(c,actor,r['tip'])) for r in rows]
 
 
 def check_turn(c,key,actor,parent):
     row=route(c,key)
-    if not row or row['receiver']!=actor or row['pending'] or row['tip']!=parent or homecoming.completed(c,key):
+    if not row or row['receiver']!=actor or row['pending'] or row['tip']!=parent:
         unavailable()
     verify(c,row)
+    if row['deadline']<=now():
+        raise HTTPException(409,'Your turn expired. Release it or ask the creator to recover it.')
     if not played(c,actor,parent):
         raise HTTPException(409,'Log a completed play session with the original before reinventing it.')
     return row
@@ -118,6 +169,22 @@ def link(c,key,actor,draft_id,parent):
         c.execute('INSERT INTO journey_draft VALUES(?,?,?)',(key,actor,draft_id))
 
 
+def detach_draft(c,key):
+    """Preserve writing, fence stale tabs, remove only the journey association."""
+    row=c.execute('''SELECT d.* FROM journey_draft l JOIN creation_draft d
+                      ON d.household_id=l.household_id AND d.id=l.draft_id
+                      WHERE l.journey_id=?''',(key,)).fetchone()
+    if row:
+        draft=json.loads(row['payload'])
+        version=row['version']+1
+        draft.update(journey_id=None,version=version,step=min(draft['step'],3))
+        c.execute('''UPDATE creation_draft SET version=?,payload=?,updated=CURRENT_TIMESTAMP
+                     WHERE household_id=? AND id=?''',
+                  (version,json.dumps(draft,separators=(',',':')),row['household_id'],row['id']))
+        c.execute('DELETE FROM draft_trial WHERE household_id=? AND id=?',(row['household_id'],row['id']))
+    c.execute('DELETE FROM journey_draft WHERE journey_id=?',(key,))
+
+
 def submitted(c,key,actor,draft_id,result):
     check_turn(c,key,actor,result['parent_id'])
     if not c.execute('SELECT 1 FROM journey_draft WHERE journey_id=? AND household_id=? AND draft_id=?',
@@ -128,7 +195,7 @@ def submitted(c,key,actor,draft_id,result):
 
 def decision(c,item,action):
     if action=='unpublish':
-        # Invalidate outstanding invites even when the withdrawn activity is an ancestor.
+        # Preserve the existing recursive visibility barrier.
         c.execute('''WITH RECURSIVE branch(id) AS (
                        SELECT ? UNION SELECT e.id FROM experience e JOIN branch b ON e.parent_id=b.id
                      ) UPDATE journey SET digest=NULL,expires=NULL,revision=revision+1
@@ -138,18 +205,33 @@ def decision(c,item,action):
         return
     if action=='reject':
         c.execute('UPDATE journey SET pending=NULL,revision=revision+1 WHERE id=?',(row['id'],))
+        c.execute('UPDATE journey_handoff SET deadline=?,renewed=0 WHERE journey_id=?',
+                  (now()+TURN_SECONDS,row['id']))
     if action!='approve':
         return
     actor=row['receiver']
     if not actor or not ownership.owns(c,actor,item['id']) or item['parent_id']!=row['tip']:
         unavailable()
-    number=c.execute('SELECT count(*) FROM journey_stop WHERE journey_id=?',(row['id'],)).fetchone()[0]
-    if number>LIMIT:
-        raise HTTPException(409,'Journey complete.')
+    # The stop and its milestone are committed in the same moderation transaction.
+    number=c.execute('SELECT max(position)+1 FROM journey_stop WHERE journey_id=?',(row['id'],)).fetchone()[0]
     c.execute('INSERT INTO journey_stop VALUES(?,?,?,?)',(row['id'],number,item['id'],actor))
     c.execute('UPDATE journey SET tip=?,receiver=NULL,pending=NULL,revision=revision+1 WHERE id=?',
               (item['id'],row['id']))
-    if number==LIMIT:homecoming.record(c,row['id'])
+    set_steward(c,row['id'],actor)
+    homecoming.approved(c,row['id'],number,item['id'])
+
+
+def stops_page(c,key,start,limit=PAGE_SIZE):
+    rows=c.execute("""SELECT s.position,s.experience_id,e.payload,e.change_note FROM journey_stop s
+                      JOIN visible_experience e ON e.id=s.experience_id
+                      WHERE s.journey_id=? AND s.position>=? ORDER BY s.position LIMIT ?""",(key,start,limit))
+    return [dict(position=r[0],id=r[1],title=json.loads(r[2])['title'],change=r[3] if r[0] else None)
+            for r in rows]
+
+
+def recoverable(row,actor):
+    return (actor in (row['creator'],row['steward']) and not row['pending'] and
+            (row['deadline']<=now() or (not row['receiver'] and row['digest'] and row['expires']<=now())))
 
 
 def summary(c,row,actor):
@@ -157,24 +239,28 @@ def summary(c,row,actor):
     result={'id':key,'revision':row['revision'],'stops':[],'state':'unavailable'}
     if not origin.visible(c,row['tip']):
         return result
-    stops=c.execute("""SELECT s.experience_id,e.payload,e.change_note FROM journey_stop s
-                      JOIN visible_experience e ON e.id=s.experience_id
-                      WHERE s.journey_id=? ORDER BY s.position""",(key,))
-    result['stops']=[{'id':r[0],'title':json.loads(r[1])['title'],'change':r[2] if i else None}
-                     for i,r in enumerate(stops)]
+    count=c.execute('SELECT count(*) FROM journey_stop WHERE journey_id=?',(key,)).fetchone()[0]
+    # Compact list: original and last 24 stops, with explicit gap and page endpoint.
+    start=max(1,count-(PAGE_SIZE-1))
+    stops=stops_page(c,key,0,1)+stops_page(c,key,start,PAGE_SIZE-1)
     state='waiting'
-    if homecoming.completed(c,key) or len(result['stops'])>LIMIT:
-        state='complete'
-    elif row['receiver']==actor:
+    expired=row['deadline']<=now()
+    if row['receiver']==actor:
         if row['pending']:
             state='submitted'
+        elif expired:
+            state='expired'
         elif c.execute('SELECT 1 FROM journey_draft WHERE journey_id=?',(key,)).fetchone():
             state='draft'
         else:
             state='reinvent' if played(c,actor,row['tip']) else 'play'
-    elif not row['receiver'] and ownership.owns(c,actor,row['tip']):
-        state='invited' if row['digest'] and row['expires']>time.time() else 'ready'
-    return result|{'state':state,'can_return':state in ('ready','invited') and len(result['stops'])>=2}
+    elif not row['receiver'] and row['steward']==actor:
+        state='expired-steward' if expired else 'invited' if row['digest'] and row['expires']>now() else 'ready'
+    return result|{'state':state,'stops':stops,'reinventions':count-1,'households':count,
+        'has_earlier_stops':start>1,'deadline':row['deadline'] if row['receiver']==actor or
+         (not row['receiver'] and row['steward']==actor) else None,
+        'can_renew':row['receiver']==actor and not expired and not row['pending'] and not row['renewed'],
+        'can_recover':bool(recoverable(row,actor)),'is_steward':row['steward']==actor}
 
 
 def router(store,require):
@@ -189,9 +275,18 @@ def router(store,require):
     def listing(actor=Depends(adult)):
         with store.connection() as c:
             c.execute('BEGIN')
-            rows=c.execute("""SELECT * FROM journey WHERE receiver=? OR id IN
-                (SELECT journey_id FROM journey_stop WHERE household_id=?) ORDER BY rowid DESC""",(actor,actor))
+            rows=c.execute(SELECT+JOIN+'WHERE '+PARTICIPATING+' ORDER BY j.rowid DESC',(actor,)*4)
             return [summary(c,r,actor) for r in rows]
+
+    @api.get('/{key}/stops')
+    def stops(key:UUID,offset:int=Query(0,ge=0,le=2**31-1),actor=Depends(adult)):
+        with store.connection() as c:
+            c.execute('BEGIN')
+            row=c.execute(SELECT+JOIN+'WHERE j.id=? AND '+PARTICIPATING,(str(key),)+(actor,)*4).fetchone()
+            verify(c,row)
+            page=stops_page(c,str(key),offset)
+            count=c.execute('SELECT count(*) FROM journey_stop WHERE journey_id=?',(str(key),)).fetchone()[0]
+            return {'stops':page,'next_offset':offset+len(page) if offset+len(page)<count else None}
 
     @api.post('/start/{source}',status_code=201)
     def start(source:str,actor=Depends(adult)):
@@ -205,6 +300,9 @@ def router(store,require):
             key=str(uuid4())
             c.execute('INSERT INTO journey(id,root,tip) VALUES(?,?,?)',(key,source,source))
             c.execute('INSERT INTO journey_stop VALUES(?,?,?,?)',(key,0,source,actor))
+            stamp=now()
+            c.execute('INSERT INTO journey_handoff(journey_id,steward,started_at,deadline) VALUES(?,?,?,?)',
+                      (key,actor,stamp,stamp+TURN_SECONDS))
             return {'id':key,**issue(c,key)}
 
     @api.post('/preview')
@@ -223,37 +321,55 @@ def router(store,require):
             require_room(c,actor)
             c.execute('UPDATE journey SET receiver=?,digest=NULL,expires=NULL,revision=revision+1 WHERE id=?',
                       (actor,row['id']))
+            c.execute('UPDATE journey_handoff SET deadline=?,renewed=0 WHERE journey_id=?',
+                      (now()+TURN_SECONDS,row['id']))
             return summary(c,route(c,row['id']),actor)
 
     @api.post('/{key}/{action}')
     def change(key:UUID,action:str,data:Action,actor=Depends(adult)):
         with store.connection() as c:
             c.execute('BEGIN IMMEDIATE')
+            key=str(key)
             row=route(c,key)
             verify(c,row)
-            if action=='release':
-                if row['receiver']!=actor:
-                    unavailable()
-                if row['pending'] or c.execute('SELECT 1 FROM journey_draft WHERE journey_id=?',(str(key),)).fetchone():
-                    raise HTTPException(409,'Discard the linked draft or pending submission first.')
-            elif action not in ('pass','withdraw','return') or row['receiver'] or not ownership.owns(c,actor,row['tip']):
+            if action in ('release','pass-along','renew'):
+                if row['receiver']!=actor:unavailable()
+            elif action=='recover':
+                if actor not in (row['creator'],row['steward']):unavailable()
+            elif action not in ('pass','withdraw') or row['receiver'] or row['steward']!=actor:
                 unavailable()
             if row['revision']!=data.revision:
                 raise HTTPException(409,'This journey changed. Reopen My collection.')
-            if homecoming.completed(c,str(key)):
-                raise HTTPException(409,'Journey complete.')
-            if action=='return':
-                if row['pending'] or c.execute('SELECT 1 FROM journey_draft WHERE journey_id=?',(str(key),)).fetchone():
-                    raise HTTPException(409,'Finish the current turn before returning this journey.')
-                if c.execute('SELECT count(*) FROM journey_stop WHERE journey_id=?',(str(key),)).fetchone()[0]<2:
-                    raise HTTPException(409,'An approved reinvention from another household is required before Homecoming.')
-                homecoming.record(c,str(key))
+            if row['pending']:
+                raise HTTPException(409,'This turn is protected while its submission awaits review or revision.')
+            if action=='recover':
+                if not recoverable(row,actor):
+                    raise HTTPException(409,'The current turn or invitation has not expired.')
+                detach_draft(c,key)
+                set_steward(c,key,actor)
+            elif action=='release':
+                detach_draft(c,key)
+                set_steward(c,key,row['steward'])
+            elif action=='renew':
+                if row['deadline']<=now() or row['renewed']:
+                    raise HTTPException(409,'This turn cannot be renewed.')
+                c.execute('UPDATE journey_handoff SET deadline=deadline+?,renewed=1 WHERE journey_id=?',
+                          (TURN_SECONDS,key))
+                c.execute('UPDATE journey SET revision=revision+1 WHERE id=?',(key,))
                 return {'ok':True}
-            if action=='pass':
-                if summary(c,row,actor)['state']=='complete':
-                    raise HTTPException(409,'Journey complete.')
-                return issue(c,str(key))
-            c.execute('UPDATE journey SET receiver=NULL,digest=NULL,expires=NULL,revision=revision+1 WHERE id=?',
-                      (str(key),))
+            elif action=='pass-along':
+                if row['deadline']<=now():
+                    raise HTTPException(409,'Your turn expired. Release it instead.')
+                detach_draft(c,key)
+                c.execute('INSERT INTO journey_courier VALUES(?,?)',(key,actor))
+                set_steward(c,key,actor)
+                c.execute('UPDATE journey SET receiver=NULL WHERE id=?',(key,))
+                return issue(c,key)
+            elif action=='pass':
+                if row['deadline']<=now():
+                    raise HTTPException(409,'Recover this expired handoff before issuing a code.')
+                return issue(c,key)
+            # Release, recovery and withdrawal revoke any outstanding code atomically.
+            c.execute('UPDATE journey SET receiver=NULL,digest=NULL,expires=NULL,revision=revision+1 WHERE id=?',(key,))
             return {'ok':True}
     return api

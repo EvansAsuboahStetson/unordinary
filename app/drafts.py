@@ -126,6 +126,8 @@ def router(store, require):
     def validated(c, actor, draft):
         if not draft:
             raise HTTPException(404,'Draft unavailable.')
+        if draft.journey_id:
+            travel.check_turn(c,str(draft.journey_id),actor,draft.parent_id)
         data = draft.submission()
         if draft.parent_id:
             row = origin.visible(c,draft.parent_id)

@@ -1,4 +1,7 @@
-# Phase 5 — Homecoming
+# Phase 5 — Homecoming (historical initial design)
+
+**Superseded by [Living Experiences](LIVING_EXPERIENCES.md).** The initial terminal behavior below is historical. Existing receipts migrate into private milestone keepsakes; no recipient can terminate travel in Phase 5.7.
+
 
 ## Goal
 
