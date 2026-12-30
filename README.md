@@ -132,3 +132,7 @@ Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tes
 - `docs/`: product scope, design references, architecture, test and release gates.
 
 See [product scope](docs/PRODUCT.md), [architecture](docs/ARCHITECTURE.md), [design](docs/DESIGN.md) and [test plan](docs/TESTING.md). `AGENTS.md` provides implementation rules for future agents.
+
+## Homecoming (Phase 5)
+
+After another household's reinvention is approved, the current contributor can use Return to the creator in My collection. An unused invitation is cancelled and the journey is complete; the existing 12-reinvention limit also triggers a return. The original creator sees a private notice in Discover and can reopen the journey from Homecomings in My collection, compare the current approved original and evolved instructions, save a private keepsake and try the final activity. No public household names, private clips, or shared journal notes. The receipt does not archive withdrawn text. See [Homecoming](docs/HOMECOMING.md).

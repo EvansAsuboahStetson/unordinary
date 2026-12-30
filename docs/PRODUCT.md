@@ -35,3 +35,7 @@ Guided submissions now require the adult to try the current version and confirm 
 ## Traveling experiences
 
 A household can invite another adult on this installation to try an approved creation and reinvent it. My collection tracks approved changes in order. Participants choose whether to accept and when to pass onward. Discover and ordinary remixes remain separate from this opt-in journey. See [Traveling Experiences](TRAVELING_EXPERIENCES.md) for pilot limits and verification.
+
+## Homecoming
+
+After an approved handoff the current contributor can end the journey and send it back to its creator, or it returns at the existing cap. The creator receives an in-app reveal, sees the ordered approved variations and compares the original and final activity. A private keepsake links to the current visible story. See [Homecoming](HOMECOMING.md). No private participant identity, journal, video, push or public sharing is added.

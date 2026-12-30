@@ -3,7 +3,7 @@ const api='/household/journeys';
 const states={
   ready:'Ready to pass on', invited:'Invitation open', waiting:'With another household',
   play:'Your turn to play', reinvent:'Ready to reinvent', draft:'Draft in progress',
-  submitted:'Your submission is in review', complete:'Journey complete', unavailable:'Journey unavailable'
+  submitted:'Your submission is in review', complete:'Returned to creator', unavailable:'Journey unavailable'
 };
 
 export function traveling({request,node,button,art,detail,workshop,openCreate,guide,current}) {
@@ -124,6 +124,12 @@ export function traveling({request,node,button,art,detail,workshop,openCreate,gu
       },'primary');
       if (replace) action('Withdraw invitation',area,()=>reload('withdraw'),'quiet');
     }
+    if (item.can_return) {
+      action('Return to the creator',area,async()=>{
+        if(confirm('Send this evolved experience home? This ends the journey and cancels any unused invitation.')) await reload('return');
+      });
+    }
+    if(item.state==='complete')area.append(node('p','This journey has returned. The original creator can discover its private Homecoming.'));
     if (item.state==='play') {
       area.append(node('p','Try the activity offline, then log a completed play session. Your reflection stays private.'));
       action('Open activity',area,()=>detail(tip.id),'primary');

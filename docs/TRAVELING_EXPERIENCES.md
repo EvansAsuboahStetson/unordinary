@@ -29,3 +29,7 @@ Use three test household accounts on the same installation and a separate modera
 The first suite found an outdated exact workshop expectation. The isolation test now also requires empty turns for an unrelated household. A separate regression reproduced acceptance of a title-only revision after a change request. Revisions on this route now check the saved focus against the parent again.
 
 Final local run passed 143 Python tests including the browser walkthrough and three-household API test, with one Starlette test client deprecation warning. Four JavaScript tests and syntax checks for app, creation and travel passed. Browser checks at 320 and 1200 pixels passed without page overflow. These are test accounts and simulated play reports. Independent code and security review tools were unavailable. Keep this draft unmerged pending independent review.
+
+## Phase 5 follow-up
+
+[Homecoming](HOMECOMING.md) supersedes the original no-Homecoming scope above: a visible journey can return once it has an approved handoff, and returns automatically at its existing cap. Completion is terminal and clears unused invitations. The reveal is creator-only; other participants see a returned state.
