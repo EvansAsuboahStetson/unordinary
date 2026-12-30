@@ -111,7 +111,7 @@ def test_request_changes_and_resubmit_same_id(client):
     assert current(client,id)['title']==revised['title']
     assert client.get('/api/experiences/'+id).status_code==404
     approve(client,id)
-    assert [x['action'] for x in current(client,id)['history']]==['approve','resubmit','request_changes','submit']
+    assert [x['action'] for x in current(client,id)['history']]==['approve','checks_confirmed','resubmit','request_changes','submit']
 
 def test_reject_is_hidden_and_cannot_resubmit(client):
     id=submit(client)
@@ -285,3 +285,14 @@ def test_invalid_source_tokens_rejected(client,invalid_token):
     result=decision(client,id,'approve',0,checks=CHECKS|{'relationship_checked':True,'source_token':invalid_token})
     assert result.status_code==422
     assert current(client,id)['review_status']=='pending'
+
+
+def test_change_note_screening_requires_acknowledgement(client):
+    key=submit(client,DATA|{'change_note':'Discuss traffic on the paper map.'},'cup-kingdom')
+    sign_in(client)
+    entry=current(client,key)
+    assert entry['flags']
+    checks=CHECKS|{'relationship_checked':True,'source_token':entry['origin']['source_token']}
+    assert decision(client,key,'approve',0,checks=checks).status_code==422
+    assert decision(client,key,'approve',0,checks=checks|{'flags_checked':True}).status_code==200
+    assert 'screening flags' in current(client,key)['history'][1]['reason']

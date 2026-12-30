@@ -313,12 +313,14 @@ def test_guided_reinvention_atomic_submission(client):
     fields['steps'] = 'Set the cups apart.\nRoll the ball through without disturbing either tower.'
     assert client.put(path,json=draft|{'version':1}).status_code == 200
     assert client.post(path+'/submit',json={'version':1}).status_code == 409
-    result = client.post(path+'/submit',json={'version':2})
+    assert client.post(path+'/submit',json={'version':2}).status_code == 422
+    assert client.post(path+'/trial',json={'version':2,'outcome':'worked'}).status_code == 200
+    result = client.post(path+'/submit',json={'version':3})
     assert result.status_code == 201
     assert result.json()['parent_id'] == 'cup-kingdom'
     assert result.json()['status'] == 'pending'
     assert client.get(DRAFTS).json() == []
-    assert client.post(path+'/submit',json={'version':2}).status_code == 404
+    assert client.post(path+'/submit',json={'version':3}).status_code == 404
     assert client.get('/api/experiences/'+result.json()['id']).status_code == 404
 
 
@@ -337,3 +339,47 @@ def test_guided_source_change_rolls_back_and_keeps_draft(client,clip):
     assert client.post(path+'/submit',json={'version':1}).status_code == 409
     assert client.get(DRAFTS).json()[0]['source_token'] == token
     assert client.get('/api/workshop').json()['pending'] == []
+
+
+def test_trial_is_private_versioned_and_invalidated_on_change(client):
+    admin_login(client)
+    provision(client,'trial-writer')
+    provision(client,'trial-other')
+    login(client,'trial-writer')
+    path = DRAFTS+'/'+str(uuid.uuid4())
+    fields = DATA | {'steps':'\n'.join(DATA['steps'])}
+    for key in ('minutes','min_players','max_players'):
+        fields[key] = str(fields[key])
+    draft = dict(version=0,fields=fields,step=3)
+    assert client.put(path,json=draft|{'trial':'worked'}).status_code==422
+    assert client.put(path,json=draft).status_code==200
+    report={'version':1,'outcome':'worked'}
+    login(client,'trial-other')
+    assert client.post(path+'/trial',json=report).status_code==404
+    login(client,'trial-writer')
+    assert client.post(path+'/trial',json=report|{'outcome':'needs_changes'}).status_code==200
+    assert client.post(path+'/submit',json={'version':2}).status_code==422
+    assert client.post(path+'/trial',json=report).status_code==409
+    assert client.post(path+'/trial',json=report|{'version':2}).status_code==200
+    assert client.put(path,json=draft|{'version':3,'step':2}).status_code==200
+    assert client.get(DRAFTS).json()[0]['trial']=='worked'
+    fields['safety']='Supervise everyone in a clear space.'
+    assert client.put(path,json=draft|{'version':4}).status_code==200
+    assert client.get(DRAFTS).json()[0]['trial'] is None
+    assert client.post(path+'/submit',json={'version':5}).status_code==422
+    assert client.post(path+'/trial',json=report|{'version':5}).status_code==200
+    item=client.post(path+'/submit',json={'version':6}).json()
+    key=item['id']
+    admin_login(client)
+    decision='/api/admin/submissions/'+key+'/decision'
+    assert client.post(decision,json=CHECKS|{'action':'approve','version':0}).status_code==422
+    review(client,key,'request_changes','Clarify the safety notes.')
+    login(client,'trial-writer')
+    revision={'version':1,'experience':DATA}
+    assert client.put('/api/submissions/'+key,json=revision).status_code==422
+    assert client.put('/api/submissions/'+key,json=revision|{'retested':True}).status_code==200
+    admin_login(client)
+    assert client.post(decision,json=CHECKS|{'action':'approve','version':2,'trial_checked':True}).status_code==200
+    public=client.get('/api/experiences/'+key).json()
+    assert public['id']==key
+    assert not {'trial','guided','reported_at','focus'} & public.keys()

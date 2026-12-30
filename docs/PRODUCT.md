@@ -27,3 +27,7 @@ The fifty editorial starter experiences are a proposed varied offline library, n
 ## Guided creation
 
 Signed-in households can start an original idea or reinvent a visible activity, save up to 20 private drafts, and review changes before entering the existing moderation queue. See [guided creation](GUIDED_CREATION.md). Drafts contain writing and setup choices only. Returning to a draft requires selecting any optional video again. Legacy mode and moderation revisions retain their earlier editors.
+
+## Practice round and moderation
+
+Guided submissions now require the adult to try the current version and confirm it worked. The private draft remains editable when it needs changes. A moderator reviews this report separately from safety, privacy, video, screening and reinvention relevance. See [practice and review](PLAYTEST_REVIEW.md). Existing direct submissions have no guided test report and require manual review.

@@ -115,7 +115,7 @@
     <div class="editor">
     <div id="guide" hidden>
       <div class="guide-row"><button id="idea-exit" type="button">← My ideas</button><span id="save-state" role="status"></span><button type="button" id="idea-retry" hidden>Retry save</button></div>
-      <ol id="guide-progress"><li>Idea</li><li>Setup</li><li>Play</li><li>Review</li></ol>
+      <ol id="guide-progress"><li>Idea</li><li>Setup</li><li>Play</li><li>Try it</li><li>Review</li></ol>
       <p id="guide-hint"></p>
     </div>
     <form id="submission">
@@ -164,6 +164,19 @@
         <label>Safety and supervision notes<textarea name="safety" placeholder="What should an adult check before you start?" required minlength="8" maxlength="300"></textarea></label>
         <label id="change-label" hidden>What did you change?<textarea name="change_note" minlength="8" maxlength="300"></textarea></label>
       </section>
+      <section class="sheet" id="idea-trial" hidden aria-label="Practice round">
+        <div class="trial-heading"><p class="eyebrow">PRACTICE ROUND</p><h2 id="trial-title"></h2></div>
+        <div id="trial-plan"></div>
+        <div class="trial-safety"><strong>Before you start</strong><p id="trial-safety"></p><p>Check the space and supervise play. Stop if anything feels unsafe.</p></div>
+        <div class="trial-response">
+          <h3>How did it go?</h3>
+          <p>As the adult, report only what you tried. The moderator sees your confirmation. No photos or names needed.</p>
+          <p id="trial-result" role="status"></p>
+          <button type="button" id="trial-worked" class="primary">I tried this version and it worked</button>
+          <button type="button" id="trial-change">It needs changes</button>
+          <button type="button" id="trial-later" class="quiet">Save and try later</button>
+        </div>
+      </section>
       <section class="sheet" id="idea-review" hidden tabindex="-1" aria-label="Review your experience"></section>
       <section class="sheet create-video" aria-labelledby="create-video-title">
         <h2 id="create-video-title"><span aria-hidden="true">4</span>Video demonstration <small class="video-optional">(optional)</small></h2>
@@ -176,6 +189,7 @@
         <button type="button" id="clear-video" hidden>Remove selection</button>
         <label class="create-video-consent"><input id="create-video-consent" type="checkbox"><span>I am an adult and confirm this clip has no identifying details or people who have not agreed to be recorded.</span></label>
       </section>
+      <label id="retest-label" hidden><input type="checkbox" id="retested"> I tried this revised version as an adult and it worked.</label>
       <p class="work-note">Adults only. Leave out names, addresses, contact details and anything that could identify a child.</p>
       <div id="guide-actions" hidden><button id="idea-back" type="button">Back</button><button class="primary" id="idea-next" type="button">Continue →</button></div>
       <button class="primary" type="submit">Submit for review →</button>

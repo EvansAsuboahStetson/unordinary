@@ -14,6 +14,13 @@ CREATE TABLE IF NOT EXISTS creation_draft (
  updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  PRIMARY KEY(household_id,id)
 );
+CREATE TABLE IF NOT EXISTS draft_trial (
+ household_id TEXT NOT NULL, id TEXT NOT NULL,
+ reported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ outcome TEXT NOT NULL CHECK(outcome IN ('worked','needs_changes')),
+ PRIMARY KEY(household_id,id),
+ FOREIGN KEY(household_id,id) REFERENCES creation_draft(household_id,id) ON DELETE CASCADE
+);
 """
 NumberText = Annotated[str, Field(max_length=32)]
 Focus = Literal['rules','materials','objective','setting','difficulty','story']
@@ -44,9 +51,13 @@ class Revision(BaseModel):
     version: int = Field(strict=True, ge=0, le=2**53-1)
 
 
+class Trial(Revision):
+    outcome: Literal['worked','needs_changes']
+
+
 class Draft(Revision):
     fields: Fields
-    step: int = Field(strict=True, ge=0, le=3)
+    step: int = Field(strict=True, ge=0, le=4)
     parent_id: str | None = Field(None, pattern=r'^[a-z0-9-]{1,80}$')
     source_token: str | None = Field(None, pattern=r'^[a-f0-9]{64}$')
     focus: Focus | None = None
@@ -111,11 +122,24 @@ def router(store, require):
             raise HTTPException(409, 'Draft changed in another tab. Reopen Create for the latest version.')
         return Draft.model_validate_json(row['payload']) if row else None
 
+    def validated(c, actor, draft):
+        if not draft:
+            raise HTTPException(404,'Draft unavailable.')
+        data = draft.submission()
+        if draft.parent_id:
+            row = origin.visible(c,draft.parent_id)
+            if not row or origin.token(row,origin.clip(c,draft.parent_id,actor)) != draft.source_token:
+                raise HTTPException(409,'The original activity or video changed. Reopen Create.')
+            check_change(draft,data,store.decode_visible(row))
+        return data
+
     @api.get('')
     def listing(actor=Depends(owner)):
         with store.connection() as c:
-            rows = c.execute('SELECT * FROM creation_draft WHERE household_id=? ORDER BY updated DESC,id',(actor,))
-            return [json.loads(r['payload']) | {'id':r['id'],'version':r['version']} for r in rows]
+            rows = c.execute('''SELECT d.*,t.outcome FROM creation_draft d
+                                LEFT JOIN draft_trial t USING(household_id,id)
+                                WHERE d.household_id=? ORDER BY d.updated DESC,d.id''',(actor,))
+            return [json.loads(r['payload']) | {'id':r['id'],'version':r['version'],'trial':r['outcome']} for r in rows]
 
     @api.put('/{key}')
     def save(key: UUID, draft: Draft, actor=Depends(owner)):
@@ -131,6 +155,8 @@ def router(store, require):
                     row = origin.visible(c,draft.parent_id)
                     if not row or origin.token(row,origin.clip(c,draft.parent_id,actor)) != draft.source_token:
                         raise HTTPException(409,'Source unavailable or changed. Reopen the experience.')
+            if old and (old.fields != draft.fields or old.focus != draft.focus):
+                c.execute('DELETE FROM draft_trial WHERE household_id=? AND id=?',(actor,str(key)))
             draft.version += 1
             c.execute("""INSERT INTO creation_draft(household_id,id,version,payload) VALUES(?,?,?,?)
                          ON CONFLICT(household_id,id) DO UPDATE SET version=excluded.version,
@@ -146,20 +172,35 @@ def router(store, require):
             c.execute('DELETE FROM creation_draft WHERE household_id=? AND id=?',(actor,str(key)))
             return {'discarded':True}
 
+    @api.post('/{key}/trial')
+    def trial(key: UUID, report: Trial, actor=Depends(owner)):
+        with store.connection() as c:
+            c.execute('BEGIN IMMEDIATE')
+            draft = current(c,actor,key,report.version)
+            validated(c,actor,draft)
+            draft.version += 1
+            draft.step = 4 if report.outcome=='worked' else 3
+            c.execute('''UPDATE creation_draft SET version=?,payload=?,updated=CURRENT_TIMESTAMP
+                         WHERE household_id=? AND id=?''',
+                      (draft.version,draft.model_dump_json(),actor,str(key)))
+            c.execute('''INSERT INTO draft_trial(household_id,id,outcome) VALUES(?,?,?)
+                         ON CONFLICT(household_id,id) DO UPDATE SET outcome=excluded.outcome,reported_at=CURRENT_TIMESTAMP''',
+                      (actor,str(key),report.outcome))
+            return {'version':draft.version,'trial':report.outcome}
+
     @api.post('/{key}/submit',status_code=201)
     def submit(key: UUID, revision: Revision, actor=Depends(owner)):
         with store.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             draft = current(c,actor,key,revision.version)
-            if not draft:
-                raise HTTPException(404,'Draft unavailable.')
-            data = draft.submission()
-            if draft.parent_id:
-                row = origin.visible(c,draft.parent_id)
-                if not row:
-                    raise HTTPException(409,'The original is no longer available.')
-                check_change(draft,data,store.decode_visible(row))
+            data = validated(c,actor,draft)
+            trial = c.execute('SELECT outcome,reported_at FROM draft_trial WHERE household_id=? AND id=?',
+                              (actor,str(key))).fetchone()
+            if not trial or trial['outcome']!='worked':
+                raise HTTPException(422,'Try this version first and confirm how it went.')
             result = store.insert_submission(c,data,draft.parent_id,actor)
+            c.execute('INSERT INTO submission_trial(experience_id,focus,reported_at) VALUES(?,?,?)',
+                      (result['id'],draft.focus,trial['reported_at']))
             c.execute('DELETE FROM creation_draft WHERE household_id=? AND id=?',(actor,str(key)))
             return result
 

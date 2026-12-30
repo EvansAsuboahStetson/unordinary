@@ -9,6 +9,7 @@ const prompts = {
 const stages = ['Name the moment you want to create. What will everyone do?',
   'Picture the group and the space. Choose only what you need.',
   'Write one action per line, then describe how an adult can keep play safe.',
+  'Try one round away from the screen. Come back when you know what works.',
   'Read through your idea. Only the text is autosaved. Choose a video again if you return later.'];
 const endpoint = '/household/drafts';
 const labels = {title:'Name',description:'Idea',category:'Category',setting:'Setting',mood:'Mood',
@@ -124,7 +125,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     for (const draft of drafts) {
       const row=node('article'), info=node('div');
       info.append(node('h3',draft.fields.title.trim()||'Untitled idea'),
-        node('p',(draft.parent_id?'Reinvention':'Original')+' · Step '+(draft.step+1)+' of 4'));
+        node('p',(draft.parent_id?'Reinvention':'Original')+' · Step '+(draft.step+1)+' of 5'+(draft.trial==='worked'?' · Tried':draft.trial==='needs_changes'?' · Needs changes':'')));
       row.append(info,button('Resume',()=>start(draft.parent_id,draft)),
         button('Discard',async()=>{
           if (!window.confirm('Permanently discard this private draft?')) return;
@@ -214,15 +215,59 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     }
   }
 
+  function practice() {
+    const data=formData(editor), plan=$('#trial-plan');
+    $('#trial-title').textContent=data.title;
+    const kit=data.materials.join(', ') || 'No materials';
+    const group=data.min_players===data.max_players?data.min_players:data.min_players+'–'+data.max_players;
+    plan.replaceChildren(node('p',data.minutes+' min · '+group+' '+(group===1?'player':'players')+' · '+(data.setting==='either'?'Anywhere':data.setting)),
+      node('p',data.materials.length?'Bring '+kit:kit),node('p',data.description));
+    if (data.suitability) {
+      plan.append(node('p',display('suitability',data.suitability)));
+    }
+    const list=node('ol');
+    for(const step of data.steps) list.append(node('li',step));
+    plan.append(list);
+    $('#trial-safety').textContent=data.safety;
+    $('#trial-result').textContent=active.trial==='worked'?'You tried this version.':
+      active.trial==='needs_changes'?'Saved privately. Go back to edit, then try another round.':'';
+    $('#trial-worked').textContent=active.trial==='worked'?'Continue to review →':'I tried this version and it worked';
+  }
+
+  async function recordTrial(outcome) {
+    const d=active;
+    if (!d || d.step!==3 || d.reporting) return;
+    if (d.trial==='worked' && outcome==='worked') {move(4);return;}
+    d.reporting=true;
+    const controls=[...document.querySelectorAll('#idea-trial button,#guide button,#guide-actions button,nav button')];
+    controls.forEach(b=>b.disabled=true);
+    try {
+      await flush(d);
+      const result=await request(endpoint+'/'+d.id+'/trial','POST',{version:d.version,outcome});
+      d.version=result.version;
+      d.trial=result.trial;
+      d.step=outcome==='worked'?4:3;
+      if (active===d) draw(outcome==='worked');
+    } catch(error) {
+      $('#trial-result').textContent=error.message;
+    } finally {
+      d.reporting=false;
+      controls.forEach(b=>b.disabled=false);
+    }
+  }
+  $('#trial-worked').onclick=()=>recordTrial('worked');
+  $('#trial-change').onclick=()=>recordTrial('needs_changes');
+  $('#trial-later').onclick=()=>$('#idea-exit').click();
+
   function draw(focus=false) {
     const {step,source}=active;
     panels.forEach((panel,i)=>panel.hidden=i!==step);
     $('#remix-source').hidden=!source || step!==0;
-    $('.create-video').hidden=step!==3;
+    $('.create-video').hidden=step!==4;
     $('#idea-back').hidden=step===0;
-    $('#idea-next').hidden=step===3;
-    $('#idea-next').textContent=step===2?'Review my idea →':'Continue →';
-    submit.hidden=step!==3;
+    $('#idea-next').hidden=step>=3;
+    $('#idea-next').textContent=step===2?'Try it out →':'Continue →';
+    submit.hidden=step!==4;
     [...$('#guide-progress').children].forEach((li,i)=>{
       li.classList.toggle('past',i<step);
       if (i===step) li.setAttribute('aria-current','step');
@@ -230,9 +275,10 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     });
     const example=source?.id==='cup-kingdom' && f.focus?.value==='objective'
       ? ' Try rolling between towers instead of knocking them down.' : '';
-    $('#guide-hint').textContent=stages[step]+(step===3?'':' '+(prompts[f.focus?.value]||'')+example);
+    $('#guide-hint').textContent=stages[step]+(step>=3?'':' '+(prompts[f.focus?.value]||'')+example);
     $('#submit-status').textContent='';
-    if (step===3) review();
+    if (step===3) practice();
+    if (step===4) review();
     if (focus) {
       const target=$('#guide-progress');
       target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});
@@ -240,7 +286,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
   }
 
   function next() {
-    if (!active || active.step===3) return;
+    if (!active || active.step>=3) return;
     const step=active.step;
     for (const input of editor.querySelectorAll('input,textarea,select')) {
       if (input.closest('section')?.hidden) continue;
@@ -283,6 +329,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
   $('#idea-back').onclick=()=>{if(active?.step)move(active.step-1);};
   editor.addEventListener('input',e=>{
     if (!active || !e.target.name) return;
+    active.trial=null;
     if (e.target.name==='focus') draw();
     schedule();
   });
@@ -294,13 +341,15 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     $('#guide').hidden=$('#guide-actions').hidden=!enabled;
     editor.noValidate=enabled;
     $('#idea-review').hidden=true;
+    $('#idea-trial').hidden=true;
     $('.create-video').hidden=false;
     for (const panel of panels.slice(0,3)) panel.hidden=false;
     active=null;
     f.steps.removeAttribute('maxlength');
     if (!enabled) return;
     history.replaceState(null,'',location.pathname+'?create');
-    active={source,token:context?.source_token||null,step:draft?.step||0,
+    active={source,token:context?.source_token||null,trial:draft?.trial||null,
+      step:draft?.step===4 && draft.trial!=='worked'?3:draft?.step||0,
       id:draft?.id||crypto.randomUUID(),version:draft?.version||0};
     $('#create-title').textContent=source?'Reinvent '+source.title:'Create something new';
     $('#create-description').textContent=source?'Keep what you loved. Change how it plays.':'Shape a small idea into something you can try together.';
@@ -333,11 +382,11 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     advance() {
       if (!active) return true;
       if (active.step<3) {next();return false;}
-      return editor.reportValidity();
+      return active.step===4 && active.trial==='worked' && editor.reportValidity();
     },
     sync(busy,finished) {
       if (!active) return;
-      submit.hidden=finished || active.step!==3;
+      submit.hidden=finished || active.step!==4;
       for (const b of [$('#idea-back'),$('#idea-next'),$('#idea-exit')]) b.disabled=busy;
     },
     get editing(){return !!active;},

@@ -16,6 +16,25 @@ function showLogin(message=''){
 }
 function check(text){const label=el('label',undefined,'checkline'),input=el('input');input.type='checkbox';label.append(input,el('span',text));return [label,input];}
 function button(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;}
+function trialSummary(item) {
+  const panel=el('section',undefined,'trial-summary');
+  panel.append(el('h4','Practice round'));
+  if (item.trial) {
+    panel.append(el('p','Adult reported this version worked · '+item.trial.reported_at+' UTC'),
+      el('p','Self-reported. Assess safety and suitability independently.','review-muted'));
+    if (item.trial.focus) panel.append(el('p','Creator’s focus · '+item.trial.focus));
+  } else panel.append(el('p','No guided play test on record.','review-muted'));
+  const original=item.origin?.source;
+  if (original) {
+    const keys={description:'description',steps:'steps',materials:'materials',minutes:'time',
+      min_players:'minimum players',max_players:'maximum players',setting:'setting',safety:'safety notes'};
+    const value=(x,k)=>JSON.stringify(k==='materials'?[...x[k]].sort():x[k]);
+    const changed=Object.keys(keys).filter(k=>value(original,k)!==value(item,k)).map(k=>keys[k]);
+    panel.append(el('p',changed.length?'Differences from current source · '+changed.join(', '):
+      'No difference in play details detected. Check the claimed change.',changed.length?'':'review-warning'));
+  }
+  return panel;
+}
 function render(item){
   const card=el('article',undefined,'review-card');
   const title=el('div',undefined,'review-top');title.append(el('h3',item.title),el('span',states[item.review_status]||item.review_status,'review-status'));card.append(title);
@@ -25,6 +44,7 @@ function render(item){
   if(item.suitability){
     const s=item.suitability;card.append(el('h4','Suggested suitability — check during safety review'),el('p','Age groups: '+s.age_bands.join(', ')+' · Setup: '+s.prep_minutes+' min · '+(s.seated?'Seated option':'No seated option declared')),el('p',s.adaptation||'No adaptation notes.'));
   }else card.append(el('p','Suitability guidance not provided. This activity will not appear in personalized recommendations.','review-muted'));
+  card.append(trialSummary(item));
   if(item.review_reason)card.append(el('p','Latest review note: '+item.review_reason));
   if(item.review_status==='approved'&&!item.published)card.append(el('p','Hidden because an ancestor is unpublished.','review-warning'));
   if(item.flags.length){const warning=el('div',undefined,'review-warning');warning.append(el('h4','Screening suggestions'));const ul=el('ul');item.flags.forEach(s=>ul.append(el('li',s)));warning.append(ul);card.append(warning);}
@@ -47,7 +67,11 @@ function render(item){
     const [privacyLabel,privacy]=check('I reviewed the text and clip for identifying details and consent concerns.');
     const [videoLabel,video]=check(item.video?'I watched the entire video and checked it for safety and privacy.':'I confirm that no video is attached.');
     const [relationshipLabel,relationship]=check('I compared the source and the claimed changes, and confirm this is a relevant reinvention.');
+    const [trialLabel,trial]=check('I reviewed the adult’s report and checked that the activity can be followed as written.');
+    const [flagsLabel,flags]=check('I inspected each screening flag and resolved any concerns.');
     if(allowed.includes('approve')){
+      if(item.trial)form.append(trialLabel);
+      if(item.flags.length)form.append(flagsLabel);
       form.append(safetyLabel,privacyLabel,videoLabel);
       if(item.parent_id)form.append(relationshipLabel);
     }
@@ -56,13 +80,13 @@ function render(item){
     const actions=el('div',undefined,'review-actions');
     const labels={approve:'Approve & publish',request_changes:'Request changes',reject:'Reject',unpublish:'Unpublish'};
     let busy=false;
-    function sync(){for(const b of actions.querySelectorAll('button'))b.disabled=busy||(b.dataset.action==='approve'?!(safety.checked&&privacy.checked&&video.checked&&(!item.parent_id||(relationship.checked&&item.origin?.source_token))):!reason.value.trim());}
+    function sync(){for(const b of actions.querySelectorAll('button'))b.disabled=busy||(b.dataset.action==='approve'?!(safety.checked&&privacy.checked&&video.checked&&(!item.trial||trial.checked)&&(!item.flags.length||flags.checked)&&(!item.parent_id||(relationship.checked&&item.origin?.source_token))):!reason.value.trim());}
     for(const action of allowed){
       const b=button(labels[action],async()=>{
         if(busy)return;
         if(action==='unpublish'&&!confirm('Unpublish this experience? Its descendant remixes will also be hidden.'))return;
         busy=true;sync();result.textContent='Saving decision…';
-        try{await api('/submissions/'+encodeURIComponent(item.id)+'/decision','POST',{action,version:item.review_version,reason:reason.value.trim(),safety_checked:safety.checked,privacy_checked:privacy.checked,video_checked:video.checked,relationship_checked:relationship.checked,source_token:item.origin?.source_token||null});await load();notice('Review decision saved.');}
+        try{await api('/submissions/'+encodeURIComponent(item.id)+'/decision','POST',{action,version:item.review_version,reason:reason.value.trim(),trial_checked:trial.checked,flags_checked:flags.checked,safety_checked:safety.checked,privacy_checked:privacy.checked,video_checked:video.checked,relationship_checked:relationship.checked,source_token:item.origin?.source_token||null});await load();notice('Review decision saved.');}
         catch(e){if(e.status===401){showLogin(e.message);return;}result.textContent=e.message;result.classList.add('review-error');}
         finally{busy=false;sync();}
       },action==='approve'?'primary':'');b.dataset.action=action;actions.append(b);

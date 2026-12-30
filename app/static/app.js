@@ -309,7 +309,10 @@ function updatePreview() {
   $('#preview-kit').hidden = !kit.length;
   $('#preview-kit').textContent = 'Bring '+kit.join(', ')+'.';
 }
-editor.addEventListener('input', updatePreview);
+editor.addEventListener('input', e=>{
+  updatePreview();
+  if (e.target.name) $('#retested').checked=false;
+});
 editor.addEventListener('reset', () => queueMicrotask(updatePreview));
 
 const guide=creationGuide({request,editor,node,button,art,show,openCreate,formData,updatePreview});
@@ -350,6 +353,8 @@ function openCreate(x=null, revising=false, sourceContext=null, draft=null) {
     else editor.querySelector('.creator-suitability').open=false;
   }
   updatePreview();
+  $('#retested').required=!!revisionDraft?.guided;
+  $('#retest-label').hidden=!revisionDraft?.guided;
   guide.begin(householdMode && !revising,revising ? null : x,sourceContext,draft);
 }
 function formData(form){const f=new FormData(form);const ages=f.getAll('suitability_age'),prep=f.get('suitability_prep'),seated=f.has('suitability_seated'),adaptation=f.get('suitability_adaptation').trim();const suitability=ages.length||prep!==''||seated||adaptation?{age_bands:ages,prep_minutes:prep===''?null:Number(prep),seated,adaptation}:null;return {suitability,title:f.get('title'),description:f.get('description'),category:f.get('category'),setting:f.get('setting'),mood:f.get('mood'),minutes:Number(f.get('minutes')),min_players:Number(f.get('min_players')),max_players:Number(f.get('max_players')),materials:f.getAll('materials'),steps:f.get('steps').split('\n').map(s=>s.trim()).filter(Boolean),safety:f.get('safety'),...(parent?{change_note:f.get('change_note')}:{})};}
@@ -411,7 +416,7 @@ $('#submission').addEventListener('submit',e=>{
       if(file)validateVideo(file,confirmed);
       if(videoNeedsRetry && !file)throw new Error('Choose a video to retry, or open My collection to keep the saved experience without one.');
       if(!savedDraft){
-        savedDraft=guide.editing?await guide.submit():revision?await request('/submissions/'+encodeURIComponent(revision.id),'PUT',{version:revision.review_version,experience:payload}):await request(source?'/experiences/'+source+'/remix':'/experiences','POST',payload);
+        savedDraft=guide.editing?await guide.submit():revision?await request('/submissions/'+encodeURIComponent(revision.id),'PUT',{version:revision.review_version,experience:payload,retested:$('#retested').checked}):await request(source?'/experiences/'+source+'/remix':'/experiences','POST',payload);
       }
       if(file){
         videoNeedsRetry=true;

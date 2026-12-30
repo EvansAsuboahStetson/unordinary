@@ -7,6 +7,10 @@ from .domain import Submission, Remix
 from . import origin, ownership
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS submission_trial (
+ experience_id TEXT PRIMARY KEY REFERENCES experience(id) ON DELETE CASCADE,
+ focus TEXT, reported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS review (
  experience_id TEXT PRIMARY KEY REFERENCES experience(id) ON DELETE CASCADE,
  state TEXT NOT NULL CHECK(state IN ('pending','approved','needs_changes','rejected','unpublished')),
@@ -44,12 +48,15 @@ class Decision(BaseModel):
     privacy_checked: bool = False
     video_checked: bool = False
     relationship_checked: bool = False
+    trial_checked: bool = Field(False, strict=True)
+    flags_checked: bool = Field(False, strict=True)
     source_token: Annotated[str, StringConstraints(min_length=64, max_length=64, pattern=r'^[a-f0-9]{64}$')] | None = None
 
 class Revision(BaseModel):
     model_config=ConfigDict(extra='forbid')
     version: Version
     experience: Submission | Remix
+    retested: bool = Field(False, strict=True)
 
 def initialize(conn):
     conn.executescript(SCHEMA)
@@ -65,7 +72,7 @@ def state(conn,id):
     return row
 
 def local_info(conn,row):
-    return dict(review_status=row['review_state'],review_version=row['review_version'],
+    return dict(guided=bool(trial_info(conn,row['id'])),review_status=row['review_state'],review_version=row['review_version'],
                 review_reason=row['review_reason'],published=bool(conn.execute(
                     'SELECT 1 FROM visible_experience WHERE id=?',(row['id'],)).fetchone()))
 
@@ -94,9 +101,13 @@ def before_video_change(conn,id):
         raise HTTPException(409,'A rejected submission cannot be changed.')
     write_state(conn,id,row['review_state'],row['review_reason'],row['review_version']+1)
 
+def trial_info(conn,id):
+    row=conn.execute('SELECT focus,reported_at FROM submission_trial WHERE experience_id=?',(id,)).fetchone()
+    return dict(row) if row else None
+
 def screening(item):
     # Transparent, non-exhaustive keyword checks; not automated approval or image review.
-    text=' '.join([item['title'],item['description'],item['safety'],*item['steps'],(item.get('suitability') or {}).get('adaptation','')])
+    text=' '.join([item['title'],item['description'],item['safety'],item.get('change_note') or '',*item['steps'],(item.get('suitability') or {}).get('adaptation','')])
     flags=[]
     if re.search(r'\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|(?:\+?\d[\d(). -]{7,}\d)',text,re.I):
         flags.append('Possible contact information: inspect privacy.')
@@ -115,6 +126,7 @@ def list_submissions(store, limit=50, offset=0):
             item['video']=origin.clip(conn,row['id'])
             item['origin']=origin.describe(conn,row,store.decode_visible)
             item['flags']=screening(item)
+            item['trial']=trial_info(conn,row['id'])
             item['history']=[dict(event) for event in conn.execute(
                 'SELECT actor,action,reason,created_at FROM review_event WHERE experience_id=? ORDER BY id DESC LIMIT 50',(row['id'],))]
             items.append(item)
@@ -133,6 +145,10 @@ def decide(store,id,data):
         if data.action=='approve':
             if not (data.safety_checked and data.privacy_checked and data.video_checked):
                 raise HTTPException(422,'Confirm instructions, safety, privacy and video review before approving.')
+            if trial_info(conn,id) and not data.trial_checked:
+                raise HTTPException(422,'Review the adult play-test report before approving.')
+            if screening(store.decode(row)) and not data.flags_checked:
+                raise HTTPException(422,'Resolve screening concerns before approving.')
             if row['parent_id']:
                 source=origin.describe(conn,row,store.decode_visible)
                 if source['source'] is None:
@@ -143,6 +159,12 @@ def decide(store,id,data):
                     raise HTTPException(409,'The source activity or video changed. Refresh before approving.')
         elif not data.reason:
             raise HTTPException(422,'Provide a reason for this decision.')
+        if data.action=='approve':
+            checks=['safety','privacy','video']
+            if row['parent_id']: checks.append('relevance')
+            if trial_info(conn,id): checks.append('play test')
+            if screening(store.decode(row)): checks.append('screening flags')
+            log(conn,id,'admin','checks_confirmed',', '.join(checks))
         write_state(conn,id,next_state,data.reason,row['review_version']+1)
         log(conn,id,'admin',data.action,data.reason)
         return local_info(conn,state(conn,id))
@@ -155,6 +177,10 @@ def revise(store,id,data,actor=None):
         version_check(row,data.version)
         if row['review_state'] not in ('needs_changes','unpublished'):
             raise HTTPException(409,'Only submissions returned for changes or unpublished can be revised.')
+        if trial_info(conn,id):
+            if not data.retested:
+                raise HTTPException(422,'Try the revised activity and confirm it before resubmitting.')
+            conn.execute('UPDATE submission_trial SET reported_at=CURRENT_TIMESTAMP WHERE experience_id=?',(id,))
         experience=data.experience
         if bool(row['parent_id']) != isinstance(experience,Remix):
             raise HTTPException(422,'A revision cannot change the original ancestry.')

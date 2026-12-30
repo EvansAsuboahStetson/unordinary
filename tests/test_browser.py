@@ -744,6 +744,15 @@ def test_guided_reinvention_and_comparison(creator):
     p.locator('#idea-next').click()
     p.locator('textarea[name=steps]').fill('Arrange two cup towers.\nRoll between them without knocking either down.')
     p.locator('#idea-next').click()
+    expect(p.locator('#trial-plan')).to_contain_text('Roll between them')
+    for width in (320,1200):
+        p.set_viewport_size({'width':width,'height':940})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if folder:=os.getenv('CREATION_REVIEW'):
+            p.locator('#guide-progress').evaluate("el=>el.scrollIntoView()")
+            p.screenshot(path=Path(folder)/f'trial-{width}.png')
+    expect(p.locator('#submission [type=submit]')).to_be_hidden()
+    p.locator('#trial-worked').click()
     expect(p.locator('#idea-review')).to_contain_text('Cup Kingdom')
     expect(p.locator('#idea-review')).to_contain_text('Roll between them')
     expect(p.locator('#save-state')).to_have_text('Saved privately')
@@ -784,10 +793,32 @@ def test_guided_original_save_retry_and_return(creator,account_server):
     p.locator('textarea[name=steps]').fill('Imagine a cloud.\nInvent a title for it.')
     p.locator('textarea[name=safety]').fill('Sit with an adult indoors.')
     p.locator('#idea-next').click()
+    expect(p.locator('#trial-plan')).to_contain_text('Imagine a cloud.')
+    p.locator('#trial-later').click()
+    p.get_by_role('button',name='Resume',exact=True).click()
+    p.locator('#trial-change').click()
+    expect(p.locator('#trial-result')).to_contain_text('Saved privately')
+    p.locator('#idea-back').click()
+    p.locator('textarea[name=steps]').fill('Imagine a cloud.\nInvent a funny title for it.')
+    p.locator('#idea-next').click()
+    p.locator('#trial-worked').click()
     expect(p.locator('#idea-review')).to_contain_text('Cloud library')
     p.locator('#submission [type=submit]').click()
     expect(p.locator('#submit-status')).to_contain_text('Saved for review')
     assert p.request.get(account_server+'/api/household/drafts').json()==[]
+    p.goto(account_server+'/admin')
+    p.get_by_label('Admin password').fill(ADMIN_TEST_PASSWORD)
+    p.get_by_role('button',name='Sign in').click()
+    card=p.locator('.review-card').filter(has_text='Cloud library')
+    expect(card.locator('.trial-summary')).to_contain_text('Adult reported')
+    for box in card.get_by_role('checkbox').all():
+        box.check()
+    approval=card.get_by_role('button',name='Approve & publish')
+    expect(approval).to_be_enabled()
+    card.get_by_label('I reviewed the adult',exact=False).uncheck()
+    expect(approval).to_be_disabled()
+    if folder:=os.getenv('CREATION_REVIEW'):
+        card.screenshot(path=Path(folder)/'moderation.png')
 
 
 def test_guided_detail_entry_and_discard(creator):
