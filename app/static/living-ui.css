@@ -1,0 +1,74 @@
+/* Phase 5.8: keep the original visual vocabulary; organize living stories. */
+.collection-switcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#f2f0ea;padding:6px;border-radius:18px;margin:24px 0 18px}
+.collection-switcher .collection-tab{border:1px solid transparent;background:transparent;border-radius:13px;padding:10px 8px;min-width:0}
+.collection-switcher .collection-tab[aria-pressed=true]{background:white;border-color:var(--line);box-shadow:0 2px 5px #22212d0c;color:#184d39}
+.collection-switcher .collection-tab:hover{background:#fff}
+.collection-content{min-width:0}
+.collection-drafts{background:#dceee5;border-radius:20px;padding:24px;display:grid;gap:12px;justify-items:start}
+.collection-content>.journeys,.collection-content>.homecoming-collection{margin:0 0 24px}
+.route-card{padding:20px;gap:12px}
+.route-title{align-items:flex-start}
+.route-title>div{flex:1;min-width:0;display:grid;gap:6px}
+.journey-count{color:var(--muted);font-size:14px}
+.route-preview{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
+.route-preview:has(.route-preview-arrow){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.route-preview-stop{background:#f7f6f1;border-radius:14px;padding:12px;min-width:0;display:grid;gap:2px;align-content:center}
+.route-preview-stop:last-child{background:#e5efe6}
+.route-preview-stop small{font-size:12px;color:#375341;font-weight:700}
+.route-preview-stop button{justify-content:flex-start;text-align:left;color:#184d39;text-decoration:underline;text-underline-offset:3px;padding:4px 0;min-width:0;overflow-wrap:anywhere}
+.route-preview-arrow{color:#23624d;font-weight:800;text-align:center}
+.route-milestone{display:grid;gap:6px;padding:8px 0 0}
+.route-milestone progress{width:100%;height:7px;border:0;border-radius:10px;overflow:hidden;appearance:none;background:#e9e7e2;accent-color:#397b5d}
+.route-milestone progress::-webkit-progress-bar{background:#e9e7e2}
+.route-milestone progress::-webkit-progress-value{background:#397b5d;border-radius:10px}
+.route-milestone progress::-moz-progress-bar{background:#397b5d;border-radius:10px}
+.route-history{border-top:1px solid var(--line);padding-top:5px}
+.route-history summary,.homecoming-full-comparison summary{padding:10px 0;min-height:44px;color:#184d39}
+.route-history .route-stops{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));grid-auto-flow:row;grid-auto-columns:auto;overflow:visible;gap:10px;margin-top:6px;padding:0}
+.route-history .route-stops li+li:before{content:none}
+.route-history-status{margin-top:8px;display:grid;justify-items:start;gap:6px}
+.route-history-status:empty{display:none}
+.travel-intro{padding:18px 22px}
+.travel-intro h2{font-size:clamp(26px,3vw,36px)}
+.travel-intro .art{width:min(28%,240px)}
+.travel-actions{align-items:flex-start}
+
+.receive-journey summary{width:100%;justify-content:space-between}
+.homecoming-invitation,.homecoming-reveal{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,28%);align-items:center;gap:20px;justify-items:stretch}
+.homecoming-invitation-copy,.homecoming-reveal-copy{display:grid;gap:10px;justify-items:start;min-width:0}
+.homecoming-invitation .homecoming-idea-title{font-size:clamp(25px,3vw,38px)}
+.homecoming-celebration-title{font-size:clamp(18px,2.2vw,25px);font-weight:800;line-height:1.2;color:#204d38}
+.homecoming-invitation[data-kind=milestone],.homecoming-reveal[data-kind=milestone]{background:#e0eee4;border-color:#c9decf}
+.homecoming-invitation[data-kind=anniversary],.homecoming-reveal[data-kind=anniversary]{background:#eee8ff;border-color:#d9ccec}
+.homecoming-invitation[data-kind=legacy],.homecoming-reveal[data-kind=legacy]{background:#f5f2ed;border-color:var(--line)}
+.homecoming-art{display:block;max-width:100%;width:100%;height:auto}
+.homecoming-new{font-size:12px;font-weight:750;color:#28583c}
+.homecoming-collection h2{font-size:clamp(24px,3vw,32px)}
+.homecoming-reveal h1{font-size:clamp(32px,4.5vw,52px)}
+.homecoming-ending{grid-template-columns:minmax(0,1fr);background:white;border-color:var(--line);padding:20px}
+.homecoming-ending h2{font-size:24px}
+.homecoming-ending p{font-size:14px}
+.homecoming-ending p[role=status]:empty{display:none}
+.homecoming-story{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.homecoming-changes{display:grid;gap:14px;min-width:0}
+.homecoming-full-comparison{border-top:1px solid var(--line)}
+.homecoming-full-comparison[open]{padding-bottom:10px}
+.homecoming-full-comparison .homecoming-field{margin-top:12px}
+.homecoming-pair>div{min-width:0;overflow-wrap:anywhere}
+.homecoming-pair .art{max-width:100%}
+@media(max-width:620px){
+  .collection-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .collection-switcher .collection-tab{font-size:14px}
+  .route-card,.travel-intro{padding:16px}
+  .route-preview:has(.route-preview-arrow){grid-template-columns:minmax(0,1fr)}
+  .route-preview-arrow{transform:rotate(90deg);justify-self:center}
+  .travel-actions button{max-width:100%;white-space:normal}
+  .homecoming-invitation,.homecoming-reveal{grid-template-columns:minmax(0,1fr)}
+  .homecoming-art{width:min(100%,150px);justify-self:end}
+  .homecoming-pair{grid-template-columns:minmax(0,1fr)}
+  .homecoming-pair p,.homecoming-pair li{font-size:15px}
+  .homecoming-ending{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){.collection-content button,#homecoming button,#homecoming-banner button{transition:none;transform:none}}
+
+.collection-content .collection-section:first-child{margin-top:0}

@@ -63,7 +63,7 @@ function card(x, pending=false, discover=false){
     content.append(button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox);
     if(['needs_changes','unpublished'].includes(state))content.append(button('Edit and resubmit',async()=>openCreate(x,true)));
     if(state==='approved'&&x.published)content.append(button('View approved experience',()=>detail(x.id),'quiet'));
-    if(state!=='approved')content.append(button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){await request('/submissions/'+encodeURIComponent(x.id),'DELETE');await workshop();}}));
+    if(state!=='approved')content.append(button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){const seq=navigation;await request('/submissions/'+encodeURIComponent(x.id),'DELETE');if(seq===navigation)await workshop('ideas');}}));
   }else content.append(button('View experience →',()=>detail(x.id),'view'));
   if (discover) {
     const open = content.querySelector('.view');
@@ -406,7 +406,7 @@ function syncCreationControls() {
   for (const button of document.querySelectorAll('nav button')) button.disabled = creationBusy;
 }
 $('#start-another').addEventListener('click',()=>openCreate());
-$('#view-submission').addEventListener('click',()=>guard(workshop));
+$('#view-submission').addEventListener('click',()=>guard(()=>workshop('ideas')));
 $('#submission').addEventListener('submit',e=>{
   e.preventDefault();
   if(creationBusy || (savedDraft && !videoNeedsRetry))return;
@@ -448,10 +448,76 @@ $('#submission').addEventListener('submit',e=>{
     }
   });
 });
-const homecomings=homecomingController({request,node,button,art,show,detail,workshop,current:()=>navigation});
-const trips=traveling({request,node,button,art,detail,workshop,openCreate,guide,
+const homecomings=homecomingController({request,node,button,art,show,detail,workshop:()=>workshop('homecomings'),current:()=>navigation});
+const trips=traveling({request,node,button,art,detail,workshop:()=>workshop('journeys'),openIdeas:()=>workshop('ideas'),openCreate,guide,
   current:()=>navigation});
-async function workshop(){const seq=show('workshop');$('#collections').replaceChildren(node('p','Loading collection…'));const [data,journal]=await Promise.all([request('/workshop'),householdMode?request('/plays'):Promise.resolve(null)]);if(seq!==navigation)return;$('#collections').replaceChildren();if(journal)$('#collections').append(homecomings.collection(),trips.collection(),journalPanel(journal));for(const [key,title] of [['saved','Saved for later'],['completed','Experiences tried'],['pending','Awaiting review'],['published','Approved submissions']]){const section=node('section',undefined,'collection-section');section.append(node('h2',title));const list=node('div',undefined,'cards');list.append(...data[key].map(x=>card(x,key==='pending'||key==='published')));if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here.',published:'Approved activities appear here after moderation.'})[key],'empty'));section.append(list);$('#collections').append(section);}}
+let collectionSection='journeys';
+const collectionLabels={journeys:'Journeys',homecomings:'Homecomings',library:'Library',ideas:'My ideas'};
+function shelf(data,key,title){
+  const section=node('section',undefined,'collection-section');
+  section.append(node('h2',title));
+  const list=node('div',undefined,'cards');
+  list.append(...data[key].map(x=>card(x,key==='pending'||key==='published')));
+  if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:householdMode?'After you play, log a session to remember it here.':'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here until approved.',published:'Approved activities appear here after moderation.'})[key],'empty'));
+  section.append(list);
+  return section;
+}
+async function workshop(selected){
+  if(typeof selected==='string'&&Object.hasOwn(collectionLabels,selected))collectionSection=selected;
+  const seq=show('workshop'),root=$('#collections');
+  root.replaceChildren(node('p','Loading collection…'));
+  const data=await request('/workshop');
+  if(seq!==navigation)return;
+  root.replaceChildren();
+  if(!householdMode){
+    // Preserve the legacy shared-workspace interface and its existing tests.
+    for(const [key,title] of [['saved','Saved for later'],['completed','Experiences tried'],['pending','Awaiting review'],['published','Approved submissions']])root.append(shelf(data,key,title));
+    return;
+  }
+  const group=node('div',undefined,'collection-switcher');
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label','Collection sections');
+  const panel=node('section',undefined,'collection-content');
+  panel.id='collection-content';
+  const controls=new Map();
+  async function select(key){
+    // Changing a section is navigation, including for actions that began in the old view.
+    collectionSection=key;
+    const token=++navigation;
+    for(const [name,control] of controls)control.setAttribute('aria-pressed',String(name===key));
+    panel.setAttribute('aria-label',collectionLabels[key]);
+    panel.replaceChildren();
+    if(key==='journeys'){panel.append(trips.collection());return;}
+    if(key==='homecomings'){panel.append(homecomings.collection());return;}
+    if(key==='ideas'){
+      const drafts=node('section',undefined,'collection-drafts');
+      drafts.append(node('h2','Ideas in the making'),node('p','Keep creating, at your own pace.'),button('Open private drafts',guide.landing,'primary'));
+      panel.append(drafts,shelf(data,'pending','Awaiting review'),shelf(data,'published','Approved submissions'));
+      return;
+    }
+    panel.append(shelf(data,'saved','Saved for later'),shelf(data,'completed','Experiences tried'));
+    const journal=node('div');panel.append(journal);
+    async function loadJournal(){
+      journal.replaceChildren(node('p','Loading your play journal…'));
+      try{
+        const result=await request('/plays');
+        if(token===navigation&&journal.isConnected&&!panel.closest('[hidden]'))journal.replaceChildren(journalPanel(result));
+      }catch(error){
+        if(token===navigation&&journal.isConnected&&!panel.closest('[hidden]'))journal.replaceChildren(node('p',error.message),button('Retry journal',loadJournal));
+      }
+    }
+    await loadJournal();
+  }
+  for(const [key,label] of Object.entries(collectionLabels)){
+    const control=node('button',label,'collection-tab');
+    control.type='button';
+    control.addEventListener('click',()=>{if(collectionSection!==key)void guard(()=>select(key));});
+    control.setAttribute('aria-controls',panel.id);
+    controls.set(key,control);group.append(control);
+  }
+  root.append(group,panel);
+  await select(collectionSection);
+}
 $('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const seq=++navigation;guard(async()=>{const b=form.querySelector('[type=submit]');b.disabled=true;try{const items=await request('/discover','POST',{players:Number(f.get('players')),minutes:Number(f.get('minutes')),setting:f.get('setting'),mood:f.get('mood')||null,materials:f.getAll('materials'),age_band:f.get('age_band')||null,max_prep_minutes:f.get('max_prep_minutes')===''?null:Number(f.get('max_prep_minutes')),seated_only:f.has('seated_only')});if(seq===navigation){await refreshSummary();if(seq!==navigation)return;advancedActive=true;hasCatalog=true;renderCards(items);$('#materials-picker').open=false;$('#results').scrollIntoView();}}finally{b.disabled=false;}});});
 $('#reset').addEventListener('click',resetFilters);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>guard(async()=>{if(!await guide.leave())return;

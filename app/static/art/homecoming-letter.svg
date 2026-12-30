@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" fill="none">
+<title>A symbolic letter returning from an adventure</title>
+<path d="M17 176C-4 90 66 34 140 53c50 13 82 2 117 35 41 39 25 113-50 124-66 9-167 0-190-36Z" fill="#fffaf1"/>
+<path d="M25 140c-7-42 21-60 58-52s31-53 80-50c42 2 32 41 74 37s55-26 69-6" stroke="#ef835e" stroke-width="4" stroke-linecap="round" stroke-dasharray="5 9"/>
+<g transform="rotate(-10 156 127)" stroke="#22212d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<rect x="71" y="77" width="174" height="113" rx="12" fill="#d9d0ff"/>
+<path d="m75 183 65-62 36 1 64 61" fill="#e5dcff"/>
+<path d="m75 83 74 70a13 13 0 0 0 18 0l73-70" fill="#f0eaff"/>
+<circle cx="158" cy="151" r="16" fill="#ffad89"/>
+<path d="M158 158c-16-10-7-19 0-12 7-7 16 2 0 12Z" fill="#fff0c9" stroke-width="2.5"/>
+</g>
+<g stroke="#22212d" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M204 30c10 12 10 19 25 22-15 3-15 10-25 22-4-13-9-17-22-22 13-4 18-8 22-22Z" fill="#ffd47e"/>
+<path d="M56 22c4 10 8 14 18 18-10 4-14 8-18 18-4-10-8-14-18-18 10-4 14-8 18-18Z" fill="#c9e4ce"/>
+<path d="M270 143v25m-12-12h24" stroke="#437658"/>
+<circle cx="33" cy="176" r="7" fill="#ffad89"/>
+</g>
+</svg>
