@@ -157,7 +157,7 @@ def journal(store,actor,limit=50,offset=0):
         entries=[dict(id=r['id'],experience_id=r['experience_id'],outcome=r['outcome'],reflection=r['reflection'],
                       created_at=r['created_at'],title=json.loads(r['payload'])['title'] if r['visible_id'] else 'Unavailable activity',
                       available=bool(r['visible_id'])) for r in rows]
-        stats=conn.execute("""SELECT count(*) AS sessions, coalesce(sum(outcome='completed'),0) AS completed,
+        stats=conn.execute("""SELECT count(*) AS sessions, count(CASE WHEN outcome='completed' THEN 1 END) AS completed,
             count(DISTINCT CASE WHEN outcome='completed' THEN substr(created_at,1,10) END) AS completed_days
             FROM play_session WHERE household_id=?""",(actor,)).fetchone()
         return dict(entries=entries,stats=dict(stats))

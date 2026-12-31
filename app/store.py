@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3, json, uuid
+from . import postgres
 from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
@@ -22,9 +23,15 @@ MAX_HOUSEHOLD_SUBMISSIONS=200
 class NotFound(Exception): pass
 
 class Store:
-    def __init__(self, path: Path): self.path=path
+    def __init__(self, path: Path | str):
+        self.is_postgres = isinstance(path, str) and path.startswith(('postgresql://', 'postgres://'))
+        self.path = path if self.is_postgres else Path(path)
     @contextmanager
     def connection(self):
+        if self.is_postgres:
+            with postgres.connection(self.path) as conn:
+                yield conn
+            return
         conn=sqlite3.connect(self.path, timeout=10)
         conn.row_factory=sqlite3.Row
         conn.execute('PRAGMA foreign_keys=ON')
@@ -32,6 +39,11 @@ class Store:
             with conn: yield conn
         finally: conn.close()
     def initialize(self):
+        if self.is_postgres:
+            with self.connection() as c:
+                postgres.initialize(c)
+                self.seed_editorial(c)
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as c:
             c.execute('PRAGMA journal_mode=WAL')
@@ -44,9 +56,13 @@ class Store:
             c.execute('BEGIN IMMEDIATE')
             travel.initialize(c)
             homecoming.migrate(c)
-            for s in SEEDS:
-                payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
-                c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
+            self.seed_editorial(c)
+
+    @staticmethod
+    def seed_editorial(c):
+        for s in SEEDS:
+            payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
+            c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
     @staticmethod
     def decode(row):
         payload=json.loads(row['payload'])

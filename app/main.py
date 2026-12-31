@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import os
+
+import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
@@ -9,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
 from .managed_identity import configured_identity
-from .environment import require_development_environment, video_uploads_enabled
+from .environment import staging_hostname, video_uploads_enabled
 from . import video, moderation, admin, origin, household, ownership, personalization, security, drafts, travel, homecoming
 
 STATIC=Path(__file__).parent/'static'
@@ -21,9 +23,11 @@ IDENTITY_CSP = (
     "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 )
 def create_app(db_path: Path | None = None, *, household_auth: bool | None = None):
-    require_development_environment()
+    external_host = staging_hostname()
+    if external_host and (db_path is not None or household_auth is False):
+        raise RuntimeError('Staging requires its configured database and household authentication.')
     uploads_enabled = video_uploads_enabled()
-    store=Store(db_path or Path(os.getenv('UNORDINARY_DB','data/unordinary.sqlite3')))
+    store=Store(db_path or os.getenv('DATABASE_URL') or Path(os.getenv('UNORDINARY_DB','data/unordinary.sqlite3')))
     enabled=household_auth if household_auth is not None else os.getenv('UNORDINARY_HOUSEHOLD_AUTH','1')!='0'
     private_catalog = os.getenv("UNORDINARY_PRIVATE_CATALOG", "0")
     if private_catalog not in {"0", "1"}:
@@ -37,26 +41,31 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     )
     @asynccontextmanager
     async def lifespan(app):
-        store.initialize(); video.initialize(store)
+        store.initialize()
+        if external_host:
+            managed.provision_roster_households()
+        video.initialize(store)
         if not enabled:
             with store.connection() as conn:
                 if conn.execute('SELECT 1 FROM household').fetchone():
                     raise RuntimeError('Cannot disable household authentication on a database containing household accounts.')
         yield
     app=FastAPI(title='Unordinary local pilot',version='0.6.2',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
-    # Local-only authenticated pilot; no public deployment or child accounts.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
+    hosts = [external_host] if external_host else ["localhost", "127.0.0.1", "[::1]", "testserver"]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts, www_redirect=False)
     @app.middleware('http')
     async def secure_headers(request: Request, call_next):
-        # Local demo only; reject cross-origin browser writes including simple POSTs.
-        if request.method in {'POST','PUT','DELETE'}:
+        if request.method in {'POST','PUT','DELETE','PATCH'}:
             origin=request.headers.get('origin')
-            if origin and origin!=f'{request.url.scheme}://{request.url.netloc}':
+            expected = f'https://{external_host}' if external_host else f'{request.url.scheme}://{request.url.netloc}'
+            if (external_host or origin is not None) and origin != expected:
                 return JSONResponse({'detail':'Cross-origin writes are not allowed.'},status_code=403)
         response=await call_next(request)
         response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         if managed and response.status_code == 200 and request.url.path in {'/identity/admin', '/identity/household'}:
             response.headers['Content-Security-Policy'] = IDENTITY_CSP
+        if external_host:
+            response.headers['Strict-Transport-Security']='max-age=31536000'
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['Referrer-Policy']='no-referrer'
         response.headers['Cache-Control']='no-store'
@@ -69,7 +78,16 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     @app.get('/api/identity/config')
     def identity_config(): return managed.config() if managed else {'provider':'local'}
     @app.get('/api/health')
-    def health(): return {'status':'ok'}
+    def health():
+        if external_host:
+            try:
+                with store.connection() as conn:
+                    if not conn.execute('SELECT 1 FROM visible_experience LIMIT 1').fetchone():
+                        raise HTTPException(503, 'Catalog unavailable.')
+            except psycopg.Error:
+                raise HTTPException(503, 'Database unavailable.') from None
+        return {'status':'ok'}
+
     @app.get('/api/household/discovery')
     def personalized(actor=Depends(sessions.require)):return personalization.read(store,actor)
     @app.put('/api/household/preferences')

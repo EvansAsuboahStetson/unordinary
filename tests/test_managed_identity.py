@@ -23,7 +23,7 @@ def setup(tmp_path, monkeypatch):
                                                               adult_confirmed=True))
     roster = tmp_path / "map.json"
     project = "P" + "A" * 27
-    issuer = "https://api.descope.com/" + project
+    issuer = "https://console.descope.com/v1/apps/" + project
     roster.write_text(json.dumps({"issuer": issuer, "members": [
         {"role": "household", "subject": "adult", "actor": account["id"], "adult_confirmed": True},
         {"role": "admin", "subject": "moderator", "actor": "operator-a", "adult_confirmed": True},
@@ -238,3 +238,21 @@ def test_managed_signin_browser_with_synthetic_flow(setup, role):
                 assert len(exchanges) == 1
         finally:
             browser.close()
+
+
+def test_staging_roster_bootstrap_is_retriable_and_scoped(setup, monkeypatch):
+    _, _, _, _, store, roster_path = setup
+    roster = json.loads(roster_path.read_text())
+    roster["members"][0]["actor"] = "new-phone-household"
+    monkeypatch.setenv("UNORDINARY_IDENTITY_ROSTER_JSON", json.dumps(roster))
+    with pytest.raises(RuntimeError, match="exactly one"):
+        managed_identity.configured_identity(store)
+    monkeypatch.delenv("UNORDINARY_IDENTITY_MAP")
+    managed = managed_identity.configured_identity(store)
+    managed.provision_roster_households()
+    managed.provision_roster_households()
+    assert managed.account("new-phone-household") is not None
+    assert managed.account("operator-a") is None
+    with store.connection() as conn:
+        assert conn.execute("SELECT count(*) FROM household_security_event WHERE household_id=?",
+                            ("new-phone-household",)).fetchone()[0] == 1

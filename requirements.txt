@@ -2,3 +2,4 @@ fastapi==0.128.2
 pydantic==2.13.5
 uvicorn==0.48.0
 descope==2.21.0
+psycopg[binary]==3.3.3

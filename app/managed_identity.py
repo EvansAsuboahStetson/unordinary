@@ -1,4 +1,5 @@
 """Descope identity exchange for the single-process development rehearsal."""
+import logging
 import os
 import re
 import secrets
@@ -16,7 +17,7 @@ from descope import AuthException, DescopeClient
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from . import security
+from . import household, ownership, security
 
 
 class Member(BaseModel):
@@ -62,13 +63,19 @@ def configured_identity(store):
     issuer = os.getenv("DESCOPE_ISSUER", "")
     if not re.fullmatch(r"[A-Za-z0-9]{1,128}", project) or not issuer:
         raise RuntimeError("Configure the Descope project ID and exact token issuer.")
-    if issuer not in {project, "https://api.descope.com/" + project}:
+    if issuer not in {project, "https://api.descope.com/" + project,
+                      "https://console.descope.com/v1/apps/" + project,
+                      "https://api.descope.com/v1/apps/" + project}:
         raise RuntimeError("Unsupported issuer for the Descope cloud rehearsal.")
     flows = [os.getenv(key, "") for key in ("DESCOPE_HOUSEHOLD_FLOW", "DESCOPE_ADMIN_FLOW")]
     if not all(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", flow) for flow in flows):
         raise RuntimeError("Configure both Descope flow IDs.")
     try:
-        roster = Roster.model_validate_json(Path(os.environ["UNORDINARY_IDENTITY_MAP"]).read_bytes())
+        inline = os.getenv("UNORDINARY_IDENTITY_ROSTER_JSON")
+        roster_file = os.getenv("UNORDINARY_IDENTITY_MAP")
+        if bool(inline) == bool(roster_file):
+            raise RuntimeError("Configure exactly one operator-managed identity roster.")
+        roster = Roster.model_validate_json(inline or Path(roster_file).read_bytes())
     except (KeyError, OSError, ValidationError):
         raise RuntimeError("Configure a valid operator-managed identity map.") from None
     if roster.issuer != issuer:
@@ -96,6 +103,21 @@ class ManagedIdentity:
         self.grants = {}
         self.attempts = {"household": deque(), "admin": deque()}
         self.lock = Lock()
+
+    def provision_roster_households(self):
+        """Initialize empty workspaces only for explicitly rostered adult households."""
+        with self.store.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for member in self.identities.values():
+                if member.role != "household":
+                    continue
+                if conn.execute("SELECT 1 FROM household WHERE id=?", (member.actor,)).fetchone():
+                    continue
+                label = "household-" + sha256(member.actor.encode()).hexdigest()[:12]
+                password_hash = household.hash_password(secrets.token_urlsafe(32))
+                conn.execute("INSERT INTO household(id,username,password_hash) VALUES(?,?,?)",
+                             (member.actor, label, password_hash))
+                ownership.security_event(conn, member.actor, "provisioned")
 
     def config(self):
         return dict(provider="descope", project_id=self.project, household_flow=self.flows[0],
@@ -157,10 +179,13 @@ class ManagedIdentity:
             attempts.append(now)
         try:
             claims = self.client.validate_session(token, audience=self.project)
-        except (AuthException, jwt.PyJWTError, ValueError, TypeError, KeyError, httpx.HTTPError):
+        except (AuthException, jwt.PyJWTError, ValueError, TypeError, KeyError, httpx.HTTPError) as exc:
+            logging.getLogger(__name__).warning("Descope validation failed (%s)", type(exc).__name__)
             raise HTTPException(401, "Unable to validate this Descope session.") from None
         now = int(time.time())
         expires = claims.get("exp")
+        if claims.get("iss") != self.issuer:
+            logging.getLogger(__name__).warning("Validated session has an unexpected issuer")
         if (claims.get("drn") != "DS" or claims.get("iss") != self.issuer
                 or type(expires) is not int or expires <= now
                 or not isinstance(claims.get("sub"), str) or claims.get("dsub")):

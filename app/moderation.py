@@ -86,10 +86,10 @@ def write_state(conn,id,new_state,reason,version):
         (id,new_state,reason,version))
 
 def log(conn,id,actor,action,reason,operator=None):
-    inserted = conn.execute('INSERT INTO review_event(experience_id,actor,action,reason) VALUES(?,?,?,?)',
-                 (id,actor,action,reason))
+    inserted = conn.execute('INSERT INTO review_event(experience_id,actor,action,reason) VALUES(?,?,?,?) RETURNING id',
+                 (id,actor,action,reason)).fetchone()
     if operator is not None:
-        conn.execute("INSERT INTO review_operator VALUES(?,?)",(inserted.lastrowid,operator))
+        conn.execute("INSERT INTO review_operator VALUES(?,?)",(inserted['id'],operator))
 
 def version_check(row,version):
     if row['review_version']!=version:

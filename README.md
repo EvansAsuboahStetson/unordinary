@@ -147,3 +147,7 @@ The application still runs on loopback. The beta foundation adds private catalog
 - [Video upload control](docs/VIDEO.md)
 
 For managed login, mount a roster readable by the container's application user and use the project ID and flow IDs of a dedicated rehearsal tenant. With those settings exported, validate configuration with `docker compose -p unordinary-identity-rehearsal -f compose.yaml -f compose.identity-rehearsal.yaml config --quiet`. The overlay switches on household authentication and catalog protection and disables media uploads. Local and rehearsal services both default to port 8080; run them at separate times or explicitly change the rehearsal loopback port.
+
+## PostgreSQL phone rehearsal
+
+Use the [PostgreSQL staging guide](docs/POSTGRES_STAGING.md) for the separate local PostgreSQL web runtime and the invite-only Render configuration for operator phone tests. The original SQLite setup remains available for existing local workspaces.
