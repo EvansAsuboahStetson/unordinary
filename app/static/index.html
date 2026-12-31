@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><link rel="stylesheet" href="/static/creation.css"><link rel="stylesheet" href="/static/travel.css"><link rel="stylesheet" href="/static/homecoming.css"><link rel="stylesheet" href="/static/living-ui.css"><link rel="stylesheet" href="/static/journal.css"><script src="/static/app.js" type="module"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f5ea"><title>Unordinary — Make today different</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/household.css"><link rel="stylesheet" href="/static/discover.css"><link rel="stylesheet" href="/static/personalization.css"><link rel="stylesheet" href="/static/browse.css"><link rel="stylesheet" href="/static/creation.css"><link rel="stylesheet" href="/static/travel.css"><link rel="stylesheet" href="/static/homecoming.css"><link rel="stylesheet" href="/static/living-ui.css"><link rel="stylesheet" href="/static/journal.css"><link rel="stylesheet" href="/static/first-five.css"><script src="/static/app.js" type="module"></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="/" aria-label="Unordinary home"><svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="#fa613d" stroke-width="8" d="M20 0v40M0 20h40M6 6l28 28M6 34L34 6"/></svg>unordinary</a>
 <nav aria-label="Main navigation">
 <button data-page="discover" aria-current="page"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2 6-6 2 2-6z"/></svg>Discover</button>
@@ -8,21 +8,26 @@
 <main id="main" tabindex="-1">
 <section id="discover" class="page">
 <section id="homecoming-banner" aria-label="New Homecomings" hidden></section>
-<div class="day-grid">
-<div class="outings">
-  <h1>Make today<br><em>unordinary.</em></h1>
-  <p>Pick an activity. Put the screen away.</p>
-<button id="surprise" disabled><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><g transform="rotate(-13 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="3" d="M8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1"/></g></svg>Surprise me</button></div>
-<section class="finder" aria-label="Find an experience"><h2>What’s the plan?</h2><form id="filter"><div class="fields">
-<label>People<select name="players"><option value="1">Just me</option><option value="2">2 people</option><option value="3" selected>3 people</option><option value="4">4 people</option><option value="6">6 people</option><option value="8">8 people</option><option value="10">10 people</option></select></label>
+<section id="personalized-discovery" aria-label="Your daily experience">
+  <h1 class="pick-intro">Pick an activity. <em>Put the screen away.</em></h1>
+  <div class="pick-frame">
+    <div id="today-pick" aria-live="polite"><p>Finding an experience…</p></div>
+    <div class="pick-actions">
+      <button id="open-pick" class="primary" disabled>See how to play</button>
+      <button id="surprise" disabled><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><g transform="rotate(-13 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="3" d="M8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1"/></g></svg>Surprise me</button>
+    </div>
+  </div>
+  <div class="pick-tools">
+    <button class="quiet" id="adjust" aria-controls="for-today" aria-expanded="false">Adjust for today</button>
+    <button class="quiet" id="edit-preferences" aria-controls="preferences-form" aria-expanded="false" hidden>Household defaults</button>
+  </div>
+  <section id="for-today" hidden class="finder" aria-label="Find an experience"><h2>For today</h2><p>These filters only change this search. Time includes setup. Leave materials blank for activities that need none.</p><form id="filter"><div class="fields">
+<label>People<select name="players"><option value="1">Just me</option><option value="2">2 people</option><option value="3" selected>3 people</option><option value="4">4 people</option><option value="5">5 people</option><option value="6">6 people</option><option value="7">7 people</option><option value="8">8 people</option><option value="9">9 people</option><option value="10">10 people</option><option value="11">11 people</option><option value="12">12 people</option><option value="13">13 people</option><option value="14">14 people</option><option value="15">15 people</option><option value="16">16 people</option><option value="17">17 people</option><option value="18">18 people</option><option value="19">19 people</option><option value="20">20 people</option></select></label>
 <label>Time<select name="minutes"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
 <label>Setting<select name="setting"><option value="either">Anywhere</option><option value="indoors">Indoors</option><option value="outdoors">Outdoors</option></select></label>
-<label>Mood<select name="mood"><option value="">Any mood</option><option>playful</option><option>creative</option><option>adventurous</option><option>calm</option></select></label></div><details id="materials-picker"><summary>Materials</summary><fieldset><legend>What do you have?</legend><div class="checks" id="filter-materials"></div></fieldset></details><details class="suitability-filter"><summary>Suitability (optional)</summary><div class="preference-fields"><label>Suggested age group<select name="age_band"><option value="">Any age group</option><option value="3-4">3–4 years</option><option value="5-8">5–8 years</option><option value="9-12">9–12 years</option><option value="13-17">13–17 years</option><option value="adults">Adults</option></select></label><label>Preparation limit<select name="max_prep_minutes"><option value="">Any preparation</option><option value="0">No preparation</option><option value="5">Up to 5 min</option><option value="10">Up to 10 min</option><option value="20">Up to 20 min</option></select></label></div><label class="preference-inline"><input type="checkbox" name="seated_only">Seated-play option</label></details><button type="submit" class="primary">Find my experience →</button> </form></section></div>
-<section id="personalized-discovery" class="personalized-discovery" aria-label="Your daily experience" hidden>
-  <div class="today-top"><div><p class="eyebrow">A LITTLE ADVENTURE AWAITS</p><h2>Today's experience.</h2></div><button type="button" id="edit-preferences" aria-expanded="false">Personalize</button></div>
-  <div id="today-pick" aria-live="polite"><p>Finding an experience…</p></div>
+<label>Mood<select name="mood"><option value="">Any mood</option><option>playful</option><option>creative</option><option>adventurous</option><option>calm</option></select></label></div><details id="materials-picker"><summary>Materials</summary><fieldset><legend>What do you have?</legend><div class="checks" id="filter-materials"></div></fieldset></details><details class="suitability-filter"><summary>Suitability (optional)</summary><div class="preference-fields"><label>Suggested age group<select name="age_band"><option value="">Any age group</option><option value="3-4">3–4 years</option><option value="5-8">5–8 years</option><option value="9-12">9–12 years</option><option value="13-17">13–17 years</option><option value="adults">Adults</option></select></label><label>Preparation limit<select name="max_prep_minutes"><option value="">Any preparation</option><option value="0">No preparation</option><option value="5">Up to 5 min</option><option value="10">Up to 10 min</option><option value="20">Up to 20 min</option></select></label></div><label class="preference-inline"><input type="checkbox" name="seated_only">Seated-play option</label></details><button type="submit" class="primary">Find my experience →</button> </form></section>
   <form id="preferences-form" class="preferences-form" hidden>
-    <h3>Make it yours.</h3><p>Optional household preferences. No names, dates of birth or personal health details. All selected age groups must match suggested suitability.</p>
+    <h3>Household defaults</h3><p>Saved for future daily picks and Surprise me. No names, dates of birth or personal health details. All selected age groups must match suggested suitability.</p>
     <fieldset><legend>Age groups you play with (optional)</legend><div class="preference-checks"><label><input type="checkbox" name="age_bands" value="3-4">3–4 years</label><label><input type="checkbox" name="age_bands" value="5-8">5–8 years</label><label><input type="checkbox" name="age_bands" value="9-12">9–12 years</label><label><input type="checkbox" name="age_bands" value="13-17">13–17 years</label><label><input type="checkbox" name="age_bands" value="adults">Adults</label></div></fieldset>
     <div class="preference-fields">
       <label>Usual group size<input name="players" type="number" min="1" max="20" value="3" required></label>
@@ -36,7 +41,7 @@
     <div class="actions"><button type="submit" class="primary">Save preferences</button><button id="clear-preferences" type="button">Clear preferences</button></div>
     <p id="preferences-status" role="status"></p>
   </form>
-  <p id="surprise-preference-note" class="preference-muted" hidden>Surprise me also respects your saved preferences and current Explore results.</p>
+  <p id="surprise-preference-note" class="preference-muted" hidden>Surprise me also respects your saved preferences and current search results.</p>
 </section>
 <section aria-labelledby="collections-title" class="quick-collections">
 <div class="collections-intro"><div><p class="eyebrow">A little something for every day</p><h2 id="collections-title">What kind of day is it?</h2></div><p>Choose what fits your moment.</p></div>

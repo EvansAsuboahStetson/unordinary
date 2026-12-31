@@ -16,7 +16,7 @@ export function compactAge(ages){
 export function directCountLabel(n){
   return Number.isInteger(n)&&n>0?n+' reinvention'+(n===1?'':'s'):'';
 }
-function total(x){
+export function total(x){
   const prep=x.suitability?.prep_minutes;
   return Number.isFinite(prep)&&prep>=0?x.minutes+prep:Infinity;
 }

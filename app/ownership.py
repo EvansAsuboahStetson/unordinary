@@ -135,6 +135,16 @@ def record_play(store,actor,id,data):
         row=conn.execute('SELECT created_at FROM play_session WHERE household_id=? AND id=?',(actor,key)).fetchone()
         return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=row['created_at'])
 
+def last_note(store,actor,id):
+    if actor is None:
+        raise HTTPException(403,'Sign in to a household to view your journal.')
+    with store.connection() as conn:
+        row=conn.execute("""SELECT p.reflection FROM play_session p
+            JOIN visible_experience v ON v.id=p.experience_id
+            WHERE p.household_id=? AND p.experience_id=? AND trim(p.reflection)<>''
+            ORDER BY p.created_at DESC,p.rowid DESC LIMIT 1""",(actor,id)).fetchone()
+        return {'reflection':row['reflection'] if row else None}
+
 def journal(store,actor,limit=50,offset=0):
     if actor is None: raise HTTPException(403,'Sign in to a household to view your journal.')
     with store.connection() as conn:

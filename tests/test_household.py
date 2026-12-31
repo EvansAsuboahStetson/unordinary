@@ -62,6 +62,7 @@ def test_anonymous_requests_cannot_access_private_resources(client):
     assert client.get('/api/household/session').json()=={'enabled':True,'household':None}
     assert client.get('/api/experiences').status_code==200
     for method,path,body in [
+        ('GET','/api/experiences/cup-kingdom/last-note',None),
         ('GET','/api/workshop',None),('GET','/api/plays',None),
         ('GET','/api/local/experiences/cup-kingdom/origin',None),
         ('GET','/api/local/videos/cup-kingdom',None),
@@ -786,3 +787,22 @@ def test_recovery_protects_pending_and_expired_draft(client,monkeypatch):
     entry=next(x for x in c.get('/api/admin/submissions').json() if x['id']==child)
     assert c.post('/api/admin/submissions/'+child+'/decision',json=CHECKS|dict(action='approve',version=0,relationship_checked=True,trial_checked=True,source_token=entry['origin']['source_token'])).is_success
     assert c.get(HOMECOMINGS).json()[0]['kind']=='inspired'
+
+
+def test_last_note_is_private_and_independent_of_journal_page(client):
+    admin_login(client)
+    provision(client,'note-a')
+    provision(client,'note-b')
+    login(client,'note-a')
+    path='/api/experiences/cup-kingdom'
+    def record(note):
+        play={'id':str(uuid.uuid4()),'outcome':'stopped','reflection':note}
+        assert client.post(path+'/plays',json=play).status_code==201
+    record('Use three cups')
+    record('Use four cups')
+    for _ in range(51):
+        record('')
+    assert client.get(path+'/last-note').json()=={'reflection':'Use four cups'}
+    assert client.get('/api/experiences/mirror-makers/last-note').json()=={'reflection':None}
+    login(client,'note-b')
+    assert client.get(path+'/last-note').json()=={'reflection':None}

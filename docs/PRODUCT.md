@@ -53,3 +53,7 @@ Homecoming is a recurring celebration rather than a return command. Approved rou
 [Household journal](JOURNAL_UI.md) introduces a compact unread notice, an illustrated milestone story before keepsake actions, and contextual return links. Creators can select a local illustration or use the automatic category cover. Activity instructions and safety appear before supporting information.
 
 The household Library shows saved and tried activities beside the private journal on wide screens. On phones, Jump to journal skips the shelves. Empty shelves lead to Discover. Journeys show a paper plane between approved stops. Before the first approval, the route explains First inspiration without announcing another stop or showing an empty progress bar.
+
+## First five minutes (Phase 5.10.1 and 5.10.2)
+
+[Discover and Ready to play](FIRST_FIVE.md) put one eligible suggestion before the finder. The household can try an activity, save a private reflection, then open the existing guided reinvention flow. The local pilot still requires sign-in in household mode.

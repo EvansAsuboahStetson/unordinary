@@ -82,6 +82,9 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     def workshop(actor=Depends(sessions.require)): return store.workshop(actor)
     @app.post('/api/experiences/{id}/plays',status_code=201)
     def record_play(id:str,data:ownership.Play,actor=Depends(sessions.require)):return ownership.record_play(store,actor,id,data)
+    @app.get('/api/experiences/{id}/last-note')
+    def last_note(id:str,actor=Depends(sessions.require)):
+        return ownership.last_note(store,actor,id)
     @app.get('/api/plays')
     def journal(limit:int=50,offset:int=0,actor=Depends(sessions.require)):
         if not 1<=limit<=100 or not 0<=offset<=100000:raise HTTPException(422,'Invalid journal page.')

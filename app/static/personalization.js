@@ -14,7 +14,7 @@ export function suitabilityDetails(x){
   section.append(el('p','Suggested guidance only. An adult should check suitability, environment and supervision before playing.','preference-muted'));
   return section;
 }
-export function preferenceController({request,art,onOpen,onChange}){
+export function preferenceController({request,onChange}){
   const host=$('#personalized-discovery'),form=$('#preferences-form'),edit=$('#edit-preferences'),pick=$('#today-pick');
   let epoch=0,busy=false,loaded=false,refreshQueued=false;
   function loadForm(p){
@@ -28,24 +28,10 @@ export function preferenceController({request,art,onOpen,onChange}){
     if(syncForm)loadForm(next.preferences);
     loaded=true;
     edit.disabled=false;
-    edit.textContent=next.preferences?'Edit preferences':'Personalize';
+    edit.hidden=false;
     $('#clear-preferences').hidden=!next.preferences;
     $('#surprise-preference-note').hidden=!next.preferences;
-    const r=next.recommendation;
-    if(!r){
-      pick.replaceChildren(el('p','No experience matches all your saved preferences right now. Try adjusting time, group size or available materials if appropriate. Suitability requirements have not been relaxed.','today-empty'));
-    }else{
-      const x=r.experience,content=el('div',undefined,'today-content');
-      // Use a paragraph rather than duplicating catalog heading names.
-      content.append(el('p',next.mode==='personalized'?'PICKED FOR YOUR HOUSEHOLD':'EDITORIAL PICK · PERSONALIZE TO TAILOR','eyebrow'),el('p',x.title,'today-name'),el('p',x.description),el('p',r.total_minutes+' min including preparation · '+x.min_players+'–'+x.max_players+' people','preference-muted'),el('p',suitabilitySummary(x),'preference-muted'));
-      const reasons=el('ul',undefined,'today-reasons');
-      for(const reason of r.reasons)reasons.append(el('li',reason));
-      content.append(reasons);
-      const btn=el('button','Let’s do this →','primary');btn.type='button';btn.addEventListener('click',()=>onOpen(x.id));content.append(btn);
-      const card=el('div',undefined,'today-card');card.append(art(x),content);
-      pick.replaceChildren(card);
-    }
-    onChange(next.preferences?new Set(next.eligible_ids):null);
+    onChange(next.preferences?new Set(next.eligible_ids):null,next);
   }
   function setOpen(open){form.hidden=!open;edit.setAttribute('aria-expanded',String(open));if(open)form.querySelector('input').focus();}
   edit.disabled=true;
@@ -69,7 +55,7 @@ export function preferenceController({request,art,onOpen,onChange}){
     if(busy)return;
     busy=true;edit.disabled=true;const seq=++epoch;
     onChange(new Set());
-    for(const btn of pick.querySelectorAll('button'))btn.disabled=true;
+    $('#open-pick').disabled=true;
     for(const c of form.querySelectorAll('input,select,button'))c.disabled=true;
     const status=$('#preferences-status');status.textContent='Saving…';
     try{

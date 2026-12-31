@@ -2,11 +2,11 @@ import { traveling } from './travel.js';
 import { homecomingController } from './homecoming.js';
 import { creationGuide } from './creation.js';
 import { invitationFor } from './invitations.mjs';
-import { browseItems, compactAge, directCountLabel } from './browse.mjs';
+import { total, browseItems, compactAge, directCountLabel } from './browse.mjs';
 import { bindHousehold, boundFetch } from './household-context.js';
 import { videoPanel, uploadVideo, validateVideo } from './video.js';
 import { comparison, familyTree } from './dna.js';
-import { preferenceController, suitabilityDetails, suitabilitySummary } from './personalization.js';
+import { preferenceController, suitabilityDetails } from './personalization.js';
 const $ = s => document.querySelector(s);
 const materials = ['paper','cups','soft ball','chalk','cardboard','pencils'];
 const categoryNames = {game:'Physical game',adventure:'Adventure',creative:'Creative challenge',tradition:'Tradition'};
@@ -39,17 +39,20 @@ function art(x) {
   img.src = '/static/art/' + coverFor(x) + '.svg';
   return img;
 }
+function duration(x){
+  return Number.isFinite(total(x))?total(x)+' min total':x.minutes+' min play · setup unknown';
+}
+function groupSize(x){
+  const n=x.min_players===x.max_players?x.min_players:x.min_players+'–'+x.max_players;
+  return n+(x.max_players===1?' player':' people');
+}
 function meta(x){return `${categoryNames[x.category]} · ${x.minutes} min · ${x.min_players}–${x.max_players} people`;}
 const reviewLabels={pending:'Awaiting review',needs_changes:'Needs changes',rejected:'Rejected',unpublished:'Unpublished',approved:'Approved'};
 function card(x, pending=false, discover=false){
   const el=node('article',undefined,'activity'),content=node('div',undefined,'card-content');
   if (discover) {
-    const badge = node('span', categoryNames[x.category], 'kind '+x.category);
-    const place = {indoors:'Indoors', outdoors:'Outdoors', either:'Anywhere'}[x.setting];
-    content.append(badge);
     const facts = node('div', undefined, 'facts');
-    const players = x.min_players === x.max_players ? x.min_players : x.min_players+'–'+x.max_players;
-    for (const [key, value] of [['time',x.minutes+' min'],['players',players+(x.max_players===1?' player':' people')],['place',place]]) {
+    for (const [key, value] of [['time',duration(x)],['players',groupSize(x)]]) {
       const fact = node('span');
       fact.append($('#preview-'+key).previousElementSibling.cloneNode(true), value);
       facts.append(fact);
@@ -60,7 +63,8 @@ function card(x, pending=false, discover=false){
     const chips=node('div',undefined,'card-chips');
     const s=x.suitability;
     const age=node('span',compactAge(s?.age_bands),'card-chip');age.title='Suggested age guidance; check the full activity details.';chips.append(age);
-    if(s){chips.append(node('span',s.prep_minutes?s.prep_minutes+' min setup':'No setup','card-chip'));if(s.seated)chips.append(node('span','Seated option','card-chip'));}
+    chips.append(node('span',{indoors:'Indoors', outdoors:'Outdoors', either:'Anywhere'}[x.setting],'card-chip'));
+    if(s?.seated)chips.append(node('span','Seated option','card-chip'));
     content.append(chips);
 
   } else content.append(node('p',meta(x),'meta'),node('h3',x.title),node('p',x.description));
@@ -137,7 +141,68 @@ async function refreshSummary(){
   }finally{syncSaveButtons();}
 }
 const surpriseChoices=()=>visible.filter(x=>surpriseEligible===null||surpriseEligible.has(x.id));
-const personalization=preferenceController({request,art,onOpen:id=>guard(()=>detail(id)),onChange:ids=>{surpriseEligible=ids;if($('#browse-sort').value==='best')renderCards(pool);else $('#surprise').disabled=!surpriseChoices().length;}});
+let daily=null,pickId=null,applied=[];
+const personalization=preferenceController({request,onChange:(ids,next)=>{
+  surpriseEligible=ids;
+  daily=next;
+  renderCards(pool);
+}});
+function constraints(){
+  const list=[...applied];
+  if(category)list.push(categoryNames[category]);
+  if(collection)list.push(document.querySelector('[data-collection="'+collection+'"] strong').textContent);
+  const term=$('#activity-search').value.trim();
+  if(term)list.push('“'+term+'”');
+  return list.join(' · ');
+}
+function showPick(){
+  const pick=$('#today-pick'),open=$('#open-pick');
+  pickId=null;
+  open.disabled=true;
+  if(householdMode&&!daily)return;
+  const filtered=Boolean(constraints());
+  const choices=surpriseChoices();
+  let x;
+  if(filtered)x=choices[0];
+  else if(householdMode)x=daily.recommendation?.experience;
+  else{
+    const editorial=choices.filter(item=>illustrations.has(item.id)&&Number.isFinite(total(item)));
+    if(editorial.length)x=editorial[Math.floor(Date.now()/86400000)%editorial.length];
+    else x=choices[0];
+  }
+  pick.replaceChildren();
+  if(!x){
+    const prefs=daily?.preferences;
+    const limits=prefs?[prefs.players+' people',prefs.max_minutes+' min total',prefs.setting,
+      prefs.materials.join(', ')||'No materials',prefs.max_prep_minutes+' min setup max',
+      ...prefs.age_bands,prefs.seated_only?'Seated option':''].filter(Boolean).join(' · '):'';
+    pick.append(node('h1','No experience matches'),node('p',[constraints(),limits].filter(Boolean).join(' · ')),
+      node('p',prefs?'Adjust your search or edit Household defaults.':'Adjust your search or clear filters.'));
+    return;
+  }
+  pickId=x.id;
+  open.disabled=false;
+  const image=art(x);image.loading='eager';
+  const info=node('div',undefined,'pick-info');
+  info.append(node('p',filtered?'FOR TODAY':daily?.preferences?'PICKED FOR YOUR HOUSEHOLD':'EDITORIAL PICK','eyebrow'),
+    node('p',x.title,'pick-name'),node('p',invitationFor(x),'pick-invitation'),
+    node('p',duration(x)+' · '+groupSize(x)+(x.suitability?.seated?' · Seated option':''),'pick-facts'),
+    node('p',x.materials.length?'Gather '+x.materials.join(', '):'No materials needed','pick-kit'));
+  if(!filtered&&daily?.preferences){
+    const why=node('details',undefined,'pick-why');
+    why.append(node('summary','Why this pick?'));
+    for(const reason of daily.recommendation.reasons)why.append(node('p',reason));
+    info.append(why);
+  }
+  pick.append(image,info);
+}
+$('#open-pick').addEventListener('click',()=>{if(pickId)guard(()=>detail(pickId,null,$('#open-pick')));});
+function adjust(open){
+  $('#for-today').hidden=!open;
+  $('#adjust').setAttribute('aria-expanded',String(open));
+  if(open)$('#filter').elements.players.focus();
+}
+$('#adjust').addEventListener('click',()=>adjust($('#for-today').hidden));
 const tabs = document.querySelectorAll('[data-category]');
 function renderCards(items) {
   pool = items;
@@ -149,12 +214,13 @@ function renderCards(items) {
   for(const b of document.querySelectorAll('[data-collection]'))b.setAttribute('aria-pressed',String(b.dataset.collection===collection));
   $('#reset').textContent=category||collection||term||advancedActive||sort!=='catalog'?'Clear filters':'See all';
   $('#surprise').disabled = !surpriseChoices().length;
+  showPick();
   $('#cards').replaceChildren(...visible.map(x => card(x, false, true)));
   syncSaveButtons();
   $('#result-count').textContent = String(visible.length);
   if (!visible.length) {
     const empty = node('div', undefined, 'empty');
-    empty.append(node('p','No matches. Try another search or clear your filters.'));
+    empty.append(node('p','No matches. '+constraints()),button('Change today’s filters',()=>adjust(true)));
     $('#cards').append(empty);
   }
 }
@@ -166,11 +232,13 @@ $('#activity-search').addEventListener('input', () => renderCards(pool));
 $('#browse-sort').addEventListener('change',()=>renderCards(pool));
 for(const b of document.querySelectorAll('[data-collection]'))b.addEventListener('click',()=>{collection=collection===b.dataset.collection?'':b.dataset.collection;renderCards(pool);});
 $('#surprise').addEventListener('click', () => {
-  const choices=surpriseChoices();
-  if (choices.length) guard(() => detail(choices[Math.floor(Math.random()*choices.length)].id));
+  const all=surpriseChoices();
+  const choices=all.length>1?all.filter(x=>x.id!==pickId):all;
+  if (choices.length) guard(() => detail(choices[Math.floor(Math.random()*choices.length)].id,null,$('#surprise')));
 });
 function resetFilters() {
   ++navigation;
+  applied=[];adjust(false);
   category = '';collection='';advancedActive=false;hasCatalog=false;
   $('#browse-sort').value='catalog';
   $('#activity-search').value = '';
@@ -195,7 +263,7 @@ $('#filter-materials').addEventListener('change', () => {
   $('#materials-picker summary').textContent = count ? 'Materials ('+count+')' : 'Materials';
 });
 async function catalog(){const seq=navigation;const [data]=await Promise.all([request('/experiences'),refreshSummary()]);if(seq===navigation){hasCatalog=true;renderCards(data);if(householdMode)await homecomings.refreshBanner();}}
-async function detail(id,origin){
+async function detail(id,origin,trigger){
   if(!origin && householdMode && !$('#workshop').hidden){
     const section=collectionSection;
     origin={label:collectionLabels[section],back:()=>workshop(section)};
@@ -215,22 +283,61 @@ async function detail(id,origin){
   const [x,line,work] = result;
   if(epoch===saveEpoch&&!saving.size){savedIds=new Set(work.saved.map(s=>s.id));savedReady=true;}
   history.replaceState(null,'',location.pathname+'?experience='+encodeURIComponent(id));
-  const back=origin?button('Back to '+origin.label,origin.back,'quiet'):button('← Back to discovery',async()=>{show('discover');const current=navigation;if(!hasCatalog)await catalog();else{await refreshSummary();if(current===navigation)renderCards(pool);}if(current!==navigation)return;if(householdMode){await personalization.refresh();if(current===navigation)await homecomings.refreshBanner();}if(current!==navigation)return;const target=[...document.querySelectorAll('[data-open-id]')].find(b=>b.dataset.openId===id);if(target)target.focus();else $('#results').scrollIntoView();},'quiet');
+  const back=origin?button('Back to '+origin.label,origin.back,'quiet'):button('← Back to discovery',async()=>{show('discover');const current=navigation;if(!hasCatalog)await catalog();else{await refreshSummary();if(current===navigation)renderCards(pool);}if(current!==navigation)return;if(householdMode){await personalization.refresh();if(current===navigation)await homecomings.refreshBanner();}if(current!==navigation)return;if(trigger&&!trigger.disabled){trigger.focus();return;}const target=[...document.querySelectorAll('[data-open-id]')].find(b=>b.dataset.openId===id);if(target)target.focus();else $('#results').scrollIntoView();},'quiet');
   if(origin)back.classList.add('return-to-story');
   const layout=node('div',undefined,'detail-layout');const body=node('div');const instructions=node('ol');x.steps.forEach(s=>instructions.append(node('li',s)));const actions=node('div',undefined,'actions');const status=node('p');status.setAttribute('role','status');let isDone=work.completed.some(s=>s.id===id);
   const turn=work.turns?.find(t=>t.parent===id);
   const save=makeSaveButton(x,false,status);
-  const playArea=node('div');
-  const done=householdMode?button('Log play session',async()=>{
-    if(!playArea.hasChildNodes())playArea.append(playForm(id,x.title,turn));
-    playArea.hidden=!playArea.hidden;
-    if(!playArea.hidden)playArea.querySelector('select').focus();
-  },'primary'):button(isDone?'Tried ✓':'We tried it!',async()=>{await request('/experiences/'+id+'/completed','PUT');isDone=true;done.textContent='Tried ✓';status.textContent='Added to your completed experiences.';},'primary');
-  playArea.hidden=true;
-  const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));actions.append(done,save,button(turn?'Reinvent for this journey':'Reinvent this',async()=>{if(turn?.draft)return guide.landing();if(turn&&!turn.played){status.textContent='Log a completed play session first.';done.focus();return;}const source=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');if(seq===navigation)openCreate(x,false,source,null,turn?.id);}),button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));const videoArea=node('div');body.append(node('p',meta(x),'eyebrow'),node('h1',x.title),node('p',x.description),node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),node('h3','How to do it'),instructions,node('p',x.safety,'notice'),actions,playArea,share,status,suitabilityDetails(x));
+  const ready=node('section',undefined,'ready');
+  ready.append(node('h2','Ready to play'),node('h3','What you need'),node('p',x.materials.join(', ')||'Nothing special'),
+    node('p',x.safety,'notice'),node('h3','How to play'),instructions);
+  const memory=node('aside',undefined,'last-note');
+  memory.hidden=true;
+  function showNote(text){
+    if(!text)return;
+    memory.replaceChildren(node('strong','Your last private note'),node('p',text));
+    memory.hidden=false;
+  }
+  if(householdMode){
+    request('/experiences/'+encodeURIComponent(id)+'/last-note').then(result=>{
+      if(seq===navigation&&memory.hidden)showNote(result.reflection);
+    }).catch(()=>{if(seq===navigation&&memory.hidden){
+      memory.textContent='Your previous note could not load. Reopen the activity to retry.';
+      memory.hidden=false;
+    }});
+  }
+  const overview=node('div',undefined,'play-overview');
+  const title=node('div');
+  title.append(node('p',duration(x)+' · '+groupSize(x),'eyebrow'),node('h1',x.title));
+  overview.append(art(x),title,node('p',x.description),memory);
+  body.append(ready);
+  const reinvent=button(turn?'Reinvent for this journey':'Reinvent this',async()=>{
+    if(turn?.draft)return guide.landing();
+    if(turn&&!turn.played){status.textContent='Log a completed play session first.';body.querySelector('.play-choices button').focus();return;}
+    const source=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');
+    if(seq===navigation)openCreate(x,false,source,null,turn?.id);
+  });
+  if(householdMode){
+    body.append(playForm(id,x.title,turn,(reflection,completed)=>{
+      showNote(reflection);
+      if(!completed)return;
+      reinvent.textContent='We changed something';
+      reinvent.className='primary';
+    }));
+  }else{
+    const done=button(isDone?'Tried ✓':'We tried it!',async()=>{
+      await request('/experiences/'+id+'/completed','PUT');
+      isDone=true;done.textContent='Tried ✓';status.textContent='Added to your completed experiences.';
+    },'primary');
+    actions.append(done);
+  }
+  const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(node('p','Only people using this installation can open this activity. Your journal stays private.'),label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));
+  actions.append(reinvent,save,button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));
+  const videoArea=node('div');
+  body.append(actions,share,status,suitabilityDetails(x));
   body.append(videoArea);
   if(householdMode && work.published.some(item=>item.id===id)) body.append(trips.startPanel(x));
-  const lineage=node('details',undefined,'lineage');lineage.append(node('summary','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected,origin))));body.append(lineage);layout.append(art(x),body);$('#detail').replaceChildren(back,layout);syncSaveButtons();
+  const lineage=node('details',undefined,'lineage');lineage.append(node('summary','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected,origin))));body.append(lineage);layout.append(overview,body);$('#detail').replaceChildren(back,layout);syncSaveButtons();
   if(!x.parent_id){videoArea.append(videoPanel(x));return;}
   videoArea.append(node('p','Loading source and reinvention…','dna-muted'));
   try{
@@ -245,39 +352,55 @@ async function detail(id,origin){
     videoArea.replaceChildren(node('p','Reinvented from: '+(original?.title||'Source unavailable')),node('p',x.change_note||''),node('p','Comparison could not load. Refresh to retry.','dna-muted'),videoPanel(x));
   }
 }
-function playForm(id,title,turn){
+function playForm(id,title,turn,onSaved){
+  const section=node('section',undefined,'after-play');
   const form=node('form',undefined,'play-form');
-  form.append(node('h3','Record your real-world play'),node('p','Only record a session after you actually tried '+title+'.'));
-  const outcomeLabel=node('label','How did it go?'),outcome=node('select');
-  for(const [value,label] of [['completed','We completed it'],['stopped','We stopped before finishing']]){
-    const option=node('option',label);option.value=value;outcome.append(option);
+  const choices=node('div',undefined,'actions play-choices');
+  let key=crypto.randomUUID(),busy=false,outcome;
+  form.hidden=true;
+  const message=node('p');message.id='play-status';message.setAttribute('role','status');
+  for(const [value,label] of [['completed','Played it'],['stopped','Stopped early']]){
+    const choice=button(label,()=>{
+      if(busy)return;
+      outcome=value;
+      for(const other of choices.children)other.setAttribute('aria-pressed',String(other===choice));
+      form.hidden=false;
+      message.textContent='';
+      reflection.focus();
+    },value==='completed'?'primary':'secondary');
+    choice.setAttribute('aria-pressed','false');
+    choices.append(choice);
   }
-  outcomeLabel.append(outcome);
+  form.append(node('p','Save this round of '+title+' to your private household journal.'));
   const reflectionLabel=node('label','Reflection (optional)'),reflection=node('textarea');
   reflection.maxLength=300;reflection.rows=3;reflection.placeholder='What worked? Would you play again? No identifying details.';
   reflectionLabel.append(reflection);
   const submit=node('button','Save play session','primary');submit.type='submit';
-  const message=node('p');message.id='play-status';message.setAttribute('role','status');
-  form.append(outcomeLabel,reflectionLabel,submit,message);
-  let key=crypto.randomUUID(),busy=false;
-  form.addEventListener('submit',e=>{
-    e.preventDefault();if(busy)return;
-    const payload={id:key,outcome:outcome.value,reflection:reflection.value};
-    busy=true;submit.disabled=true;outcome.disabled=true;reflection.disabled=true;
+  form.append(reflectionLabel,submit);
+  section.append(node('h2','After you play'),choices,form,message);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(busy||!outcome)return;
+    const payload={id:key,outcome,reflection:reflection.value};
+    busy=true;submit.disabled=true;reflection.disabled=true;
+    for(const choice of choices.children)choice.disabled=true;
     message.textContent='Saving session…';
-    guard(async()=>{
-      try{
-        await request('/experiences/'+encodeURIComponent(id)+'/plays','POST',payload);
-        key=crypto.randomUUID();form.reset();message.textContent='Play session saved to your private journal.';
-        if(turn && payload.outcome==='completed'){
-          turn.played=true;
-          message.textContent+=' Ready to reinvent for this journey.';
-        }
-      }catch(error){message.textContent=error.message+' Retry the same session to avoid duplicate records.';}
-      finally{busy=false;submit.disabled=false;outcome.disabled=false;reflection.disabled=false;}
-    });
+    try{
+      const saved=await request('/experiences/'+encodeURIComponent(id)+'/plays','POST',payload);
+      key=crypto.randomUUID();form.reset();form.hidden=true;outcome=null;
+      for(const choice of choices.children)choice.setAttribute('aria-pressed','false');
+      message.textContent='Play session saved to your private journal.';
+      const completed=payload.outcome==='completed';
+      if(turn&&completed){turn.played=true;message.textContent+=' Ready to reinvent for this journey.';}
+      onSaved(saved.reflection,completed);
+      message.tabIndex=-1;message.focus();
+    }catch(error){message.textContent=error.message+' Retry the same session to avoid duplicate records.';}
+    finally{
+      busy=false;submit.disabled=false;reflection.disabled=false;
+      for(const choice of choices.children)choice.disabled=false;
+    }
   });
-  return form;
+  return section;
 }
 function journalPanel(data){
   const section=node('section',undefined,'journal-panel');section.setAttribute('aria-label','Private experience journal');
@@ -287,7 +410,7 @@ function journalPanel(data){
     const cell=node('div');cell.append(node('strong',String(value)),node('p',label,'journal-muted'));summary.append(cell);
   }
   section.append(summary);
-  if(!data.entries.length)section.append(node('p','No sessions yet. Try an activity and select Log play session.','empty'));
+  if(!data.entries.length)section.append(node('p','No sessions yet. Choose Played it or Stopped early after trying an activity.','empty'));
   for(const entry of data.entries){
     const card=node('article',undefined,'journal-entry');
     card.append(node('h3',entry.title),node('p',(entry.outcome==='completed'?'Completed':'Stopped')+' · '+new Date(entry.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),'journal-muted'));
@@ -556,7 +679,11 @@ async function workshop(selected){
   root.append(group,panel);
   await select(collectionSection);
 }
-$('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const seq=++navigation;guard(async()=>{const b=form.querySelector('[type=submit]');b.disabled=true;try{const items=await request('/discover','POST',{players:Number(f.get('players')),minutes:Number(f.get('minutes')),setting:f.get('setting'),mood:f.get('mood')||null,materials:f.getAll('materials'),age_band:f.get('age_band')||null,max_prep_minutes:f.get('max_prep_minutes')===''?null:Number(f.get('max_prep_minutes')),seated_only:f.has('seated_only')});if(seq===navigation){await refreshSummary();if(seq!==navigation)return;advancedActive=true;hasCatalog=true;renderCards(items);$('#materials-picker').open=false;$('#results').scrollIntoView();}}finally{b.disabled=false;}});});
+$('#filter').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const seq=++navigation;guard(async()=>{const b=form.querySelector('[type=submit]');b.disabled=true;try{const items=await request('/discover','POST',{players:Number(f.get('players')),minutes:Number(f.get('minutes')),setting:f.get('setting'),mood:f.get('mood')||null,materials:f.getAll('materials'),age_band:f.get('age_band')||null,max_prep_minutes:f.get('max_prep_minutes')===''?null:Number(f.get('max_prep_minutes')),seated_only:f.has('seated_only')});if(seq===navigation){await refreshSummary();if(seq!==navigation)return;advancedActive=true;hasCatalog=true;
+    applied=[f.get('players')==='1'?'1 person':f.get('players')+' people',f.get('minutes')+' min total',
+      f.get('setting'),f.get('mood'),f.getAll('materials').join(', ')||'No materials',f.get('age_band'),
+      f.get('max_prep_minutes')?f.get('max_prep_minutes')+' min setup max':'',f.has('seated_only')?'Seated option':''].filter(Boolean);
+    renderCards(items.filter(x=>total(x)<=Number(f.get('minutes'))));$('#materials-picker').open=false;$('#results').scrollIntoView();}}finally{b.disabled=false;}});});
 $('#reset').addEventListener('click',resetFilters);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>guard(async()=>{if(!await guide.leave())return;
   if(b.dataset.page==='discover'){show('discover');resetFilters();}
