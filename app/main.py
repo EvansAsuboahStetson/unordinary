@@ -136,7 +136,10 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
         return ownership.journal(store,actor,limit,offset)
     @app.get('/')
     def index(request:Request):
-        if enabled and sessions.identify(request) is None:return RedirectResponse('/account',status_code=303)
+        if enabled and sessions.identify(request) is None:
+            if managed:
+                return FileResponse(STATIC/'home.html')
+            return RedirectResponse('/account',status_code=303)
         return FileResponse(STATIC/'index.html')
     @app.get('/identity/{role}')
     def identity_page(role: str):
