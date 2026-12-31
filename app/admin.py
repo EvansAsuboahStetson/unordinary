@@ -60,6 +60,11 @@ def router(store,password,household_auth=False,*,managed=None):
     sessions=AdminSessions(None if managed else password)
     require_admin = managed.require_admin if managed else sessions.require
     api=APIRouter(prefix='/api/admin')
+    @api.get("/pilot-interest.csv")
+    def export_interest(role=Depends(require_admin)):
+        from .pilot import export
+        return export(store)
+
     @api.post('/login')
     def login(data:Login,response:Response,request:Request):
         if managed: raise HTTPException(403,"Use Descope administrator sign-in.")
