@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg
+from fastapi import HTTPException
 from psycopg.rows import dict_row
 
 
@@ -31,6 +32,10 @@ class Connection:
         self.raw = raw
 
     def execute(self, sql, params=()):
+        # PostgreSQL text cannot store NUL. A bounded user-provided reflection
+        # or moderator reason can still contain one after JSON decoding.
+        if any(isinstance(value, str) and "\x00" in value for value in params):
+            raise HTTPException(422, "Text fields cannot include a null character.")
         statement = sql.strip()
         if statement == "BEGIN IMMEDIATE":
             return self.raw.execute("SELECT pg_advisory_xact_lock(%s)", (WRITE_LOCK,))

@@ -42,6 +42,8 @@ class Store:
         if self.is_postgres:
             with self.connection() as c:
                 postgres.initialize(c)
+                travel.initialize(c)
+                homecoming.migrate(c)
                 self.seed_editorial(c)
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)

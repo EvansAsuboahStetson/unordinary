@@ -188,6 +188,7 @@ def test_personal_editorial_source_only_available_for_exact_linked_version(clien
     source=client.get('/api/local/experiences/'+child+'/origin').json()['origin']
     assert source['status']=='source_private' and source['clip'] is None
 
+@pytest.mark.sqlite_file
 def test_legacy_claim_preserves_records_and_does_not_invent_play_dates(tmp_path,monkeypatch,clip):
     db=tmp_path/'legacy.sqlite'
     monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD',ADMIN)

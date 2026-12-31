@@ -21,7 +21,7 @@ PGDATABASE=unordinary_migration_drill python3 scripts/postgres_rehearsal.py /pri
 
 The importer verifies a private temporary snapshot, creates a new schema named `unordinary_rehearsal`, streams typed rows, checks each table count and recreates primary keys, full-column unique constraints and foreign keys in one transaction. It refuses to reuse an existing schema. A client-side conversion failure or server-side data error aborts the import. Choose a fresh disposable database for another drill. No source database is altered by the importer.
 
-This schema is for transfer verification. The app still requires SQLite. A writable PostgreSQL runtime also needs application migrations for server-side defaults, indexes including partial uniqueness, check constraints, transaction/concurrency behavior, portable queries, and isolation of identity/session data before cutover. Production backup scheduling and managed-service recovery require a separate exercise.
+The rehearsal schema verifies transfers. For a fresh staging installation, the application instead creates its writable tables from `app/migrations/001_postgres.sql` in the database selected by `DATABASE_URL`. Rehearsal data stays in its own schema. Importing existing households into the running app requires a separate cutover. Production backup scheduling and managed-service recovery require a separate exercise.
 
 The opt-in integration test initializes the full current catalog and an extra synthetic fixture, verifies exact text and binary transfer and a duplicate run's refusal. It requires an empty database supplied via libpq and leaves its schema in that disposable database for inspection.
 
