@@ -172,8 +172,8 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     if(item.state==='draft')moment('Your version is saved','Only your household can see this draft.');
     if(moments.childElementCount)card.append(moments);
     const history=node('details',undefined,'route-history');
-    const summary=node('summary','View journey');
-    summary.setAttribute('aria-label','View journey: '+item.stops[0].title);
+    const summary=node('summary','Game Passport');
+    summary.setAttribute('aria-label','Game Passport: '+item.stops[0].title);
     history.append(summary);
     const route=node('ol',undefined,'route-stops');
     route.setAttribute('aria-label','Journey stops in order');
@@ -186,6 +186,25 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         const li=node('li');
         li.append(node('small',stop.position?'Reinvention '+stop.position:'Original'),button(stop.title,()=>detail(stop.id),'quiet'));
         if(stop.change)li.append(node('p',stop.change));
+        const regions=new Intl.DisplayNames(undefined,{type:'region'});
+        const destination=node('p',stop.country ? regions.of(stop.country) : '');
+        li.append(destination);
+        if(stop.id===item.own_stamp){
+          action('Edit stamp country',li,async()=>{
+            if(li.querySelector('select'))return;
+            const codes=await request(api+'/passport-countries');
+            const select=node('select');
+            select.setAttribute('aria-label','Country for this stamp (optional)');
+            select.add(new Option('Leave country blank',''));
+            for(const code of codes)select.add(new Option(regions.of(code),code));
+            select.value=stop.country||'';
+            const editor=node('div');editor.append(select);li.append(editor);
+            action('Save country',editor,async()=>{
+              const saved=await request(api+'/'+item.id+'/passport/'+encodeURIComponent(stop.id),'PUT',{country:select.value});
+              stop.country=saved.country;destination.textContent=stop.country?regions.of(stop.country):'';editor.remove();
+            });
+          });
+        }
         route.append(li);
       }
     }
@@ -229,6 +248,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
       action('Open activity',area,()=>detail(tip.id),'primary');
     }
     if (item.state==='reinvent') {
+      area.append(node('p','Describe what you changed in your reinvention. Once approved, it becomes your household’s passport stamp.'));
       action('Reinvent for this journey',area,async()=>{
         const seq=current(),id=encodeURIComponent(tip.id);
         const [source,context]=await Promise.all([request('/experiences/'+id),request('/local/experiences/'+id+'/origin')]);

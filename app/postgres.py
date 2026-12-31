@@ -61,10 +61,15 @@ def initialize(conn):
     conn.execute("BEGIN IMMEDIATE")
     conn.execute("CREATE TABLE IF NOT EXISTS unordinary_schema_version (version INTEGER PRIMARY KEY)")
     versions = [row["version"] for row in conn.execute("SELECT version FROM unordinary_schema_version")]
+    if versions == [2]:
+        return
     if versions == [1]:
+        conn.raw.execute((Path(__file__).parent / 'migrations' / '002_passport.sql').read_text())
+        conn.execute('UPDATE unordinary_schema_version SET version=2 WHERE version=1')
         return
     if versions:
         raise RuntimeError("Unsupported Unordinary PostgreSQL schema version.")
     migration = Path(__file__).parent / "migrations" / "001_postgres.sql"
     conn.raw.execute(migration.read_text(encoding="utf-8"))
-    conn.execute("INSERT INTO unordinary_schema_version VALUES (1)")
+    conn.raw.execute((migration.parent / '002_passport.sql').read_text())
+    conn.execute("INSERT INTO unordinary_schema_version VALUES (2)")

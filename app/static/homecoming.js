@@ -164,6 +164,7 @@ export function homecomingController({request,node,button,art,show,current,detai
         const cell=node('li');
         cell.style.setProperty('--order',Math.min(stop.position,5));
         cell.append(node('span',String(stop.position+1),'homecoming-number'),node('p',stop.position===0?'Your original':stop.position===item.reinventions?'At this milestone':'A new variation','eyebrow'),node('h3',stop.title));
+        if(stop.country)cell.append(node('p',new Intl.DisplayNames(undefined,{type:'region'}).of(stop.country),'eyebrow'));
         if(stop.change)cell.append(node('p',stop.change));
         const openActivity=button('Open activity',()=>view(stop.id),'quiet');
         openActivity.setAttribute('aria-label','Open activity: '+stop.title);
@@ -171,7 +172,7 @@ export function homecomingController({request,node,button,art,show,current,detai
       }
     }
     appendStops(item.stops);
-    const story=node('section',undefined,'homecoming-section');story.append(node('h2','The journey so far'),route);
+    const story=node('section',undefined,'homecoming-section');story.append(node('h2','Game Passport'),route);
     let nextOffset=item.next_offset;
     if(nextOffset!==null){
       const more=button('Load more stops',async()=>{
