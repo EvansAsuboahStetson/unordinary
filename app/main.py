@@ -1,20 +1,40 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import os
-from fastapi import Depends, FastAPI, Request, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
+from .managed_identity import configured_identity
+from .environment import require_development_environment, video_uploads_enabled
 from . import video, moderation, admin, origin, household, ownership, personalization, security, drafts, travel, homecoming
 
 STATIC=Path(__file__).parent/'static'
+IDENTITY_CSP = (
+    "default-src 'none'; script-src 'self' https://descopecdn.com/npm/@descope/; "
+    "connect-src 'self' https://api.descope.com https://static.descope.com https://static2.descope.com; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static.descope.com; "
+    "font-src 'self' data: https://descopecdn.com; object-src 'none'; "
+    "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+)
 def create_app(db_path: Path | None = None, *, household_auth: bool | None = None):
+    require_development_environment()
+    uploads_enabled = video_uploads_enabled()
     store=Store(db_path or Path(os.getenv('UNORDINARY_DB','data/unordinary.sqlite3')))
     enabled=household_auth if household_auth is not None else os.getenv('UNORDINARY_HOUSEHOLD_AUTH','1')!='0'
-    sessions=household.Sessions(store,enabled)
+    private_catalog = os.getenv("UNORDINARY_PRIVATE_CATALOG", "0")
+    if private_catalog not in {"0", "1"}:
+        raise RuntimeError("UNORDINARY_PRIVATE_CATALOG must be 0 or 1.")
+    managed = configured_identity(store)
+    if (managed or private_catalog == "1") and not enabled:
+        raise RuntimeError("A private catalog requires household authentication.")
+    sessions=managed or household.Sessions(store,enabled)
+    catalog_routes = APIRouter(
+        dependencies=[Depends(sessions.require)] if managed or private_catalog == "1" else []
+    )
     @asynccontextmanager
     async def lifespan(app):
         store.initialize(); video.initialize(store)
@@ -35,6 +55,8 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
                 return JSONResponse({'detail':'Cross-origin writes are not allowed.'},status_code=403)
         response=await call_next(request)
         response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+        if managed and response.status_code == 200 and request.url.path in {'/identity/admin', '/identity/household'}:
+            response.headers['Content-Security-Policy'] = IDENTITY_CSP
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['Referrer-Policy']='no-referrer'
         response.headers['Cache-Control']='no-store'
@@ -44,6 +66,8 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     async def invalid_request(request,exc):return security.validation_response(request,exc)
     @app.exception_handler(NotFound)
     async def not_found(request, exc): return JSONResponse({'detail':'Experience not found'},status_code=404)
+    @app.get('/api/identity/config')
+    def identity_config(): return managed.config() if managed else {'provider':'local'}
     @app.get('/api/health')
     def health(): return {'status':'ok'}
     @app.get('/api/household/discovery')
@@ -52,15 +76,15 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     def preferences(data:personalization.Preferences,actor=Depends(sessions.require)):return personalization.save(store,actor,data)
     @app.delete('/api/household/preferences')
     def clear_preferences(actor=Depends(sessions.require)):return personalization.save(store,actor,None)
-    @app.get('/api/experiences')
+    @catalog_routes.get('/api/experiences')
     def catalog(): return store.public()
-    @app.post('/api/discover')
+    @catalog_routes.post('/api/discover')
     def discover(query: Discovery): return store.discover(query)
     @app.get('/api/discovery/summary')
     def browse_summary(actor=Depends(sessions.require)): return store.browse_summary(actor)
-    @app.get('/api/experiences/{id}')
+    @catalog_routes.get('/api/experiences/{id}')
     def detail(id: str): return store.get_public(id)
-    @app.get('/api/experiences/{id}/lineage')
+    @catalog_routes.get('/api/experiences/{id}/lineage')
     def lineage(id: str): return store.lineage(id)
     @app.get('/api/local/experiences/{id}/origin')
     def experience_origin(id: str,actor=Depends(sessions.require)): return origin.local_context(store,id,actor)
@@ -93,16 +117,22 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     def index(request:Request):
         if enabled and sessions.identify(request) is None:return RedirectResponse('/account',status_code=303)
         return FileResponse(STATIC/'index.html')
+    @app.get('/identity/{role}')
+    def identity_page(role: str):
+        if not managed or role not in {'admin', 'household'}:
+            raise HTTPException(404, 'Sign-in page unavailable.')
+        return FileResponse(STATIC/'identity.html')
     @app.get('/account')
     def account():return FileResponse(STATIC/'account.html')
     @app.get('/admin')
     def admin_page(): return FileResponse(STATIC/'admin.html')
-    app.include_router(sessions.router())
+    app.include_router(catalog_routes)
+    app.include_router(sessions.router(uploads_enabled=uploads_enabled))
     app.include_router(travel.router(store,sessions.require))
     app.include_router(homecoming.router(store,sessions.require))
     app.include_router(drafts.router(store,sessions.require))
-    app.include_router(video.router(store,sessions.require))
-    app.include_router(admin.router(store,os.getenv('UNORDINARY_ADMIN_PASSWORD'),enabled))
+    app.include_router(video.router(store,sessions.require,uploads_enabled=uploads_enabled))
+    app.include_router(admin.router(store,os.getenv('UNORDINARY_ADMIN_PASSWORD'),enabled,managed=managed))
     app.mount('/static',StaticFiles(directory=STATIC),name='static')
     return app
 app=create_app()

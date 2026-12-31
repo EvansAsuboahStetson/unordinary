@@ -3,6 +3,8 @@ services:
     build:
       context: .
       target: media-worker
+    environment:
+      UNORDINARY_ENV: ${UNORDINARY_ENV-development}
     network_mode: none
     read_only: true
     user: '10002:10001'
@@ -43,6 +45,9 @@ services:
         volume:
           nocopy: true
     environment:
+      UNORDINARY_ENV: ${UNORDINARY_ENV-development}
+      UNORDINARY_PRIVATE_CATALOG: ${UNORDINARY_PRIVATE_CATALOG-0}
+      UNORDINARY_VIDEO_UPLOADS: ${UNORDINARY_VIDEO_UPLOADS-1}
       UNORDINARY_ADMIN_PASSWORD: ${UNORDINARY_ADMIN_PASSWORD:-}
       UNORDINARY_MEDIA_SOCKET: /run/unordinary-media/worker.sock
       UNORDINARY_VIDEO_HOUSEHOLD_MIB: ${UNORDINARY_VIDEO_HOUSEHOLD_MIB:-100}

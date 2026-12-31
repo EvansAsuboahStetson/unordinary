@@ -102,3 +102,27 @@ def test_video_survives_restart(tmp_path, clip):
     with TestClient(create_app(path)) as c:
         assert c.get(URL).json()['video'] is not None
         assert c.get(URL+'/content').status_code==200
+
+
+def test_disabled_uploads_preserve_existing_clips_and_withdrawal(monkeypatch, tmp_path):
+    from app.store import Store
+
+    database = tmp_path / "existing.sqlite"
+    monkeypatch.setenv("UNORDINARY_VIDEO_UPLOADS", "0")
+    monkeypatch.setattr(video, "upload_snapshot", lambda *args: pytest.fail("upload started"))
+    with TestClient(create_app(database)) as client:
+        existing = b"synthetic fixture"
+        video.save(Store(database), ID, 1.0, existing)
+        assert client.get("/api/household/session").json()["video_uploads_enabled"] is False
+        assert client.put(URL, content=b"replacement", headers=HEADERS).status_code == 403
+        assert client.get(URL + "/content").content == existing
+        assert client.delete(URL, headers=HEADERS).status_code == 200
+        assert client.put(URL, content=b"new video", headers=HEADERS).status_code == 403
+        assert client.get(URL + "/content").status_code == 404
+
+
+@pytest.mark.parametrize("setting", ["", "yes", "2"])
+def test_invalid_upload_switch_rejects_startup(monkeypatch, tmp_path, setting):
+    monkeypatch.setenv("UNORDINARY_VIDEO_UPLOADS", setting)
+    with pytest.raises(RuntimeError, match="UNORDINARY_VIDEO_UPLOADS"):
+        create_app(tmp_path / "unused.sqlite")

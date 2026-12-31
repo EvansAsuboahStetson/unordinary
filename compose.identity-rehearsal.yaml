@@ -1,0 +1,24 @@
+# Overlay for a private local rehearsal using synthetic records and a dedicated project.
+# The base compose file keeps the loopback port binding and isolated media worker.
+services:
+  unordinary:
+    environment:
+      UNORDINARY_AUTH_PROVIDER: descope
+      UNORDINARY_HOUSEHOLD_AUTH: '1'
+      UNORDINARY_PRIVATE_CATALOG: '1'
+      UNORDINARY_VIDEO_UPLOADS: '0'
+      DESCOPE_PROJECT_ID: ${DESCOPE_PROJECT_ID:?Set the dedicated rehearsal project ID}
+      DESCOPE_ISSUER: ${DESCOPE_ISSUER:?Set its exact session JWT issuer}
+      DESCOPE_HOUSEHOLD_FLOW: ${DESCOPE_HOUSEHOLD_FLOW:?Set the verified-email flow ID}
+      DESCOPE_ADMIN_FLOW: ${DESCOPE_ADMIN_FLOW:?Set the administrator MFA flow ID}
+      UNORDINARY_IDENTITY_MAP: /run/unordinary/roster.json
+    volumes:
+      - rehearsal-data:/data
+      - type: bind
+        source: ${UNORDINARY_REHEARSAL_ROSTER:?Set an absolute path to the operator roster}
+        target: /run/unordinary/roster.json
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  rehearsal-data:

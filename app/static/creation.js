@@ -1,3 +1,5 @@
+import { uploadsEnabled } from './video.js';
+
 const prompts = {
   rules:'What will players do differently? Rewrite a play step.',
   materials:'Swap one object for another. Update Materials and explain how to use it.',
@@ -10,7 +12,7 @@ const stages = ['Name the moment you want to create. What will everyone do?',
   'Picture the group and the space. Choose only what you need.',
   'Write one action per line, then describe how an adult can keep play safe.',
   'Try one round away from the screen. Come back when you know what works.',
-  'Read through your idea. Only the text is autosaved. Choose a video again if you return later.'];
+  'Read through your idea before submitting it for review.'];
 const endpoint = '/household/drafts';
 const labels = {title:'Name',description:'Idea',category:'Category',setting:'Setting',mood:'Mood',
   minutes:'Minutes',min_players:'Minimum players',max_players:'Maximum players',
@@ -264,7 +266,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     const {step,source}=active;
     panels.forEach((panel,i)=>panel.hidden=i!==step);
     $('#remix-source').hidden=!source || step!==0;
-    $('.create-video').hidden=step!==4;
+    $('.create-video').hidden=!uploadsEnabled||step!==4;
     $('#idea-back').hidden=step===0;
     $('#idea-next').hidden=step>=3;
     $('#idea-next').textContent=step===2?'Try it out →':'Continue →';
@@ -343,7 +345,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     editor.noValidate=enabled;
     $('#idea-review').hidden=true;
     $('#idea-trial').hidden=true;
-    $('.create-video').hidden=false;
+    $('.create-video').hidden=!uploadsEnabled;
     for (const panel of panels.slice(0,3)) panel.hidden=false;
     active=null;
     f.steps.removeAttribute('maxlength');

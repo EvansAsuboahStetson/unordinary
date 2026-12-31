@@ -6,6 +6,12 @@ Browser → same-origin HTTP → FastAPI handlers → Pydantic validation / doma
 
 Tables: experience (unique ID, optional parent FK, payload, change note, editorial/pending status); saved and completed (unique experience FK). Parent creation stays immutable through the public API. A separate review state and version determine whether user-created activities become visible; recursive visibility hides descendants of unpublished ancestors. SQLite uses WAL and unique constraints to make repeat saves/completions idempotent. Queries use parameters; dynamic table names come only from a fixed internal allowlist. The discovery APIs filter out unapproved data. The default local pilot uses authenticated households and ownership checks. Legacy records require explicit administrator assignment. See [household design](HOUSEHOLDS.md). Admin review endpoints use a password-authenticated session and server-side role checks; see [moderation design](MODERATION.md). Video uploads are limited to the local pilot. No payments, profiles, child chat or location tracking.
 
+## Deployment environment
+
+Both the web and media-worker entry points read `UNORDINARY_ENV` before opening the database or creating the worker socket. Existing local runs default to `development` when the variable is absent. Compose forwards the setting to both services. An explicitly blank value, a misspelling, or any other unknown value fails startup. This release also refuses the reserved values `staging` and `production`. The setting expresses operator intent and cannot detect a misconfigured public host. Use only the loopback binding described in the README.
+
+When hosted environments become available, staging and production need separate databases, identity clients, secrets, sessions, and backups. Use synthetic households for staging. Keep the startup guards in place until the hosted controls have been implemented and reviewed.
+
 ## API
 
 | Method | Endpoint | Meaning |

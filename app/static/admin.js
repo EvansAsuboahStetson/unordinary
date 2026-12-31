@@ -1,4 +1,6 @@
 import { comparison } from './dna.js';
+import {identityConfig} from './identity-config.js';
+let provider;
 const $=s=>document.querySelector(s);
 const states={pending:'Awaiting review',approved:'Approved',needs_changes:'Needs changes',rejected:'Rejected',unpublished:'Unpublished'};
 let page=0, epoch=0;
@@ -12,6 +14,9 @@ async function api(path,method='GET',body){
 }
 function notice(text,error=false){$('#notice').textContent=text;$('#notice').classList.toggle('review-error',error);}
 function showLogin(message=''){
+  $('#login').hidden=provider!=='local';
+  $('#local-admin-help').hidden=provider!=='local';
+  $('#managed-admin-login').hidden=provider!=='descope';
   ++epoch;$('#queue').hidden=true;$('#items').replaceChildren();$('#household-admin').hidden=true;$('#household-list').replaceChildren();$('#provision-household').reset();$('#household-status').textContent='';$('#logout').hidden=true;$('#login-area').hidden=false;notice(message,!!message);
 }
 function check(text){const label=el('label',undefined,'checkline'),input=el('input');input.type='checkbox';label.append(input,el('span',text));return [label,input];}
@@ -98,6 +103,7 @@ function render(item){
   card.append(history);return card;
 }
 async function loadHouseholds(seq){
+  if(provider!=='local') {$('#household-admin').hidden=true;return;}
   const data=await api('/households');
   if(seq!==epoch)return;
   $('#household-admin').hidden=!data.enabled;
@@ -167,4 +173,4 @@ $('#logout').addEventListener('click',async()=>{try{await api('/logout','POST',{
 $('#refresh').addEventListener('click',load);
 $('#prev').addEventListener('click',()=>{if(page>0){page--;load();}});
 $('#next').addEventListener('click',()=>{page++;load();});
-load();
+identityConfig().then(config=>{provider=config.provider;return load();}).catch(error=>notice(error.message,true));

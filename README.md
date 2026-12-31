@@ -136,3 +136,14 @@ See [product scope](docs/PRODUCT.md), [architecture](docs/ARCHITECTURE.md), [des
 ## Living Experiences (Phase 5.7)
 
 Approved traveling reinventions celebrate milestones without ending travel. The creator receives private notifications at 1, 3, 10, 25 and subsequent multiples of 25 reinventions, with request-driven anniversaries after meaningful progress. Each keepsake references the approved version at its own milestone. Pass along unchanged, release a turn, extend once, or recover an expired handoff; unfinished writing is preserved privately and moderation remains protected. Earlier terminal receipts migrate into historical keepsakes. No public identity, private clip or journal data is shared. Back up the local database before updating; downgrading to the older binary after migration is unsupported. See [Living Experiences](docs/LIVING_EXPERIENCES.md).
+
+## Private beta foundation (development rehearsal)
+
+The application still runs on loopback. The beta foundation adds private catalog access, an upload switch, managed sign-in rehearsal, and data recovery tooling. Use a separate Compose project and synthetic records for rehearsals. The existing household database stays in its original volume. Hosted environments deliberately refuse startup pending the release gates.
+
+- [Environment separation](docs/ARCHITECTURE.md)
+- [Descope identity and invitation gates](docs/BETA_AUTH.md)
+- [SQLite recovery and PostgreSQL import rehearsal](docs/SQLITE_RECOVERY.md)
+- [Video upload control](docs/VIDEO.md)
+
+For managed login, mount a roster readable by the container's application user and use the project ID and flow IDs of a dedicated rehearsal tenant. With those settings exported, validate configuration with `docker compose -p unordinary-identity-rehearsal -f compose.yaml -f compose.identity-rehearsal.yaml config --quiet`. The overlay switches on household authentication and catalog protection and disables media uploads. Local and rehearsal services both default to port 8080; run them at separate times or explicitly change the rehearsal loopback port.

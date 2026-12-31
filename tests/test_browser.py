@@ -99,9 +99,11 @@ def test_late_missing_link_does_not_interrupt_creation(browser_page, live_server
     page.goto(live_server + '?experience=missing')
     expect(page.locator('#detail')).to_be_visible()
     page.locator('nav [data-page=create]').click()
-    with page.expect_response('**/api/experiences/missing'):
+    with page.expect_response('**/api/experiences/missing') as missing:
         delayed[0].fulfill(status=404, json={'detail': 'Experience not found'})
-    page.wait_for_load_state('networkidle')
+    missing.value.finished()
+    # Allow the rejected detail fetch and its UI handler to settle after navigation.
+    page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
     expect(page.locator('#create')).to_be_visible()
     expect(page.get_by_role('alert')).to_be_hidden()
 
@@ -1168,3 +1170,17 @@ def test_one_line_version_on_editorial_activity(creator,account_server):
     assert len(drafts)==1 and drafts[0]['journey_id'] is None
     assert drafts[0]['fields']['safety'] and drafts[0]['fields']['materials']
     assert not p.request.get(account_server+'/api/workshop').json()['pending']
+
+
+def test_disabled_video_controls(browser_page, live_server):
+    page = browser_page
+    page.route("**/api/household/session", lambda route: route.fulfill(
+        json={"enabled": False, "household": None, "video_uploads_enabled": False}
+    ))
+    page.goto(live_server + "/?experience=cup-kingdom")
+    expect(page.get_by_text("No private video has been added.")).to_be_visible()
+    expect(page.get_by_role("button", name="Add private video")).to_be_hidden()
+    page.get_by_role("button", name="Reinvent this").click()
+    expect(page.get_by_label("Experience name")).to_be_visible()
+    expect(page.locator("#create-video-file")).to_be_hidden()
+    expect(page.locator("#create-video-file")).to_be_disabled()

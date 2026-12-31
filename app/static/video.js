@@ -1,5 +1,9 @@
 import { boundFetch } from './household-context.js';
 // Local, adult-managed video demonstrations. No autoplay or public uploads.
+export let uploadsEnabled = false;
+export function configureVideoUploads(enabled) {
+  uploadsEnabled = enabled === true;
+}
 const MAX_BYTES = 20 * 1024 * 1024;
 const types = new Set(['video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream']);
 const titles = {tried:'We tried it', demonstration:'Show how it works', remix:'Show your reinvention'};
@@ -79,17 +83,17 @@ export function videoPanel(experience) {
   consent.addEventListener('change',sync);
   function render(){
     const previous=view.querySelector('video'); if(previous){previous.pause();previous.removeAttribute('src');previous.load();}
-    view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!data||data.editable===false;remove.hidden=!data?.video||(data.editable===false&&!data.withdrawable);
+    view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!uploadsEnabled||!data||data.editable===false;remove.hidden=!data?.video||(data.editable===false&&!data.withdrawable);
     remove.textContent=data?.withdrawable?'Withdraw private video':'Remove video';
     add.textContent=data?.video?'Replace video':'Add private video';
     if(data?.video){
       const player=el('video'); player.controls=true;player.playsInline=true;player.preload='metadata';
       player.setAttribute('aria-label',titles[expectedKind]+' video');
       player.src=url+'/content?version_id='+encodeURIComponent(data.video.version_id);
-      player.addEventListener('error',()=>{status.textContent='Playback failed. Try replacing the clip.';});
+      player.addEventListener('error',()=>{status.textContent='Playback failed. Try loading the clip again.';});
       view.append(player,el('p',Math.round(data.video.duration)+' sec · Silent demonstration · Written instructions remain available.','video-rules'));
     }else if(data){
-      const empty=el('div',undefined,'video-empty');empty.append(el('span','▶','video-icon'),el('p','No video yet. Bring this experience to life with a short demonstration.'));view.append(empty);
+      const empty=el('div',undefined,'video-empty');empty.append(el('span','▶','video-icon'),el('p','No private video has been added.'));view.append(empty);
     }
     if(data?.editable===false)view.append(el('p',data.private_to_other?'This demonstration is private to another household.':(data.withdrawable?'Reviewed video replacement is locked. You can withdraw the private clip immediately.':'This reviewed video is locked. An administrator must unpublish the activity before it can change.'),'video-rules'));
     sync();

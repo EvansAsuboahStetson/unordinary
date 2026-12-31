@@ -168,11 +168,11 @@ class Sessions:
         token=request.cookies.get(COOKIE,'')
         if token and len(token)<=128:conn.execute('DELETE FROM household_session WHERE token_hash=?',(digest(token),))
 
-    def router(self):
+    def router(self, *, uploads_enabled):
         api=APIRouter(prefix='/api/household')
         @api.get('/session')
         def session(request:Request):
-            return {'enabled':self.enabled,'household':self.identify(request)}
+            return {'enabled':self.enabled,'household':self.identify(request),'video_uploads_enabled':uploads_enabled}
         @api.post('/login')
         def login(data:Login,request:Request,response:Response):
             token,account=self.login(request,data)

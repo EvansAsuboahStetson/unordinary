@@ -56,48 +56,55 @@ class AdminSessions:
         if token and len(token)<=128:
             with self.lock: self.sessions.pop(self._digest(token),None)
 
-def router(store,password,household_auth=False):
-    sessions=AdminSessions(password)
+def router(store,password,household_auth=False,*,managed=None):
+    sessions=AdminSessions(None if managed else password)
+    require_admin = managed.require_admin if managed else sessions.require
     api=APIRouter(prefix='/api/admin')
     @api.post('/login')
     def login(data:Login,response:Response,request:Request):
+        if managed: raise HTTPException(403,"Use Descope administrator sign-in.")
         token=sessions.login(data.password)
         sessions.logout(request)
         response.set_cookie(COOKIE,token,max_age=TTL,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/api/admin')
         return {'role':'admin'}
     @api.get('/session')
-    def session(role=Depends(sessions.require)):
-        return {'role':role}
+    def session(role=Depends(require_admin)):
+        return {'role':'admin'}
     @api.post('/logout')
-    def logout(request:Request,response:Response,role=Depends(sessions.require)):
+    def logout(request:Request,response:Response,role=Depends(require_admin)):
+        if managed:
+            managed.logout("admin", request, response)
+            return {"logged_out": True}
         sessions.logout(request)
         response.delete_cookie(COOKIE,path='/api/admin',httponly=True,samesite='strict',secure=request.url.scheme=='https')
         return {'logged_out':True}
     @api.get('/households')
-    def households(role=Depends(sessions.require)):
+    def households(role=Depends(require_admin)):
         if not household_auth: return {'enabled':False,'households':[]}
         with store.connection() as conn:
             conn.execute('BEGIN')
             return {'enabled':True,'households':[dict(r) for r in conn.execute('SELECT id,username,created_at FROM household ORDER BY created_at,id')],'legacy':ownership.legacy_status(conn)}
     @api.post('/households',status_code=201)
-    def create_household(data:household.Provision,role=Depends(sessions.require)):
+    def create_household(data:household.Provision,role=Depends(require_admin)):
+        if managed: raise HTTPException(403,"Provision verified households through the identity map.")
         if not household_auth:raise HTTPException(403,'Household authentication is disabled.')
         return household.provision(store,data)
     @api.post('/households/reset-code')
-    def issue_code(data:household.ResetTarget,role=Depends(sessions.require)):
+    def issue_code(data:household.ResetTarget,role=Depends(require_admin)):
+        if managed: raise HTTPException(403,"Use the managed provider for recovery.")
         if not household_auth:
             raise HTTPException(403,'Household authentication is disabled.')
         return household.issue_reset(store,data.username)
     @api.get('/submissions')
-    def queue(limit:int=50,offset:int=0,role=Depends(sessions.require)):
+    def queue(limit:int=50,offset:int=0,role=Depends(require_admin)):
         if not 1<=limit<=100 or not 0<=offset<=100000:
             raise HTTPException(422,'Invalid page.')
         return moderation.list_submissions(store,limit,offset)
     @api.post('/submissions/{id}/decision')
-    def decision(id:str,data:moderation.Decision,role=Depends(sessions.require)):
-        return moderation.decide(store,id,data)
+    def decision(id:str,data:moderation.Decision,role=Depends(require_admin)):
+        return moderation.decide(store,id,data,operator=role if managed else None)
     @api.get('/submissions/{id}/video')
-    def clip(id:str,version:int,request:Request,role=Depends(sessions.require)):
+    def clip(id:str,version:int,request:Request,role=Depends(require_admin)):
         with store.connection() as conn:
             conn.execute('BEGIN')
             moderation.version_check(moderation.state(conn,id),version)
@@ -105,7 +112,7 @@ def router(store,password,household_auth=False):
             if not row: raise HTTPException(404,'Video not found.')
             return video.playback(row['content'],request.headers.get('range'))
     @api.get('/submissions/{id}/source-video')
-    def source_clip(id:str,version_id:str,request:Request,role=Depends(sessions.require)):
+    def source_clip(id:str,version_id:str,request:Request,role=Depends(require_admin)):
         with store.connection() as conn:
             conn.execute('BEGIN')
             row=moderation.state(conn,id)

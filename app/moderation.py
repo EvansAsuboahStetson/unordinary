@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS review_event (
  action TEXT NOT NULL, reason TEXT NOT NULL,
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE TABLE IF NOT EXISTS review_operator (
+ event_id INTEGER PRIMARY KEY REFERENCES review_event(id) ON DELETE CASCADE,
+ operator_id TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS review_event_experience ON review_event(experience_id,id);
 CREATE VIEW IF NOT EXISTS visible_experience AS
 WITH RECURSIVE visible(id) AS (
@@ -81,9 +85,11 @@ def write_state(conn,id,new_state,reason,version):
         ON CONFLICT(experience_id) DO UPDATE SET state=excluded.state,reason=excluded.reason,version=excluded.version""",
         (id,new_state,reason,version))
 
-def log(conn,id,actor,action,reason):
-    conn.execute('INSERT INTO review_event(experience_id,actor,action,reason) VALUES(?,?,?,?)',
+def log(conn,id,actor,action,reason,operator=None):
+    inserted = conn.execute('INSERT INTO review_event(experience_id,actor,action,reason) VALUES(?,?,?,?)',
                  (id,actor,action,reason))
+    if operator is not None:
+        conn.execute("INSERT INTO review_operator VALUES(?,?)",(inserted.lastrowid,operator))
 
 def version_check(row,version):
     if row['review_version']!=version:
@@ -132,7 +138,7 @@ def list_submissions(store, limit=50, offset=0):
             items.append(item)
         return items
 
-def decide(store,id,data):
+def decide(store,id,data,*,operator=None):
     with store.connection() as conn:
         conn.execute('BEGIN IMMEDIATE')
         row=state(conn,id)
@@ -164,10 +170,10 @@ def decide(store,id,data):
             if row['parent_id']: checks.append('relevance')
             if trial_info(conn,id): checks.append('play test')
             if screening(store.decode(row)): checks.append('screening flags')
-            log(conn,id,'admin','checks_confirmed',', '.join(checks))
+            log(conn,id,'admin','checks_confirmed',', '.join(checks),operator)
         travel.decision(conn,row,data.action)
         write_state(conn,id,next_state,data.reason,row['review_version']+1)
-        log(conn,id,'admin',data.action,data.reason)
+        log(conn,id,'admin',data.action,data.reason,operator)
         return local_info(conn,state(conn,id))
 
 def revise(store,id,data,actor=None):

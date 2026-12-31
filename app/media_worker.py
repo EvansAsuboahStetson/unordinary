@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from fastapi import HTTPException
+from .environment import require_development_environment
 from . import media_codec, media_protocol as wire
 
 SOCKET_PATH='/run/unordinary-media/worker.sock'
@@ -69,6 +70,7 @@ def make_server(path=SOCKET_PATH):
     return server
 
 def main():
+    require_development_environment()
     # Compose runs one worker replica; no TCP listener or shared data mount.
     with make_server() as server:
         server.serve_forever()

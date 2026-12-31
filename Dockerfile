@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10002 --gid 10001 mediauser \
     && install -d -m 0770 -o 10002 -g 10001 /run/unordinary-media
-COPY app/__init__.py app/media_codec.py app/media_protocol.py app/media_worker.py ./app/
+COPY app/__init__.py app/environment.py app/media_codec.py app/media_protocol.py app/media_worker.py ./app/
 RUN chmod 755 /app /app/app && chmod -R u=rwX,go=rX /app/app
 USER 10002:10001
 RUN python -c 'from app.media_worker import Handler; assert Handler is not None'

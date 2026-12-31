@@ -59,7 +59,7 @@ def client(tmp_path,monkeypatch):
 def test_anonymous_requests_cannot_access_private_resources(client):
     assert client.get('/',follow_redirects=False).headers['location']=='/account'
     assert client.get('/account').status_code==200
-    assert client.get('/api/household/session').json()=={'enabled':True,'household':None}
+    assert client.get('/api/household/session').json()=={'enabled':True,'household':None,'video_uploads_enabled':True}
     assert client.get('/api/experiences').status_code==200
     for method,path,body in [
         ('GET','/api/experiences/cup-kingdom/last-note',None),

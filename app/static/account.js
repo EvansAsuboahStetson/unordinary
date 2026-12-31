@@ -1,4 +1,5 @@
 import { bindHousehold, boundFetch } from './household-context.js';
+import {identityConfig} from './identity-config.js';
 const $=s=>document.querySelector(s);
 async function call(path,method='GET',body){
   const r=await boundFetch('/api/household'+path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
@@ -9,10 +10,15 @@ async function call(path,method='GET',body){
 function status(text){$('#account-status').textContent=text;}
 async function initialize(){
   try{
-    const data=await call('/session');
+    const [data, identity] = await Promise.all([call('/session'), identityConfig()]);
+    if(identity.provider==='descope'){
+      $('#account-intro').textContent='Use the email linked to your household invitation.';
+      $('#account-note').textContent='Access is reserved for invited adult household managers.';
+      if(!data.household){$('#managed-login').hidden=false;return;}
+    }
     bindHousehold(data.household);
     if(!data.enabled){$('#account-title').textContent='Local legacy workspace';$('#account-intro').textContent='Household sign-in is disabled on this legacy pilot.';$('#account-actions').hidden=false;$('#account-logout').hidden=true;return;}
-    if(location.hash==='#reset'){showRecovery(true);return;}
+    if(identity.provider==='local' && location.hash==='#reset'){showRecovery(true);return;}
     if(data.household){$('#account-title').textContent='Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}
     $('#account-login').hidden=false;$('#forgot').hidden=false;
   }catch(e){status(e.message);}

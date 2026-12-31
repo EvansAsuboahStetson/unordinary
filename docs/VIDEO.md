@@ -30,3 +30,9 @@ In Docker Compose, a dedicated non-networked media worker runs FFmpeg/ffprobe wi
 ## Deferred
 
 In-app camera recorder/trim, approved community playback on public activity pages, multiple contributions per experience, video DNA montage, public passport/homecoming, automated video screening and production moderation operations. These require a validated product and trust architecture, not just additional UI.
+
+## Disable new recordings
+
+Set `UNORDINARY_VIDEO_UPLOADS=0` in the web process environment or local Compose `.env`, then restart the web service. The local default is `1`. Other values fail startup. In disabled mode the API rejects new and replacement uploads before media intake, and creation and activity screens hide upload controls. Existing private clips retain their ownership, playback, review and withdrawal rules. A stale tab can receive a rejection if the operator changes this setting while it is open.
+
+Managed Descope rehearsals default to disabled uploads and reject an explicit value of `1` at startup.

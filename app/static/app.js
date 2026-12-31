@@ -4,7 +4,7 @@ import { creationGuide } from './creation.js';
 import { invitationFor } from './invitations.mjs';
 import { total, browseItems, compactAge, directCountLabel } from './browse.mjs';
 import { bindHousehold, boundFetch } from './household-context.js';
-import { videoPanel, uploadVideo, validateVideo } from './video.js';
+import { videoPanel, uploadVideo, validateVideo, uploadsEnabled, configureVideoUploads } from './video.js';
 import { comparison, familyTree } from './dna.js';
 import { preferenceController, suitabilityDetails } from './personalization.js';
 const $ = s => document.querySelector(s);
@@ -556,7 +556,7 @@ function syncCreationControls() {
   const finished = !!savedDraft && !videoNeedsRetry;
   for (const control of editor.querySelectorAll('input, textarea, select')) {
     const isVideo = control === createVideoFile || control === createVideoConsent;
-    control.disabled = creationBusy || (!!savedDraft && (!isVideo || finished));
+    control.disabled = (isVideo && !uploadsEnabled) || creationBusy || (!!savedDraft && (!isVideo || finished));
   }
   $('#clear-video').disabled = creationBusy || finished;
   const submit = editor.querySelector('[type=submit]');
@@ -577,7 +577,7 @@ $('#submission').addEventListener('submit',e=>{
   if(creationBusy || (savedDraft && !videoNeedsRetry))return;
   if(!guide.advance())return;
   const f=e.currentTarget;
-  const file=createVideoFile.files[0],confirmed=createVideoConsent.checked;
+  const file=uploadsEnabled ? createVideoFile.files[0] : null,confirmed=createVideoConsent.checked;
   const seq=navigation,source=parent,revision=revisionDraft;
   // Read the editable fields before disabling them; retries do not use FormData.
   const payload=savedDraft ? null : formData(f);
@@ -707,6 +707,7 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
   else await workshop();})));
 guard(async()=>{
   const session=await request('/household/session');
+  configureVideoUploads(session.video_uploads_enabled);
   householdMode=session.enabled;
   bindHousehold(session.household);
   if(householdMode)surpriseEligible=new Set();

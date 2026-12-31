@@ -175,7 +175,7 @@ def playback(content, range_header):
     return Response(status_code=416, headers=headers)
 
 
-def router(store,require_actor=lambda:None):
+def router(store,require_actor=lambda:None, *, uploads_enabled):
     api = APIRouter(prefix='/api/local/videos')
 
     @api.get('/{experience_id}')
@@ -184,6 +184,8 @@ def router(store,require_actor=lambda:None):
 
     @api.put('/{experience_id}')
     async def upload(experience_id: str, request: Request,actor=Depends(require_actor)):
+        if not uploads_enabled:
+            raise HTTPException(403, "Video uploads are disabled for this installation.")
         if request.headers.get('x-adult-confirmation') != 'yes':
             raise HTTPException(403, 'An adult must confirm the video privacy guidance.')
         if request.headers.get('content-type', '').split(';')[0] not in {'video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'}:
