@@ -62,3 +62,28 @@ async function rotate() {
   surprise.after(shuffle);
 }
 rotate().catch(() => {});
+
+const viewer = document.querySelector('#screen-preview');
+for (const trigger of document.querySelectorAll('.preview-open')) {
+  trigger.addEventListener('click', () => {
+    const title = trigger.closest('article').querySelector('h3').textContent;
+    viewer.querySelector('h2').textContent = title;
+    const image = viewer.querySelector('img');
+    image.src = trigger.querySelector('img').src;
+    image.alt = title + ' — product screenshot';
+    viewer.showModal();
+    viewer.scrollTop = 0;
+  });
+}
+
+if (location.hash === '#play') {
+  let interrupted = false;
+  const cancel = () => { interrupted = true; };
+  for (const event of ['pointerdown', 'wheel', 'keydown']) {
+    window.addEventListener(event, cancel, {once: true, passive: true});
+  }
+  window.addEventListener('load', async () => {
+    await document.fonts.ready;
+    if (!interrupted && location.hash === '#play') document.querySelector('#play').scrollIntoView();
+  }, {once: true});
+}
