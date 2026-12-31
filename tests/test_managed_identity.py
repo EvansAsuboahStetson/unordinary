@@ -193,7 +193,9 @@ def test_managed_signin_browser_with_synthetic_flow(setup, role):
             return
         if path == "/api/identity/" + role + "/session":
             exchanges.append((request.method, request.post_data))
-        response = client.request(request.method, path, headers=request.headers,
+        # Let Chromium own cookie acceptance and path scoping across navigations.
+        client.cookies.clear()
+        response = client.request(request.method, path, headers=request.all_headers(),
                                   content=request.post_data_buffer, follow_redirects=False)
         route.fulfill(status=response.status_code, headers=dict(response.headers), body=response.content)
 
