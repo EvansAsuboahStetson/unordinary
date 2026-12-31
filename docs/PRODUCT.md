@@ -51,3 +51,5 @@ Homecoming is a recurring celebration rather than a return command. Approved rou
 ## Household journal (Phase 5.9)
 
 [Household journal](JOURNAL_UI.md) introduces a compact unread notice, an illustrated milestone story before keepsake actions, and contextual return links. Creators can select a local illustration or use the automatic category cover. Activity instructions and safety appear before supporting information.
+
+The household Library shows saved and tried activities beside the private journal on wide screens. On phones, Jump to journal skips the shelves. Empty shelves lead to Discover. Journeys show a paper plane between approved stops. Before the first approval, the route explains First inspiration without announcing another stop or showing an empty progress bar.

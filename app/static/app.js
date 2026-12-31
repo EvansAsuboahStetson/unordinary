@@ -281,7 +281,7 @@ function playForm(id,title,turn){
 }
 function journalPanel(data){
   const section=node('section',undefined,'journal-panel');section.setAttribute('aria-label','Private experience journal');
-  section.append(node('h2','Experience journal'),node('p','Your real-world play sessions, recorded by you. Older tried markers are not counted as dated sessions.','journal-muted'));
+  section.append(node('h2','Experience journal'),node('p','Play sessions and notes, private to your household.','journal-muted'));
   const summary=node('div',undefined,'journal-summary');
   for(const [label,value] of [['Sessions',data.stats.sessions],['Completed',data.stats.completed],['Active days (UTC)',data.stats.completed_days]]){
     const cell=node('div');cell.append(node('strong',String(value)),node('p',label,'journal-muted'));summary.append(cell);
@@ -290,7 +290,7 @@ function journalPanel(data){
   if(!data.entries.length)section.append(node('p','No sessions yet. Try an activity and select Log play session.','empty'));
   for(const entry of data.entries){
     const card=node('article',undefined,'journal-entry');
-    card.append(node('h3',entry.title),node('p',(entry.outcome==='completed'?'Completed':'Stopped')+' · '+new Date(entry.created_at).toLocaleString(),'journal-muted'));
+    card.append(node('h3',entry.title),node('p',(entry.outcome==='completed'?'Completed':'Stopped')+' · '+new Date(entry.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),'journal-muted'));
     if(entry.reflection)card.append(node('p',entry.reflection));
     if(entry.available)card.append(button('View activity',()=>detail(entry.experience_id),'quiet'));
     section.append(card);
@@ -484,7 +484,13 @@ function shelf(data,key,title){
   section.append(node('h2',title));
   const list=node('div',undefined,'cards');
   list.append(...data[key].map(x=>card(x,key==='pending'||key==='published')));
-  if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:householdMode?'After you play, log a session to remember it here.':'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here until approved.',published:'Approved activities appear here after moderation.'})[key],'empty'));
+  if(!data[key].length&&householdMode&&['saved','completed'].includes(key)){
+    const empty=node('div',undefined,'library-empty');
+    const saved=key==='saved';
+    empty.append(node('p',saved?'Bookmark an activity for your next adventure.':'After you play, log a completed session to keep the activity here.'),
+      button(saved?'Discover activities':'Find something to try',()=>{show('discover');resetFilters();},saved?'primary':'secondary'));
+    list.append(empty);
+  }else if(!data[key].length)list.append(node('p',({saved:'Choose Save for later on an activity to keep it here.',completed:'After you play, tap We tried it! to remember it here.',pending:'Activities you create or reinvent stay private here until approved.',published:'Approved activities appear here after moderation.'})[key],'empty'));
   section.append(list);
   return section;
 }
@@ -521,8 +527,14 @@ async function workshop(selected){
       panel.append(drafts,shelf(data,'pending','Awaiting review'),shelf(data,'published','Approved submissions'));
       return;
     }
-    panel.append(shelf(data,'saved','Saved for later'),shelf(data,'completed','Experiences tried'));
-    const journal=node('div');panel.append(journal);
+    const library=node('div',undefined,'household-library');
+    const shelves=node('div',undefined,'library-shelves');
+    const journal=node('div',undefined,'library-memories');
+    journal.tabIndex=-1;
+    const jump=button('Jump to journal',()=>{journal.focus();journal.scrollIntoView({block:'start'});},'quiet journal-jump');
+    shelves.append(jump,shelf(data,'saved','Saved for later'),shelf(data,'completed','Experiences tried'));
+    library.append(shelves,journal);
+    panel.append(library);
     async function loadJournal(){
       journal.replaceChildren(node('p','Loading your play journal…'));
       try{

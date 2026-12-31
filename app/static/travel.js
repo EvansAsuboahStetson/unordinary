@@ -97,7 +97,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     }
     card.setAttribute('aria-label','Journey: '+item.stops[0].title);
     const title=node('div',undefined,'route-title'),heading=node('div');
-    heading.append(node('h3',item.stops[0].title),node('p',item.households+' contributing '+(item.households===1?'household':'households')+' · '+item.reinventions+' '+(item.reinventions===1?'new way to play':'new ways to play'),'journey-count'));
+    heading.append(node('h3',item.stops[0].title),node('p',item.households+' contributing '+(item.households===1?'household':'households')+(item.reinventions?' · '+item.reinventions+' '+(item.reinventions===1?'new way to play':'new ways to play'):''),'journey-count'));
     title.append(heading,node('strong',states[item.state]));
     const preview=node('div',undefined,'route-preview');
     function previewStop(stop,label){
@@ -109,20 +109,26 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
       return cell;
     }
     preview.append(previewStop(item.stops[0],'Where it began'));
-    if(item.reinventions){
-      const arrow=node('span','','route-preview-arrow');arrow.setAttribute('aria-hidden','true');
-      preview.append(arrow,previewStop(tip,'Latest variation'));
-    }
-    card.append(title,preview);
-    const target=nextMilestone(item.reinventions);
+    const flight=node('span',undefined,'route-flight');
+    flight.setAttribute('aria-hidden','true');
+    preview.append(flight);
     const milestone=node('div',undefined,'route-milestone');
-    const description=node('p',undefined,'journey-count');
-    description.append(node('strong',target===1?'First inspiration':'Next Homecoming'),document.createTextNode(' · '+item.reinventions+' of '+target+' approved '+(target===1?'reinvention':'reinventions')));
-    const progress=node('progress');
-    progress.max=target;progress.value=item.reinventions;
-    progress.setAttribute('aria-label','Approved reinventions toward the next celebration');
-    milestone.append(description,progress);
-    card.append(milestone);
+    card.append(title,preview);
+    if(item.reinventions){
+      preview.append(previewStop(tip,'Latest variation'));
+      const target=nextMilestone(item.reinventions);
+      const description=node('p',undefined,'journey-count');
+      description.append(node('strong','Next Homecoming'),document.createTextNode(' · '+item.reinventions+' of '+target+' approved reinventions'));
+      const progress=node('progress');
+      progress.max=target;progress.value=item.reinventions;
+      progress.setAttribute('aria-label','Approved reinventions toward the next celebration');
+      milestone.append(description,progress);
+      card.append(milestone);
+    }else{
+      milestone.append(node('strong','Waiting for its first creative twist'),
+        node('p','First inspiration arrives when the first reinvention is approved.','journey-count'));
+      preview.append(milestone);
+    }
     const history=node('details',undefined,'route-history');
     const summary=node('summary','View journey');
     summary.setAttribute('aria-label','View journey: '+item.stops[0].title);

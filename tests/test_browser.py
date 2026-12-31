@@ -388,6 +388,27 @@ def test_household_sign_in_and_repeated_play_journal(account_server):
             journal=p.get_by_role('region',name='Private experience journal')
             expect(journal.locator('.journal-entry')).to_have_count(2)
             expect(journal.get_by_text('We played after dinner.')).to_be_visible()
+            expect(journal).to_contain_text('Stopped')
+            library=p.locator('.household-library')
+            expect(library.locator('.activity')).to_have_count(1)
+            for width in (320,390,1200):
+                p.set_viewport_size({'width':width,'height':900})
+                assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                if width==320:
+                    library.get_by_role('button',name='Jump to journal').press('Enter')
+                    expect(library.locator('.library-memories')).to_be_focused()
+                    p.evaluate('document.activeElement.blur(); window.scrollTo(0,0)')
+                if width==1200:
+                    assert journal.bounding_box()['x'] > library.locator('.activity').bounding_box()['x']
+                if folder:=os.getenv('JOURNAL_REVIEW'):
+                    p.screenshot(path=Path(folder)/f'library-{width}.png')
+            library.get_by_role('button',name='Discover activities').click()
+            expect(p.locator('#discover')).to_be_visible()
+            p.get_by_role('button',name='Save Mirror Makers',exact=True).click()
+            expect(p.get_by_role('button',name='Save Mirror Makers',exact=True)).to_have_attribute('aria-pressed','true')
+            p.get_by_role('button',name='My collection',exact=True).click()
+            expect(library.locator('.activity')).to_have_count(2)
+            expect(library.get_by_role('button',name='Discover activities')).to_have_count(0)
             p.locator('#household-nav').click()
             p.get_by_role('button',name='Sign out').click()
             expect(p.get_by_label('Household username')).to_be_visible()
@@ -861,6 +882,17 @@ def test_travel_between_adults(creator,account_server):
     code=p.get_by_label('One-use invitation code').input_value()
     assert len(code)==24
     original_cookies=p.context.cookies()
+    p.get_by_role('button',name='My collection').click()
+    route=p.locator('.route-card')
+    expect(route.locator('.route-preview-stop')).to_have_count(1)
+    expect(route).to_contain_text('Waiting for its first creative twist')
+    expect(route.locator('progress')).to_have_count(0)
+    expect(route.locator('.route-preview button')).to_have_count(1)
+    for width in (320,1200,390):
+        p.set_viewport_size({'width':width,'height':900})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if folder:=os.getenv('JOURNAL_REVIEW'):
+            p.screenshot(path=Path(folder)/f'journeys-{width}.png')
     p.context.clear_cookies()
     assert api.post(base+'/household/login',data={'username':receiver,'password':password}).ok
     p.goto(account_server+'/')
@@ -890,6 +922,22 @@ def test_travel_between_adults(creator,account_server):
     expect(p.locator('#submit-status')).to_contain_text('Saved for review')
     assert api.post(base+'/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
     item=next(x for x in api.get(base+'/admin/submissions').json() if x['parent_id']==root)
+    # The sender must not see a pending title or an extra stop.
+    sender=p.context.browser.new_context(viewport={'width':1200,'height':900})
+    try:
+        sender.add_cookies(original_cookies)
+        page=sender.new_page()
+        page.goto(account_server+'/')
+        page.get_by_role('button',name='My collection').click()
+        waiting=page.locator('.route-card')
+        expect(waiting).to_contain_text('With another household')
+        expect(waiting).not_to_contain_text('The Silent Post')
+        expect(waiting.locator('.route-preview-stop')).to_have_count(1)
+        expect(waiting.locator('progress')).to_have_count(0)
+        if folder:=os.getenv('JOURNAL_REVIEW'):
+            page.screenshot(path=Path(folder)/'waiting.png')
+    finally:
+        sender.close()
     checks.update(relationship_checked=True,trial_checked=True,source_token=item['origin']['source_token'])
     assert api.post(base+'/admin/submissions/'+item['id']+'/decision',data=checks).ok
     p.get_by_role('button',name='My collection').click()
@@ -897,6 +945,7 @@ def test_travel_between_adults(creator,account_server):
     expect(journey.locator('.route-preview')).to_contain_text('The Silent Post')
     expect(journey.locator('.route-history')).not_to_have_attribute('open','')
     expect(journey.locator('.route-stops')).to_be_hidden()
+    expect(journey.locator('.route-preview-stop')).to_have_count(2)
     expect(journey.locator('.route-milestone')).to_contain_text('3')
     journey.locator('.route-preview').get_by_role('button',name='The Silent Post').click()
     expect(p.locator('nav [data-page=workshop]')).to_have_attribute('aria-current','page')
