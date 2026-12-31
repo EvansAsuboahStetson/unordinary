@@ -19,18 +19,37 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     area.append(control,error);
   }
 
-  function invitation(area,result) {
+  function deadline(seconds){
+    return new Date(seconds*1000).toLocaleString(undefined,{
+      month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+    });
+  }
+
+  function invitation(area,result,title) {
     const code=node('input');
     code.readOnly=true;code.value=result.code;
     code.setAttribute('aria-label','One-use invitation code');
     const box=node('div',undefined,'journey-code');
-    box.append(node('strong','Your invitation is ready'),code,
-      node('p','Share this code privately with one adult on this installation. They can enter it in My collection before the handoff deadline, for up to seven days. Copy it before leaving this page; it appears here only once.'));
-    action('Copy code',box,async()=>{
-      code.select();
-      await navigator.clipboard.writeText(code.value);
-      box.querySelector('strong').textContent='Code copied';
-    });
+    const until=deadline(result.expires);
+    const message='We’d love your household to try “'+title+'” and make it your own! '
+      +'On the same Unordinary installation, open My collection, then Journeys, then Receive an experience. '
+      +'Preview before joining. One new household can use this before '+until+'. Invitation code: '+result.code;
+    const feedback=node('p');feedback.setAttribute('role','status');
+    const manual=node('textarea');
+    manual.readOnly=true;manual.rows=6;manual.hidden=true;manual.value=message;
+    manual.setAttribute('aria-label','Invitation to copy manually');
+    box.append(node('strong','Your invitation is ready'),node('p','Send privately to one adult from a household new to this journey on this installation.'),
+      code,node('strong','Use once before '+until),node('p','Copy before leaving. This code is shown only once.'));
+    action('Copy invitation',box,async()=>{
+      try{
+        await navigator.clipboard.writeText(message);
+        feedback.textContent='Invitation copied with the code and directions. Send it privately.';
+      }catch{
+        manual.hidden=false;manual.focus();manual.select();
+        feedback.textContent='Copy the selected invitation and send it privately.';
+      }
+    },'primary');
+    box.append(manual,feedback);
     action('View journeys',box,workshop,'quiet');
     area.replaceChildren(box);
     code.focus();code.select();
@@ -53,7 +72,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     }).catch(()=>{ /* The server also prevents duplicate starts. */ });
     action('Start a journey',controls,async()=>{
       const result=await request(api+'/start/'+encodeURIComponent(x.id),'POST');
-      if (panel.isConnected && !panel.closest('[hidden]')) invitation(controls,result);
+      if (panel.isConnected && !panel.closest('[hidden]')) invitation(controls,result,x.title);
     },'primary');
     action('My journeys',controls,workshop,'quiet');
     return panel;
@@ -62,16 +81,24 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
   function receive(area) {
     const box=node('details',undefined,'receive-journey');
     const label=node('label','Invitation code'),input=node('input');
-    input.autocomplete='off';input.spellcheck=false;input.maxLength=80;
+    input.autocomplete='off';input.spellcheck=false;input.maxLength=800;
+    const readCode=()=>{
+      const text=input.value.trim();
+      return text.match(/Invitation code:\s*([A-Za-z0-9_-]{24})$/)?.[1]||text;
+    };
     label.append(input);
     const preview=node('div'),controls=node('div');
-    box.append(node('summary','Receive an experience'),node('p','Enter the code another household shared with you. You can preview the activity before deciding whether to join.'),label,controls,preview);
+    box.append(node('summary','Receive an experience'),node('p','Paste the invitation or enter its code. You can preview the activity before deciding whether to join.'),label,controls,preview);
     input.oninput=()=>preview.replaceChildren();
     action('Preview invitation',controls,async()=>{
-      const code=input.value.trim();
+      const code=readCode();
       preview.replaceChildren();
+      if(!/^[A-Za-z0-9_-]{24}$/.test(code)){
+        preview.append(node('p','Enter the 24-character code or paste the complete invitation.'));
+        return;
+      }
       const item=await request(api+'/preview','POST',{code});
-      if (code!==input.value.trim() || !box.isConnected || box.closest('[hidden]')) return;
+      if (code!==readCode() || !box.isConnected || box.closest('[hidden]')) return;
       const steps=node('ol');
       for(const step of item.steps) steps.append(node('li',step));
       preview.append(node('h3',item.title),node('p',item.description),
@@ -129,6 +156,21 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         node('p','First inspiration arrives when the first reinvention is approved.','journey-count'));
       preview.append(milestone);
     }
+    const moments=node('div',undefined,'journey-moments');
+    function moment(label,text){
+      const line=node('div');
+      line.append(node('strong',label),node('p',text));
+      moments.append(line);
+    }
+    if(item.reinventions){
+      moment(item.reinventions===1?'First inspiration':'A new way to play',tip.change||tip.title);
+    }
+    if(item.state==='waiting'&&item.accepted){
+      moment('Invitation accepted','Another household has taken the next turn.');
+    }
+    if(item.play_shared)moment('Played together','A household confirmed playing “'+tip.title+'”.');
+    if(item.state==='draft')moment('Your version is saved','Only your household can see this draft.');
+    if(moments.childElementCount)card.append(moments);
     const history=node('details',undefined,'route-history');
     const summary=node('summary','View journey');
     summary.setAttribute('aria-label','View journey: '+item.stops[0].title);
@@ -174,11 +216,11 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     };
     if (['ready','invited'].includes(item.state)) {
       const replace=item.state==='invited';
-      if(replace)area.append(node('p','Waiting for another household to accept. Share your code privately with one adult. Lost it? Replacing it cancels the old code.'));
+      if(replace)area.append(node('p','Invitation open until '+deadline(item.invite_expires)+'. Replacing the code cancels the old one.'));
       action(replace?'Replace code':'Pass it onward',area,async()=>{
         if (replace && !confirm('Replace the existing invitation? Its code will stop working.')) return;
         const result=await change('pass');
-        if (area.isConnected && !area.closest('[hidden]')) invitation(area,result);
+        if (area.isConnected && !area.closest('[hidden]')) invitation(area,result,tip.title);
       },'primary');
       if (replace) action('Withdraw invitation',area,()=>reload('withdraw'),'quiet');
     }
@@ -193,12 +235,18 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         if(seq===current()&&area.isConnected&&!area.closest('[hidden]')) openCreate(source,false,context,null,item.id);
       },'primary');
     }
+    if(['reinvent','draft'].includes(item.state)&&!item.play_shared){
+      const consent=node('div',undefined,'play-consent');
+      consent.append(node('p','Let journey participants know this version was played. Your identity and journal stay private.'));
+      action('Share play milestone',consent,()=>reload('share-play'),'secondary');
+      area.append(consent);
+    }
     if (item.state==='draft') action('Open private drafts',area,guide.landing,'primary');
     if (['play','reinvent','draft'].includes(item.state)) {
       action('Pass it along unchanged',area,async()=>{
         if(!confirm('Pass the approved activity without a new variation? Any linked writing becomes a private independent draft.'))return;
         const result=await change('pass-along');
-        if(area.isConnected && !area.closest('[hidden]'))invitation(area,result);
+        if(area.isConnected && !area.closest('[hidden]'))invitation(area,result,tip.title);
       });
     }
     if (['play','reinvent','draft','expired'].includes(item.state)) {

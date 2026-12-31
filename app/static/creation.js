@@ -126,6 +126,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
       const row=node('article'), info=node('div');
       info.append(node('h3',draft.fields.title.trim()||'Untitled idea'),
         node('p',(draft.journey_id?'Traveling · ':'')+(draft.parent_id?'Reinvention':'Original')+' · Step '+(draft.step+1)+' of 5'+(draft.trial==='worked'?' · Tried':draft.trial==='needs_changes'?' · Needs changes':'')));
+      if(draft.parent_id&&draft.fields.change_note)info.append(node('p',draft.fields.change_note,'draft-change'));
       row.append(info,button('Resume',()=>start(draft.parent_id,draft)),
         button('Discard',async()=>{
           if (!window.confirm('Permanently discard this private draft?')) return;
@@ -379,7 +380,64 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
     draw();
   }
 
-  return {begin,landing,leave,
+  // A quick version is a normal private draft, never a submission or play test.
+  function capture(x,turn,current,journeys){
+    const panel=node('section',undefined,'quick-version');
+    const form=node('form'),label=node('label','What did you change?'),line=node('textarea');
+    line.rows=2;line.maxLength=300;line.required=true;
+    line.placeholder='We changed one rule…';
+    label.append(line);
+    const save=node('button','Save our version','primary');
+    save.type='submit';
+    const status=node('p');status.setAttribute('role','status');
+    line.addEventListener('input',()=>{status.textContent='';});
+    const id=crypto.randomUUID();
+    const full=button('Open full editor',async()=>{
+      const context=await request('/local/experiences/'+encodeURIComponent(x.id)+'/origin');
+      if(!current())return;
+      openCreate(x,false,context,null,turn?.id);
+      if(line.value.trim()){
+        f.change_note.value=line.value.trim();
+        f.change_note.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+    },'quiet');
+    form.append(label,node('p','One sentence is enough. Only your household sees this draft. Leave out names and personal details.'),save,full,status);
+    panel.append(form);
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const note=line.value.trim();
+      if(!note){status.textContent='Write one change before saving.';line.focus();return;}
+      if(save.disabled||full.disabled)return;
+      save.disabled=full.disabled=line.disabled=true;
+      status.textContent='Saving privately…';
+      try{
+        const context=await request('/local/experiences/'+encodeURIComponent(x.id)+'/origin');
+        if(!current())return;
+        const fields={title:x.title,description:x.description,category:x.category,setting:x.setting,
+          mood:x.mood,cover:x.cover||'auto',materials:x.materials,steps:x.steps.join('\n'),
+          minutes:String(x.minutes),min_players:String(x.min_players),max_players:String(x.max_players),
+          safety:x.safety,change_note:note};
+        const draft={version:0,fields,step:0,focus:null,parent_id:x.id,
+          source_token:context.source_token,journey_id:turn?.id||null};
+        const result=await request(endpoint+'/'+id,'PUT',draft);
+        if(!current())return;
+        if(turn)turn.draft=true;
+        const resume=button('Develop our version',()=>openCreate(x,false,context,
+          {...draft,id,version:result.version,trial:null}),'primary');
+        panel.replaceChildren(node('h3','You made it your own.'),node('p',note,'draft-change'),
+          node('p','Saved privately in Create. Update the instructions and try your version before submitting it for review.'),
+          resume,button('View private drafts',landing,'quiet'));
+        if(turn)panel.append(button('View journey',journeys,'quiet'));
+        panel.tabIndex=-1;panel.focus();
+      }catch(error){
+        status.textContent=error.message;
+        save.disabled=full.disabled=line.disabled=false;
+      }
+    });
+    return panel;
+  }
+
+  return {begin,landing,leave,capture,
     advance() {
       if (!active) return true;
       if (active.step<3) {next();return false;}

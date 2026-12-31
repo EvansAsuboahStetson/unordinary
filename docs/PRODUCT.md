@@ -57,3 +57,7 @@ The household Library shows saved and tried activities beside the private journa
 ## First five minutes (Phase 5.10.1 and 5.10.2)
 
 [Discover and Ready to play](FIRST_FIVE.md) put one eligible suggestion before the finder. The household can try an activity, save a private reflection, then open the existing guided reinvention flow. The local pilot still requires sign-in in household mode.
+
+## Pilot core (Phase 5.11.1–5.11.3)
+
+[One-line reinventions, invitations and journey milestones](PILOT_CORE.md) let a household save a private change after play, copy a complete invitation and see a handoff progress. A recipient may choose to confirm play on the route. Logging alone keeps that information private.

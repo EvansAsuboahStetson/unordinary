@@ -920,7 +920,21 @@ def test_travel_between_adults(creator,account_server):
     p.goto(account_server+'/?experience='+root)
     p.get_by_role('button',name='Start a journey').click()
     code=p.get_by_label('One-use invitation code').input_value()
-    assert len(code)==24
+    assert len(code)==24 and code not in p.url
+    for width in (320,390):
+        p.set_viewport_size({'width':width,'height':900})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if folder:=os.getenv('PILOT_REVIEW'):
+        p.locator('.journey-code').screenshot(path=Path(folder)/'invitation.png',
+            mask=[p.get_by_label('One-use invitation code')],mask_color='#d9d2f2')
+    p.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})")
+    p.get_by_role('button',name='Copy invitation').click()
+    invitation=p.evaluate("window.copied")
+    assert invitation.endswith(code) and 'Receive an experience' in invitation and data['title'] in invitation
+    p.evaluate("() => { navigator.clipboard.writeText=async()=>{throw Error('blocked')} }")
+    p.get_by_role('button',name='Copy invitation').click()
+    expect(p.get_by_label('Invitation to copy manually')).to_have_value(invitation)
+    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
     original_cookies=p.context.cookies()
     p.get_by_role('button',name='My collection').click()
     route=p.locator('.route-card')
@@ -938,7 +952,7 @@ def test_travel_between_adults(creator,account_server):
     p.goto(account_server+'/')
     p.get_by_role('button',name='My collection').click()
     p.locator('.receive-journey summary').click()
-    p.get_by_label('Invitation code').fill(code)
+    p.get_by_label('Invitation code').fill(invitation)
     p.get_by_text('Preview invitation',exact=True).click()
     expect(p.locator('.receive-journey')).to_contain_text(data['safety'])
     p.get_by_text('Accept journey',exact=True).click()
@@ -953,6 +967,41 @@ def test_travel_between_adults(creator,account_server):
     p.get_by_role('button',name='Save play session').click()
     expect(p.locator('#play-status')).to_contain_text('Ready to reinvent')
     p.get_by_role('button',name='We changed something').click()
+    note='Deliver each letter using only gestures.'
+    line=p.locator('.quick-version textarea')
+    line.fill('   ')
+    p.get_by_role('button',name='Save our version').click()
+    expect(p.locator('.quick-version')).to_contain_text('Write one change')
+    assert not api.get(base+'/household/drafts').json()
+    line.fill(note)
+    expect(p.locator('.quick-version [role=status]')).to_be_empty()
+    expect(p.locator('#detail')).not_to_contain_text('Log a completed play session first.')
+    line.blur()
+    for width in (320,390,1200):
+        p.set_viewport_size({'width':width,'height':900})
+        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if folder:=os.getenv('PILOT_REVIEW'):
+            p.locator('.quick-version').evaluate("e=>e.scrollIntoView({block:'center'})")
+            p.screenshot(path=Path(folder)/f'quick-{width}.png')
+    p.get_by_role('button',name='Save our version').click()
+    expect(p.locator('.quick-version')).to_contain_text('You made it your own.')
+    if folder:=os.getenv('PILOT_REVIEW'):
+        p.locator('.quick-version').evaluate("e=>{e.blur();e.scrollIntoView({block:'center'})}")
+        p.screenshot(path=Path(folder)/'saved.png')
+    draft,=api.get(base+'/household/drafts').json()
+    assert draft['parent_id']==root and draft['journey_id'] and not draft['trial']
+    assert draft['fields']['steps']==chr(10).join(data['steps'])
+    assert draft['fields']['materials']==data['materials'] and draft['fields']['change_note']==note
+    assert note not in api.get(base+'/experiences').text()
+    p.reload()
+    p.get_by_role('button',name='My collection').click()
+    expect(p.locator('.route-card')).to_contain_text('Your version is saved')
+    p.get_by_role('button',name='Share play milestone').click()
+    expect(p.locator('.route-card')).to_contain_text('Played together')
+    p.get_by_role('button',name='Open private drafts').click()
+    expect(p.locator('#idea-list')).to_contain_text(note)
+    p.get_by_role('button',name='Resume',exact=True).click()
+    p.set_viewport_size({'width':390,'height':900})
     p.get_by_label('Rules',exact=True).check()
     p.locator('#idea-name').fill('The Silent Post')
     p.locator('.cover-field summary').click()
@@ -961,7 +1010,7 @@ def test_travel_between_adults(creator,account_server):
     p.locator('#idea-next').click()
     p.locator('#idea-next').click()
     p.locator('textarea[name=steps]').fill('Fold a paper note.\nPass it using only silent signals.')
-    p.locator('textarea[name=change_note]').fill('Deliver each letter using only gestures.')
+    expect(p.locator('textarea[name=change_note]')).to_have_value(note)
     p.locator('#idea-next').click()
     p.locator('#trial-worked').click()
     p.locator('#submission [type=submit]').click()
@@ -977,6 +1026,11 @@ def test_travel_between_adults(creator,account_server):
         page.get_by_role('button',name='My collection').click()
         waiting=page.locator('.route-card')
         expect(waiting).to_contain_text('With another household')
+        expect(waiting).to_contain_text('Invitation accepted')
+        expect(waiting).to_contain_text('Played together')
+        expect(waiting).not_to_contain_text(note)
+        if folder:=os.getenv('PILOT_REVIEW'):
+            page.screenshot(path=Path(folder)/'milestones.png')
         expect(waiting).not_to_contain_text('The Silent Post')
         expect(waiting.locator('.route-preview-stop')).to_have_count(1)
         expect(waiting.locator('progress')).to_have_count(0)
@@ -992,6 +1046,8 @@ def test_travel_between_adults(creator,account_server):
     expect(journey.locator('.route-history')).not_to_have_attribute('open','')
     expect(journey.locator('.route-stops')).to_be_hidden()
     expect(journey.locator('.route-preview-stop')).to_have_count(2)
+    expect(journey.locator('.journey-moments')).to_contain_text(note)
+    expect(journey).not_to_contain_text('Played together')
     expect(journey.locator('.route-milestone')).to_contain_text('3')
     journey.locator('.route-preview').get_by_role('button',name='The Silent Post').click()
     expect(p.locator('nav [data-page=workshop]')).to_have_attribute('aria-current','page')
@@ -1093,3 +1149,22 @@ def test_for_today_respects_total_time_and_exact_count(browser_page):
     p.get_by_role('button',name='Find my experience').click()
     expect(p.locator('#cards .facts').first).to_contain_text('18 min total')
     expect(p.locator('.pick-name')).to_have_text('Cup Kingdom')
+
+
+def test_one_line_version_on_editorial_activity(creator,account_server):
+    p=creator
+    p.goto(account_server+'/?experience=cup-kingdom')
+    p.get_by_role('button',name='Played it').click()
+    p.get_by_role('button',name='Save play session').click()
+    p.get_by_role('button',name='We changed something').click()
+    line=p.locator('.quick-version textarea')
+    expect(line).to_have_attribute('maxlength','300')
+    line.fill('One hand only.')
+    p.get_by_role('button',name='Save our version').click()
+    p.get_by_role('button',name='Develop our version').click()
+    expect(p.locator('#idea-name')).to_have_value('Cup Kingdom')
+    expect(p.locator('#submission [name=change_note]')).to_have_value('One hand only.')
+    drafts=p.request.get(account_server+'/api/household/drafts').json()
+    assert len(drafts)==1 and drafts[0]['journey_id'] is None
+    assert drafts[0]['fields']['safety'] and drafts[0]['fields']['materials']
+    assert not p.request.get(account_server+'/api/workshop').json()['pending']

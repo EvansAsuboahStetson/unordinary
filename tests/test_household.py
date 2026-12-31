@@ -476,8 +476,8 @@ def test_journey_invite_controls(client,monkeypatch):
     assert c.post(JOURNEYS+'/preview',json={'code':invite['code']}).status_code==404
     with monkeypatch.context() as m:
         m.setattr(travel,'time',type('Clock',(),{'time':lambda:2**40}))
-        assert c.post(JOURNEYS+'/accept',json=fresh).status_code==404
-    received=c.post(JOURNEYS+'/accept',json=fresh).json()
+        assert c.post(JOURNEYS+'/accept',json={'code':fresh['code']}).status_code==404
+    received=c.post(JOURNEYS+'/accept',json={'code':fresh['code']}).json()
     assert c.post(url+'/release',json={'revision':received['revision']}).is_success
     assert c.get(JOURNEYS).json()==[]
     login(c,'first-home')
@@ -626,9 +626,9 @@ def test_pass_along_and_recover_preserve_private_work(client,monkeypatch):
     assert retained['version']==2
     assert c.put(draftpath,json=draft|{'version':1}).status_code==409
     assert c.get(JOURNEYS).json()[0]['reinventions']==0
-    assert c.post(JOURNEYS+'/accept',json=onward.json()).status_code==404
+    assert c.post(JOURNEYS+'/accept',json={'code':onward.json()['code']}).status_code==404
     login(c,'third-home')
-    accepted=c.post(JOURNEYS+'/accept',json=onward.json()).json()
+    accepted=c.post(JOURNEYS+'/accept',json={'code':onward.json()['code']}).json()
     assert accepted['state']=='play'
     clock=travel.now()
     monkeypatch.setattr(travel,'now',lambda:clock+travel.TURN_SECONDS-1)
@@ -771,7 +771,7 @@ def test_recovery_protects_pending_and_expired_draft(client,monkeypatch):
     route=c.get(JOURNEYS).json()[0]
     onward=c.post(url+'/pass',json={'revision':route['revision']}).json()
     login(c,'third-home')
-    assert c.post(JOURNEYS+'/accept',json=onward).is_success
+    assert c.post(JOURNEYS+'/accept',json={'code':onward['code']}).is_success
     assert c.post('/api/experiences/'+root+'/plays',json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
     newpath=DRAFTS+'/'+str(uuid.uuid4())
     assert c.put(newpath,json=contribution(c,invite['id'],root,'Pending traveler')).is_success
@@ -806,3 +806,54 @@ def test_last_note_is_private_and_independent_of_journal_page(client):
     assert client.get('/api/experiences/mirror-makers/last-note').json()=={'reflection':None}
     login(client,'note-b')
     assert client.get(path+'/last-note').json()=={'reflection':None}
+
+
+def test_journey_play_ack_requires_consent_and_active_completed_turn(client,monkeypatch):
+    from app import travel
+    c=client
+    stamp=travel.now()
+    monkeypatch.setattr(travel,'now',lambda:stamp)
+    root,invite=travel_setup(c)
+    assert invite['expires']==stamp+travel.INVITE_SECONDS
+    url=JOURNEYS+'/'+invite['id']
+    assert c.get(JOURNEYS).json()[0]['invite_expires']==invite['expires']
+    login(c,'second-home')
+    route=c.post(JOURNEYS+'/accept',json={'code':invite['code']}).json()
+    revision={'revision':route['revision']}
+    def share():
+        return c.post(url+'/share-play',json=revision)
+    assert route['accepted'] and not route['play_shared']
+    for outcome in ('stopped','completed'):
+        assert c.post('/api/experiences/'+root+'/plays',json={
+            'id':str(uuid.uuid4()),'outcome':outcome,'reflection':'Private note'}).is_success
+        if outcome=='stopped':
+            assert share().status_code==409
+    login(c,'first-home')
+    assert not c.get(JOURNEYS).json()[0]['play_shared']
+    assert share().status_code==404
+    login(c,'second-home')
+    assert share().is_success and share().is_success
+    login(c,'first-home')
+    status=c.get(JOURNEYS).json()[0]
+    assert status['play_shared'] and status['reinventions']==0
+    assert 'Private note' not in str(status) and 'second-home' not in str(status)
+    login(c,'third-home')
+    assert share().status_code==404 and c.get(JOURNEYS).json()==[]
+
+
+def test_replacement_code_is_capped_by_remaining_handoff(client,monkeypatch):
+    from app import travel
+    stamp=travel.now()
+    monkeypatch.setattr(travel,'now',lambda:stamp)
+    _,invite=travel_setup(client)
+    url=JOURNEYS+'/'+invite['id']
+    monkeypatch.setattr(travel,'now',lambda:stamp+travel.TURN_SECONDS-60)
+    replacement=client.post(url+'/pass',json={'revision':1}).json()
+    assert replacement['expires']==stamp+travel.TURN_SECONDS
+    login(client,'second-home')
+    route=client.post(JOURNEYS+'/accept',json={'code':replacement['code']}).json()
+    assert client.post('/api/experiences/'+route['stops'][0]['id']+'/plays',
+                       json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
+    monkeypatch.setattr(travel,'now',lambda:route['deadline'])
+    assert client.post(url+'/share-play',json={'revision':route['revision']}).status_code==409
+    assert not client.get(JOURNEYS).json()[0]['play_shared']

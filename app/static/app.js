@@ -19,7 +19,9 @@ async function request(path, method='GET', data) {
   return r.json();
 }
 async function guard(fn) { $('#global-error').hidden=true;try{await fn();}catch(e){const err=$('#global-error');err.textContent=e.message||'Something went wrong. Please try again.';err.hidden=false;} }
-function show(id,fromCollection=false) { navigation++;if(id!=='detail' && location.search) history.replaceState(null,'',location.pathname);document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.page===id||(id==='detail'&&b.dataset.page===(fromCollection?'workshop':'discover'))||(id==='homecoming'&&b.dataset.page==='workshop'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});window.scrollTo(0,0);$('#main').focus({preventScroll:true});return navigation; }
+function show(id,fromCollection=false) {
+  document.querySelectorAll('.journey-code').forEach(box=>box.remove());
+  navigation++;if(id!=='detail' && location.search) history.replaceState(null,'',location.pathname);document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.page===id||(id==='detail'&&b.dataset.page===(fromCollection?'workshop':'discover'))||(id==='homecoming'&&b.dataset.page==='workshop'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});window.scrollTo(0,0);$('#main').focus({preventScroll:true});return navigation; }
 for(const id of ['filter-materials','submit-materials','preference-materials']){ for(const m of materials){const l=node('label');const c=node('input');c.type='checkbox';c.name='materials';c.value=m;l.append(c,document.createTextNode(m));$('#'+id).append(l);} }
 const illustrations = new Set(["cup-kingdom","seated-kingdom","color-safari","invisible-restaurant","story-circle","paper-city","quiet-gallery","memory-minute","cardboard-world","mirror-makers","shape-switch","secret-signal","paper-paths","cup-code","slow-motion-museum","word-windows","soundless-orchestra","pattern-pass","chalk-islands","friendly-detective","rolling-post-office","folded-worlds","creature-combine","cloud-architects","tiny-theater","pattern-garden","cardboard-constellations","imaginary-invention-lab","make-believe-map","museum-of-lines","make-a-language","shape-stories","texture-trail","window-expedition","shadow-safari","sound-map","tiny-viewfinder","cloud-name-walk","doorway-expedition","alphabet-lookout","nature-patterns","familiar-place-reimagined","future-postcard","opening-gesture","question-cup","season-sketch","weekly-tale","table-flag","kind-idea","tomorrows-quest"]);
 const covers = {game:'cup-kingdom', creative:'paper-city', adventure:'color-safari', tradition:'memory-minute'};
@@ -311,8 +313,18 @@ async function detail(id,origin,trigger){
   title.append(node('p',duration(x)+' · '+groupSize(x),'eyebrow'),node('h1',x.title));
   overview.append(art(x),title,node('p',x.description),memory);
   body.append(ready);
+  const quick=node('div');
+  let canCapture=householdMode&&(turn?turn.played:isDone);
   const reinvent=button(turn?'Reinvent for this journey':'Reinvent this',async()=>{
     if(turn?.draft)return guide.landing();
+    if(canCapture){
+      if(!quick.firstChild)quick.append(guide.capture(x,turn,()=>seq===navigation,()=>workshop('journeys')));
+      reinvent.hidden=true;
+      quick.hidden=false;
+      quick.scrollIntoView({block:'center'});
+      quick.querySelector('textarea,button')?.focus();
+      return;
+    }
     if(turn&&!turn.played){status.textContent='Log a completed play session first.';body.querySelector('.play-choices button').focus();return;}
     const source=await request('/local/experiences/'+encodeURIComponent(id)+'/origin');
     if(seq===navigation)openCreate(x,false,source,null,turn?.id);
@@ -321,7 +333,9 @@ async function detail(id,origin,trigger){
     body.append(playForm(id,x.title,turn,(reflection,completed)=>{
       showNote(reflection);
       if(!completed)return;
-      reinvent.textContent='We changed something';
+      status.textContent='';
+      canCapture=true;
+      reinvent.textContent=turn?.draft?'Open private drafts':'We changed something';
       reinvent.className='primary';
     }));
   }else{
@@ -332,9 +346,10 @@ async function detail(id,origin,trigger){
     actions.append(done);
   }
   const share=node('div',undefined,'share');share.hidden=true;const label=node('label','Shareable experience link');const link=node('input');link.readOnly=true;link.value=location.href;label.append(link);share.append(node('p','Only people using this installation can open this activity. Your journal stays private.'),label,button('Copy link',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Link copied.';}catch{link.focus();link.select();status.textContent='Select and copy this link manually.';}}));
+  if(turn?.draft)reinvent.textContent='Open private drafts';
   actions.append(reinvent,save,button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));
   const videoArea=node('div');
-  body.append(actions,share,status,suitabilityDetails(x));
+  body.append(quick,actions,share,status,suitabilityDetails(x));
   body.append(videoArea);
   if(householdMode && work.published.some(item=>item.id===id)) body.append(trips.startPanel(x));
   const lineage=node('details',undefined,'lineage');lineage.append(node('summary','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected,origin))));body.append(lineage);layout.append(overview,body);$('#detail').replaceChildren(back,layout);syncSaveButtons();
@@ -392,6 +407,7 @@ function playForm(id,title,turn,onSaved){
       message.textContent='Play session saved to your private journal.';
       const completed=payload.outcome==='completed';
       if(turn&&completed){turn.played=true;message.textContent+=' Ready to reinvent for this journey.';}
+      else if(completed)message.textContent+=' You made time to play together.';
       onSaved(saved.reflection,completed);
       message.tabIndex=-1;message.focus();
     }catch(error){message.textContent=error.message+' Retry the same session to avoid duplicate records.';}

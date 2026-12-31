@@ -75,3 +75,13 @@
   .play-overview .eyebrow{font-size:12px}
   .ready{margin-top:14px;padding-top:14px}
 }
+
+.quick-version{background:#e4f2e9;color:#193e32;border-radius:20px;padding:18px;margin-top:16px;overflow-wrap:anywhere}
+.quick-version form,.quick-version{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.quick-version form,.quick-version label,.quick-version p,.quick-version h3{width:100%;min-width:0}
+.quick-version label,#detail .quick-version h3{font-size:22px;font-weight:800;margin:0;line-height:1.18}
+.quick-version textarea{display:block;resize:vertical;font-family:inherit;line-height:1.4;width:100%;border-radius:12px;border:1px solid #779782;padding:12px;margin-top:12px;background:white;font-size:16px;font-weight:450}
+.quick-version p{font-size:14px}
+.quick-version [role=status]:empty{display:none}
+.quick-version .draft-change,.draft-change{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.quick-version .quiet{padding:8px}

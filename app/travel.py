@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS journey_stop (
  PRIMARY KEY(journey_id,position), UNIQUE(journey_id,household_id)
 );
 CREATE INDEX IF NOT EXISTS journey_participant ON journey_stop(household_id,journey_id);
+-- One opt-in acknowledgement per approved version. Never copy a journal entry.
+CREATE TABLE IF NOT EXISTS journey_play_ack (
+ experience_id TEXT PRIMARY KEY REFERENCES journey_stop(experience_id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS journey_draft (
  journey_id TEXT PRIMARY KEY REFERENCES journey(id) ON DELETE CASCADE,
  household_id TEXT NOT NULL, draft_id TEXT NOT NULL,
@@ -118,7 +122,7 @@ def issue(c,key):
     c.execute('UPDATE journey SET digest=?,expires=?,revision=revision+1 WHERE id=?',
               (hashlib.sha256(code.encode()).hexdigest(),expires,key))
     # Issuing another code does not reset stewardship indefinitely.
-    return {'code':code}
+    return {'code':code,'expires':expires}
 
 
 def invite(c,code,actor):
@@ -256,7 +260,9 @@ def summary(c,row,actor):
             state='reinvent' if played(c,actor,row['tip']) else 'play'
     elif not row['receiver'] and row['steward']==actor:
         state='expired-steward' if expired else 'invited' if row['digest'] and row['expires']>now() else 'ready'
-    return result|{'state':state,'stops':stops,'reinventions':count-1,'households':count,
+    acknowledged=bool(c.execute('SELECT 1 FROM journey_play_ack WHERE experience_id=?',(row['tip'],)).fetchone())
+    return result|{'accepted':bool(row['receiver']),'play_shared':acknowledged,
+        'invite_expires':row['expires'] if state=='invited' else None,'state':state,'stops':stops,'reinventions':count-1,'households':count,
         'has_earlier_stops':start>1,'deadline':row['deadline'] if row['receiver']==actor or
          (not row['receiver'] and row['steward']==actor) else None,
         'can_renew':row['receiver']==actor and not expired and not row['pending'] and not row['renewed'],
@@ -332,7 +338,7 @@ def router(store,require):
             key=str(key)
             row=route(c,key)
             verify(c,row)
-            if action in ('release','pass-along','renew'):
+            if action in ('release','pass-along','renew','share-play'):
                 if row['receiver']!=actor:unavailable()
             elif action=='recover':
                 if actor not in (row['creator'],row['steward']):unavailable()
@@ -342,6 +348,10 @@ def router(store,require):
                 raise HTTPException(409,'This journey changed. Reopen My collection.')
             if row['pending']:
                 raise HTTPException(409,'This turn is protected while its submission awaits review or revision.')
+            if action=='share-play':
+                check_turn(c,key,actor,row['tip'])
+                c.execute('INSERT OR IGNORE INTO journey_play_ack(experience_id) VALUES(?)',(row['tip'],))
+                return {'ok':True}
             if action=='recover':
                 if not recoverable(row,actor):
                     raise HTTPException(409,'The current turn or invitation has not expired.')
