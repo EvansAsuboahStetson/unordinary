@@ -139,9 +139,15 @@
 /* The passport opens like a spread of stamped postcards. */
 .route-history summary{font-size:1.25rem;font-weight:800;letter-spacing:-.025em}
 .route-history .route-stops{gap:1rem}
-.route-history .route-stops li{padding:1.35rem;gap:.45rem;border:1px dashed #706852;border-radius:8px;box-shadow:inset 0 0 0 5px #ffffff65}
+.route-history .route-stops li{padding:1.35rem;gap:.45rem;border:1px solid #dedbd2;border-radius:16px}
 .route-history .route-stops li small{font-size:.74rem;letter-spacing:.09em;text-transform:uppercase}
-.route-history .route-stops li .stamp-destination:not(:empty){display:inline-flex;align-items:center;gap:.45rem;margin:.35rem 0;padding:.25rem .75rem;border:3px double #38634f;border-radius:2rem;color:#244e3c;background:#fffcf3;font-weight:750}
+.route-history .route-stops li .stamp-destination:not(:empty){display:inline-flex;align-items:center;gap:.45rem;margin:.35rem 0;padding:.25rem .75rem;border:1px solid #b7c9bc;border-radius:2rem;color:#244e3c;background:#fffcf3;font-weight:750}
 .route-history .stamp-destination:empty{display:none}
 .route-history .route-stops button.secondary{min-height:44px;padding:.45rem .9rem;border:1px solid #776a87;font-size:.9rem;text-decoration:none}
 .route-history select{max-width:100%;min-height:44px}
+
+.route-history .stamp-destination span{font-size:1.55rem;line-height:1.2}
+.route-history .route-stops .stamp-editor{width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.stamp-editor label{flex:0 0 100%;min-width:0;font-size:.85rem;font-weight:700}
+.stamp-editor select{display:block;box-sizing:border-box;width:100%;margin:.35rem 0 0;padding:.5rem;border:1px solid #938c9b;border-radius:8px;background:white;color:#262333;font:inherit}
+.route-history .route-stops button[hidden]{display:none}

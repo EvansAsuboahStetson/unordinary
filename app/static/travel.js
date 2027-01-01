@@ -17,6 +17,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
       try {await fn();} catch(e) {error.textContent=e.message;}
     },style);
     area.append(control,error);
+    return control;
   }
 
   function deadline(seconds){
@@ -198,7 +199,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         showCountry(stop.country);
         li.append(destination);
         if(stop.id===item.own_stamp){
-          action('Edit stamp country',li,async()=>{
+          const edit=action('Edit stamp country',li,async()=>{
             if(li.querySelector('select'))return;
             const codes=await request(api+'/passport-countries');
             const select=node('select');
@@ -206,11 +207,17 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
             select.add(new Option('Leave country blank',''));
             for(const code of codes)select.add(new Option(regions.of(code),code));
             select.value=stop.country||'';
-            const editor=node('div');editor.append(select);li.append(editor);
+            if(li.querySelector('select'))return;
+            const editor=node('div',undefined,'stamp-editor');
+            const label=node('label','Country for this stamp (optional)');
+            label.append(select);editor.append(label);li.append(editor);
+            edit.hidden=true;
+            const close=()=>{editor.remove();edit.hidden=false;edit.focus();};
             action('Save country',editor,async()=>{
               const saved=await request(api+'/'+item.id+'/passport/'+encodeURIComponent(stop.id),'PUT',{country:select.value});
-              stop.country=saved.country;showCountry(stop.country);editor.remove();
+              stop.country=saved.country;showCountry(stop.country);close();
             });
+            editor.append(button('Cancel',close,'quiet'));select.focus();
           });
         }
         route.append(li);
