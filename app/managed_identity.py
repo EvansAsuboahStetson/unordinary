@@ -4,7 +4,6 @@ import os
 import re
 import secrets
 import time
-from collections import deque
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -17,7 +16,7 @@ from descope import AuthException, DescopeClient
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from . import privacy, household, ownership, security
+from . import visitor_limits, privacy, household, ownership, security
 
 
 class Member(BaseModel):
@@ -103,7 +102,6 @@ class ManagedIdentity:
         self.households = {m.actor: m for m in identities.values() if m.role == "household"}
         self.client = client
         self.grants = {}
-        self.attempts = {"household": deque(), "admin": deque()}
         self.lock = Lock()
 
     def provision_roster_households(self):
@@ -194,14 +192,9 @@ class ManagedIdentity:
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() != "bearer" or not token or len(token) > 16384:
             raise HTTPException(401, "A Descope session is required.")
-        with self.lock:
-            now = time.monotonic()
-            attempts = self.attempts[role]
-            while attempts and attempts[0] <= now - 60:
-                attempts.popleft()
-            if len(attempts) >= EXCHANGES_PER_MINUTE:
-                raise HTTPException(429, "Too many sign-in attempts. Try again in one minute.")
-            attempts.append(now)
+        with self.store.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            visitor_limits.consume(conn, request, "signin-" + role, EXCHANGES_PER_MINUTE, 60)
         try:
             claims = self.client.validate_session(token, audience=self.project)
         except (AuthException, jwt.PyJWTError, ValueError, TypeError, KeyError, httpx.HTTPError) as exc:
