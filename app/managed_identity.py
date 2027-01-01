@@ -48,6 +48,7 @@ class Grant:
     expires: int
 
 
+HOUSEHOLD_SESSION_SECONDS = 7 * 24 * 60 * 60
 EXCHANGES_PER_MINUTE = 80
 COOKIE = {"household": "unordinary_managed_household", "admin": "unordinary_managed_admin"}
 PATH = {"household": "/", "admin": "/api"}
@@ -99,6 +100,7 @@ class ManagedIdentity:
         self.issuer = issuer
         self.flows = flows
         self.identities = identities
+        self.households = {m.actor: m for m in identities.values() if m.role == "household"}
         self.client = client
         self.grants = {}
         self.attempts = {"household": deque(), "admin": deque()}
@@ -143,8 +145,25 @@ class ManagedIdentity:
         return None
 
     def identify(self, request):
-        grant = self.grant("household", request)
-        return self.account(grant.actor) if grant else None
+        secret = request.cookies.get(COOKIE["household"], "")
+        if not secret or len(secret) > 128:
+            return None
+        with self.store.connection() as conn:
+            row = conn.execute("""SELECT h.id,h.username FROM household_session s
+                JOIN household h ON h.id=s.household_id WHERE s.token_hash=? AND s.expires_at>?""",
+                (self.session_digest(secret), int(time.time()))).fetchone()
+        member = self.households.get(row["id"]) if row else None
+        if member and secret.startswith(self.member_prefix(member)):
+            return dict(row)
+        return None
+
+    def member_prefix(self, member):
+        identity = f"{self.issuer}\0{member.subject}\0{member.actor}"
+        return sha256(identity.encode()).hexdigest() + "."
+
+    @staticmethod
+    def session_digest(secret):
+        return "managed:" + sha256(secret.encode()).hexdigest()
 
     def require(self, request: Request):
         account = self.identify(request)
@@ -160,6 +179,10 @@ class ManagedIdentity:
         return grant.actor
 
     def logout(self, role, request, response):
+        if role == "household":
+            with self.store.connection() as conn:
+                conn.execute("DELETE FROM household_session WHERE token_hash=?",
+                             (self.session_digest(request.cookies.get(COOKIE[role], "")),))
         with self.lock:
             self.grants.pop(self.cookie_key(role, request), None)
         response.delete_cookie(COOKIE[role], path=PATH[role], secure=True, httponly=True, samesite="strict")
@@ -201,14 +224,27 @@ class ManagedIdentity:
         if result is None:
             raise HTTPException(403, "This household is unavailable.")
         secret = secrets.token_urlsafe(32)
-        end = min(expires, now + 900)
-        with self.lock:
-            self.grants = {k: v for k, v in self.grants.items() if v.expires > now}
-            self.grants.pop(self.cookie_key(role, request), None)
-            owned = [k for k, v in self.grants.items() if (v.role, v.actor) == (role, member.actor)]
-            for key in owned[:-7]:
-                self.grants.pop(key)
-            self.grants[sha256(secret.encode()).digest()] = Grant(role, member.actor, end)
+        if role == "household":
+            secret = self.member_prefix(member) + secret
+            end = now + HOUSEHOLD_SESSION_SECONDS
+            with self.store.connection() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("DELETE FROM household_session WHERE expires_at<=? OR token_hash=?",
+                             (now, self.session_digest(request.cookies.get(COOKIE[role], ""))))
+                conn.execute("""DELETE FROM household_session WHERE token_hash IN (
+                    SELECT token_hash FROM household_session WHERE household_id=?
+                    ORDER BY expires_at DESC,token_hash LIMIT -1 OFFSET 7)""", (member.actor,))
+                conn.execute("INSERT INTO household_session VALUES(?,?,?)",
+                             (self.session_digest(secret), member.actor, end))
+        else:
+            end = min(expires, now + 900)
+            with self.lock:
+                self.grants = {k: v for k, v in self.grants.items() if v.expires > now}
+                self.grants.pop(self.cookie_key(role, request), None)
+                owned = [k for k, v in self.grants.items() if (v.role, v.actor) == (role, member.actor)]
+                for key in owned[:-7]:
+                    self.grants.pop(key)
+                self.grants[sha256(secret.encode()).digest()] = Grant(role, member.actor, end)
         response.set_cookie(COOKIE[role], secret, max_age=end-now, secure=True, httponly=True,
                             samesite="strict", path=PATH[role])
         return result
