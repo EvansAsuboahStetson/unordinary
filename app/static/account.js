@@ -19,7 +19,7 @@ async function initialize(){
     bindHousehold(data.household);
     if(!data.enabled){$('#account-title').textContent='Local legacy workspace';$('#account-intro').textContent='Household sign-in is disabled on this legacy pilot.';$('#account-actions').hidden=false;$('#account-logout').hidden=true;return;}
     if(identity.provider==='local' && location.hash==='#reset'){showRecovery(true);return;}
-    if(data.household){$('#account-title').textContent='Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}
+    if(data.household){$('#privacy').hidden=false;$('#account-title').textContent='Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}
     $('#account-login').hidden=false;$('#forgot').hidden=false;
   }catch(e){status(e.message);}
 }
@@ -70,4 +70,17 @@ recovery.addEventListener('submit',async event=>{
   }catch(error){status(error.message);}
   finally{send.disabled=false;}
 });
+$('#export-data').onclick=async()=>{
+  try{
+    const response=await boundFetch('/api/household/data');
+    if(!response.ok)throw Error('Could not download your household data.');
+    const url=URL.createObjectURL(await response.blob());
+    const a=document.createElement('a');a.href=url;a.download='unordinary-household.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(error){status(error.message);}
+};
+$('#delete-data').onclick=async()=>{
+  try{await call('/data','DELETE',{username:$('#delete-name').value});location.replace('/account');}
+  catch(error){status(error.message);}
+};
 initialize();
