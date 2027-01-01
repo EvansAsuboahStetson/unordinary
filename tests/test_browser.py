@@ -994,7 +994,15 @@ def test_travel_between_adults(creator,account_server):
         expect(share_play).to_be_visible()
         assert share_play.evaluate('e => e.getBoundingClientRect().left >= 0 && e.parentElement.getBoundingClientRect().right <= innerWidth')
     share_play.check()
+    p.route('**/share-play',lambda route:route.fulfill(status=503, json={'detail':'Try again.'}), times=1)
     p.get_by_role('button',name='Save play session').click()
+    expect(p.locator('#play-status')).to_contain_text('Play session saved')
+    expect(p.get_by_text('Your play is saved. Sharing the milestone',exact=False)).to_be_visible()
+    journal=api.get(base+'/plays').json()
+    assert not api.get(base+'/household/journeys').json()[0]['play_shared']
+    p.get_by_role('button',name='Retry sharing milestone').click()
+    expect(p.get_by_text('The other family can now see that you played.')).to_be_visible()
+    assert api.get(base+'/plays').json()==journal
     expect(p.locator('#play-status')).to_contain_text('Ready to reinvent')
     p.get_by_role('button',name='We changed something').click()
     note='Roll with the other hand on the second turn.'
@@ -1058,6 +1066,9 @@ def test_travel_between_adults(creator,account_server):
         expect(early_notice).not_to_contain_text(note)
         early_notice.get_by_role('button',name='Open your activity').click()
         expect(page.locator('#detail h1')).to_be_visible()
+        with page.expect_response(lambda r:r.url.endswith('/homecomings?unread=true')):
+            page.goto(account_server+'/')
+        expect(early_notice).to_be_hidden()
         page.get_by_role('button',name='My collection').click()
         waiting=page.locator('.route-card')
         expect(waiting).to_contain_text('With another household')

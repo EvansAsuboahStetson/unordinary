@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3, json, uuid
-from . import postgres
+from . import postgres, privacy
 from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
@@ -44,6 +44,7 @@ class Store:
                 postgres.initialize(c)
                 travel.initialize(c)
                 homecoming.migrate(c)
+                privacy.initialize_withdrawals(c)
                 self.seed_editorial(c)
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -58,6 +59,7 @@ class Store:
             c.execute('BEGIN IMMEDIATE')
             travel.initialize(c)
             homecoming.migrate(c)
+            privacy.initialize_withdrawals(c)
             self.seed_editorial(c)
 
     @staticmethod
@@ -146,7 +148,7 @@ class Store:
         from fastapi import HTTPException
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
-            row=c.execute("SELECT e.id,coalesce(r.state,'pending') AS state FROM experience e LEFT JOIN review r ON r.experience_id=e.id WHERE e.id=? AND e.status='pending'",(id,)).fetchone()
+            row=c.execute("SELECT e.id,coalesce(r.state,'pending') AS state FROM experience e LEFT JOIN review r ON r.experience_id=e.id WHERE e.id=? AND e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience)",(id,)).fetchone()
             if not row: raise NotFound()
             ownership.require_owner(c,actor,id)
             if c.execute('SELECT 1 FROM play_session WHERE experience_id=?',(id,)).fetchone():
@@ -162,7 +164,7 @@ class Store:
         with self.connection() as c:
             c.execute('BEGIN')
             drafts=[]
-            sql="SELECT id FROM experience WHERE status='pending' ORDER BY created_at,id" if actor is None else "SELECT e.id FROM experience e JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND o.household_id=? ORDER BY e.created_at,e.id"
+            sql="SELECT id FROM experience WHERE status='pending' AND id NOT IN (SELECT experience_id FROM withdrawn_experience) ORDER BY created_at,id" if actor is None else "SELECT e.id FROM experience e JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience) AND o.household_id=? ORDER BY e.created_at,e.id"
             args=() if actor is None else (actor,)
             for r in c.execute(sql,args).fetchall():
                 row=moderation.state(c,r['id'])

@@ -79,3 +79,17 @@ def test_staging_pins_host_origin_and_requires_identity(staging, monkeypatch):
         assert response.status_code == 403
     response = client.post("/api/identity/household/session", headers={"origin": "https://" + host})
     assert response.status_code == 401
+
+
+def test_render_edge_network_isolation(staging, monkeypatch):
+    from starlette.requests import Request
+    from fastapi import HTTPException
+    from app.visitor_limits import visitor
+    monkeypatch.setenv("RENDER", "true")
+    def inbound(headers):
+        return Request({"type":"http", "client":("10.0.0.5", 443), "headers":headers})
+    for address in ("192.0.2.1", "192.0.2.2"):
+        assert visitor(inbound([(b"cf-connecting-ip", address.encode())])) == address
+    with pytest.raises(HTTPException) as error:
+        visitor(inbound([]))
+    assert error.value.status_code == 503

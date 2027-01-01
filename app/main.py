@@ -1,9 +1,12 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+import asyncio
+import logging
+import sqlite3
 from pathlib import Path
 import os
 
 import psycopg
-from fastapi import APIRouter, Depends, FastAPI, Request, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Request, Response, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -47,7 +50,8 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
             c.execute(privacy.SCHEMA)
         with store.connection() as conn:
             conn.execute(pilot.SCHEMA)
-            visitor_limits.initialize(conn)
+            pilot.purge_expired(conn)
+            visitor_limits.initialize(conn, create_tables=not store.is_postgres)
         if external_host:
             managed.provision_roster_households()
         video.initialize(store)
@@ -55,7 +59,23 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
             with store.connection() as conn:
                 if conn.execute('SELECT 1 FROM household').fetchone():
                     raise RuntimeError('Cannot disable household authentication on a database containing household accounts.')
-        yield
+        async def expire_interest():
+            while True:
+                await asyncio.sleep(3600)
+                try:
+                    await asyncio.to_thread(purge_interest)
+                except (sqlite3.DatabaseError, psycopg.Error):
+                    logging.getLogger(__name__).warning("Pilot interest expiry will retry in one hour.")
+        def purge_interest():
+            with store.connection() as conn:
+                pilot.purge_expired(conn)
+        expiry_task = asyncio.create_task(expire_interest())
+        try:
+            yield
+        finally:
+            expiry_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await expiry_task
     app=FastAPI(title='Unordinary local pilot',version='0.6.2',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     hosts = [external_host] if external_host else ["localhost", "127.0.0.1", "[::1]", "testserver"]
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts, www_redirect=False)
@@ -84,8 +104,9 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     @app.get('/api/identity/config')
     def identity_config(): return managed.config() if managed else {'provider':'local'}
     @app.get('/api/health')
-    def health():
+    def health(request: Request, response: Response):
         if external_host:
+            response.headers["X-Unordinary-Visitor-Network"] = "present" if visitor_limits.edge_address(request) else "missing"
             try:
                 with store.connection() as conn:
                     if not conn.execute('SELECT 1 FROM visible_experience LIMIT 1').fetchone():
@@ -155,7 +176,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     def admin_page(): return FileResponse(STATIC/'admin.html')
     @app.get("/join")
     def join_page(): return FileResponse(STATIC/"join.html")
-    app.include_router(privacy.router(store,sessions.require))
+    app.include_router(privacy.router(store,sessions.require,managed=managed is not None))
     app.include_router(pilot.router(store))
     app.include_router(catalog_routes)
     app.include_router(sessions.router(uploads_enabled=uploads_enabled))

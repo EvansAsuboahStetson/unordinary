@@ -89,7 +89,7 @@ def claim_legacy(conn,actor):
         raise HTTPException(409,'The old workspace has already been assigned.')
     conn.execute('INSERT INTO legacy_claim(singleton,household_id) VALUES(1,?)',(actor,))
     conn.execute("""INSERT OR IGNORE INTO experience_owner(experience_id,household_id)
-        SELECT id,? FROM experience WHERE status='pending'""",(actor,))
+        SELECT id,? FROM experience WHERE status='pending' AND id NOT IN (SELECT experience_id FROM withdrawn_experience)""",(actor,))
     for table in ('saved','completed'):
         conn.execute(f'INSERT OR IGNORE INTO household_{table}(household_id,experience_id) SELECT ?,experience_id FROM {table}',(actor,))
         conn.execute(f'DELETE FROM {table}')
@@ -103,7 +103,7 @@ def claim_legacy(conn,actor):
 
 def legacy_status(conn):
     return {'claimed':bool(conn.execute('SELECT 1 FROM legacy_claim').fetchone()),
-            'unassigned_drafts':conn.execute("SELECT count(*) FROM experience e LEFT JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND o.experience_id IS NULL").fetchone()[0],
+            'unassigned_drafts':conn.execute("SELECT count(*) FROM experience e LEFT JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience) AND o.experience_id IS NULL").fetchone()[0],
             'saved':conn.execute('SELECT count(*) FROM saved').fetchone()[0],
             'completed':conn.execute('SELECT count(*) FROM completed').fetchone()[0],
             'editorial_clips':conn.execute("SELECT count(*) FROM video v JOIN experience e ON e.id=v.experience_id WHERE e.status='editorial'").fetchone()[0]}
@@ -117,8 +117,6 @@ class Play(BaseModel):
 
 def record_play(store,actor,id,data):
     if actor is None: raise HTTPException(403,'Sign in to a household to record play sessions.')
-    if data.share_with_journey and data.outcome != 'completed':
-        raise HTTPException(422, 'Only a completed play can be shared with a journey.')
     with store.connection() as conn:
         conn.execute('BEGIN IMMEDIATE')
         key=str(data.id)
@@ -137,11 +135,20 @@ def record_play(store,actor,id,data):
             if data.outcome=='completed':
                 conn.execute('INSERT OR IGNORE INTO household_completed(household_id,experience_id) VALUES(?,?)',(actor,id))
             created_at=conn.execute('SELECT created_at FROM play_session WHERE household_id=? AND id=?',(actor,key)).fetchone()[0]
-        if data.share_with_journey:
-            from . import travel
-            travel.check_turn(conn, str(data.share_with_journey), actor, id)
-            conn.execute('INSERT OR IGNORE INTO journey_play_ack(experience_id) VALUES(?)', (id,))
-        return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=created_at)
+    # Older clients send both intents in one request. Commit the private journal
+    # first so a changed turn can only prevent the optional acknowledgement.
+    if data.share_with_journey:
+        from . import travel
+        if data.outcome != 'completed':
+            raise HTTPException(422, 'Private play saved. Only a completed play can be shared.')
+        try:
+            with store.connection() as conn:
+                conn.execute('BEGIN IMMEDIATE')
+                travel.check_turn(conn, str(data.share_with_journey), actor, id)
+                conn.execute('INSERT OR IGNORE INTO journey_play_ack(experience_id) VALUES(?)', (id,))
+        except HTTPException as exc:
+            raise HTTPException(exc.status_code, 'Private play saved. The journey milestone could not be shared.') from exc
+    return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=created_at)
 
 def last_note(store,actor,id):
     if actor is None:

@@ -9,18 +9,29 @@ import time
 from fastapi import HTTPException
 
 
-def initialize(conn):
-    conn.execute("CREATE TABLE IF NOT EXISTS visitor_limit_config (id INTEGER PRIMARY KEY, salt TEXT NOT NULL)")
+def initialize(conn, *, create_tables=True):
+    if create_tables:
+        conn.execute("CREATE TABLE IF NOT EXISTS visitor_limit_config (id INTEGER PRIMARY KEY, salt TEXT NOT NULL)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS visitor_limit (
+            bucket TEXT PRIMARY KEY, used INTEGER NOT NULL, expires INTEGER NOT NULL)""")
     conn.execute("INSERT INTO visitor_limit_config VALUES (1, ?) ON CONFLICT(id) DO NOTHING",
                  (secrets.token_hex(32),))
-    conn.execute("""CREATE TABLE IF NOT EXISTS visitor_limit (
-        bucket TEXT PRIMARY KEY, used INTEGER NOT NULL, expires INTEGER NOT NULL)""")
+
+
+def edge_address(request):
+    try:
+        return ipaddress.ip_address(request.headers.get("cf-connecting-ip", ""))
+    except ValueError:
+        return None
 
 
 def visitor(request):
     address = request.client.host if request.client else "unknown"
     if os.getenv("RENDER") == "true" and os.getenv("UNORDINARY_ENV") == "staging":
-        address = request.headers.get("cf-connecting-ip", address)
+        edge = edge_address(request)
+        if edge is None:
+            raise HTTPException(503, "The visitor network could not be verified. Please try again later.")
+        address = str(edge)
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:

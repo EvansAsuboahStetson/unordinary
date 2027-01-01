@@ -406,12 +406,24 @@ function playForm(id,title,turn,onSaved){
   shareOption.append(shareLabel,node('small','Families on this journey can see that it was played. Your name and reflection stay private.'));
   shareOption.hidden=true;
   form.append(reflectionLabel,shareOption,submit);
-  section.append(node('h2','After you play'),choices,form,message);
+  const shareStatus=node('div');
+  shareStatus.setAttribute('role','status');
+  async function shareMilestone(){
+    shareStatus.textContent='Sharing the play milestone…';
+    try{
+      await request('/household/journeys/'+encodeURIComponent(turn.id)+'/share-play','POST',{revision:turn.revision});
+      shareStatus.textContent='The other family can now see that you played.';
+    }catch(error){
+      shareStatus.replaceChildren(node('p','Your play is saved. Sharing the milestone could not be confirmed. '+error.message),
+        button('Retry sharing milestone',shareMilestone,'secondary'));
+    }
+  }
+  section.append(node('h2','After you play'),choices,form,message,shareStatus);
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(busy||!outcome)return;
     const payload={id:key,outcome,reflection:reflection.value};
-    if(turn && outcome==='completed' && shareCheck.checked)payload.share_with_journey=turn.id;
+    const shouldShare=turn && outcome==='completed' && shareCheck.checked;
     busy=true;submit.disabled=true;reflection.disabled=true;shareCheck.disabled=true;
     for(const choice of choices.children)choice.disabled=true;
     message.textContent='Saving session…';
@@ -420,12 +432,12 @@ function playForm(id,title,turn,onSaved){
       key=crypto.randomUUID();form.reset();form.hidden=true;outcome=null;
       for(const choice of choices.children)choice.setAttribute('aria-pressed','false');
       message.textContent='Play session saved to your private journal.';
-      if(payload.share_with_journey)message.textContent+=' The other family can now see that you played.';
       const completed=payload.outcome==='completed';
       if(turn&&completed){turn.played=true;message.textContent+=' Ready to reinvent for this journey.';}
       else if(completed)message.textContent+=' You made time to play together.';
       onSaved(saved.reflection,completed);
       message.tabIndex=-1;message.focus();
+      if(shouldShare)await shareMilestone();
     }catch(error){message.textContent=error.message+' Retry the same session to avoid duplicate records.';}
     finally{
       busy=false;submit.disabled=false;reflection.disabled=false;shareCheck.disabled=false;
@@ -733,7 +745,7 @@ guard(async()=>{
   bindHousehold(session.household);
   if(householdMode)surpriseEligible=new Set();
   if(householdMode&&!session.household){location.replace('/account');return;}
-  if(session.household){const link=$('#household-nav');const name = session.household.username;
+  if(session.household){const link=$('#household-nav');const name = session.provider==='descope'?'Your household':session.household.username;
     link.replaceChildren(node('span',name.slice(0,1).toUpperCase(),'initial'),node('span',name,'house-name'));
     link.setAttribute('aria-label',name+' · Account');
     link.title = name+' · Account';

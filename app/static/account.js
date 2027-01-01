@@ -7,11 +7,14 @@ async function call(path,method='GET',body){
   if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Check your account details and try again.');
   return data;
 }
+let managed=false;
 function status(text){$('#account-status').textContent=text;}
 async function initialize(){
   try{
     const [data, identity] = await Promise.all([call('/session'), identityConfig()]);
-    if(identity.provider==='descope'){
+    managed=identity.provider==='descope';
+    if(managed){
+      $('#delete-prompt').textContent='Type DELETE to confirm';
       $('#account-intro').textContent='Use the email linked to your household invitation.';
       $('#account-note').textContent='Access is reserved for invited adult household managers.';
       if(!data.household){$('#managed-login').hidden=false;return;}
@@ -19,7 +22,7 @@ async function initialize(){
     bindHousehold(data.household);
     if(!data.enabled){$('#account-title').textContent='Local legacy workspace';$('#account-intro').textContent='Household sign-in is disabled on this legacy pilot.';$('#account-actions').hidden=false;$('#account-logout').hidden=true;return;}
     if(identity.provider==='local' && location.hash==='#reset'){showRecovery(true);return;}
-    if(data.household){$('#privacy').hidden=false;$('#account-title').textContent='Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}
+    if(data.household){$('#privacy').hidden=false;$('#account-title').textContent=managed?'Your household':'Hello, '+data.household.username+'.';$('#account-intro').textContent='You are signed in to your household.';$('#account-actions').hidden=false;return;}
     $('#account-login').hidden=false;$('#forgot').hidden=false;
   }catch(e){status(e.message);}
 }
@@ -80,7 +83,8 @@ $('#export-data').onclick=async()=>{
   }catch(error){status(error.message);}
 };
 $('#delete-data').onclick=async()=>{
-  try{await call('/data','DELETE',{username:$('#delete-name').value});location.replace('/account');}
+  const value=$('#delete-name').value;
+  try{await call('/data','DELETE',managed?{confirmation:value}:{username:value});location.replace('/account');}
   catch(error){status(error.message);}
 };
 initialize();
