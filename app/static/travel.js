@@ -187,7 +187,15 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         li.append(node('small',stop.position?'Reinvention '+stop.position:'Original'),button(stop.title,()=>detail(stop.id),'quiet'));
         if(stop.change)li.append(node('p',stop.change));
         const regions=new Intl.DisplayNames(undefined,{type:'region'});
-        const destination=node('p',stop.country ? regions.of(stop.country) : '');
+        const destination=node('p','','stamp-destination');
+        function showCountry(code){
+          destination.replaceChildren();
+          if(!code)return;
+          const flag=node('span',Array.from(code,letter=>String.fromCodePoint(127397+letter.charCodeAt(0))).join(''));
+          flag.setAttribute('aria-hidden','true');
+          destination.append(flag,regions.of(code));
+        }
+        showCountry(stop.country);
         li.append(destination);
         if(stop.id===item.own_stamp){
           action('Edit stamp country',li,async()=>{
@@ -201,7 +209,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
             const editor=node('div');editor.append(select);li.append(editor);
             action('Save country',editor,async()=>{
               const saved=await request(api+'/'+item.id+'/passport/'+encodeURIComponent(stop.id),'PUT',{country:select.value});
-              stop.country=saved.country;destination.textContent=stop.country?regions.of(stop.country):'';editor.remove();
+              stop.country=saved.country;showCountry(stop.country);editor.remove();
             });
           });
         }
@@ -224,6 +232,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         }
       }finally{loading=false;}
     }
+    history.open=Boolean(item.reinventions);
     history.addEventListener('toggle',()=>{if(history.open&&!route.childNodes.length)void loadHistory();});
     const area=node('div',undefined,'travel-actions');
     card.append(area,history);
