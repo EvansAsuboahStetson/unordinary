@@ -121,7 +121,7 @@ node --check app/static/admin.js
 
 For the server/API suite alone: `python -m pytest -q tests/test_api.py tests/test_http.py tests/test_video.py tests/test_admin.py tests/test_household.py`.
 
-Local verification after the [activity journey changes](docs/JOURNEY.md): 43 tests passed including nine browser journeys. JavaScript syntax passed. See [verification limits](docs/TESTING.md) for remaining gates.
+See the [test guide](docs/TESTING.md) for the browser and API checks and their verification limits.
 
 ## Engineering notes
 

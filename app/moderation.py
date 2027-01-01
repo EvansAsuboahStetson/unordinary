@@ -70,7 +70,7 @@ def state(conn,id):
         SELECT e.*,coalesce(r.state,'pending') AS review_state,
         coalesce(r.version,0) AS review_version,coalesce(r.reason,'') AS review_reason
         FROM experience e LEFT JOIN review r ON r.experience_id=e.id
-        WHERE e.id=? AND e.status='pending'
+        WHERE e.id=? AND e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience)
     """,(id,)).fetchone()
     if row is None: raise HTTPException(404,'Submission not found.')
     return row
@@ -124,7 +124,7 @@ def screening(item):
 def list_submissions(store, limit=50, offset=0):
     with store.connection() as conn:
         conn.execute('BEGIN')
-        rows=conn.execute("SELECT id FROM experience WHERE status='pending' ORDER BY created_at DESC,id LIMIT ? OFFSET ?",(limit,offset)).fetchall()
+        rows=conn.execute("SELECT id FROM experience WHERE status='pending' AND id NOT IN (SELECT experience_id FROM withdrawn_experience) ORDER BY created_at DESC,id LIMIT ? OFFSET ?",(limit,offset)).fetchall()
         items=[]
         for entry in rows:
             row=state(conn,entry['id'])

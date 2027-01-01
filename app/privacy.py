@@ -7,14 +7,30 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from . import household
 
 SCHEMA = "CREATE TABLE IF NOT EXISTS removed_household (fingerprint TEXT PRIMARY KEY)"
 DIRECT = ("household_preferences", "household_saved", "household_completed",
           "play_session", "creation_draft", "draft_trial", "household_trial_video",
-          "household_security_event", "journey_stop", "journey_courier", "journey_draft")
+          "household_security_event", "first_play_seen", "journey_stop", "journey_courier", "journey_draft")
 OWNED = "SELECT experience_id FROM experience_owner WHERE household_id=?"
+
+
+# This exact payload was written by earlier releases when a household was deleted.
+WITHDRAWN_PAYLOAD = json.dumps(dict(title="Withdrawn activity",description="",steps=[],
+    materials=[],safety="",category="game",minutes=0,min_players=0,max_players=0,setting="either",mood=""))
+
+
+def initialize_withdrawals(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS withdrawn_experience (
+        experience_id TEXT PRIMARY KEY REFERENCES experience(id) ON DELETE CASCADE)""")
+    c.execute("""INSERT INTO withdrawn_experience(experience_id)
+        SELECT id FROM experience WHERE status='pending' AND payload=?
+        ON CONFLICT(experience_id) DO NOTHING""", (WITHDRAWN_PAYLOAD,))
+    # A previous release allowed moderation to reopen a deleted activity.
+    c.execute("""UPDATE review SET state='unpublished',version=version+1,reason=''
+        WHERE state<>'unpublished' AND experience_id IN (SELECT experience_id FROM withdrawn_experience)""")
 
 
 def fingerprint(actor):
@@ -70,9 +86,10 @@ def erase(c, actor):
         c.execute(f"DELETE FROM {table} WHERE experience_id IN ({OWNED})", (actor,))
     c.execute(f"UPDATE review_event SET reason='' WHERE experience_id IN ({OWNED})", (actor,))
     c.execute(f"UPDATE review SET state='unpublished',version=version+1,reason='' WHERE experience_id IN ({OWNED})", (actor,))
+    c.execute(f"""INSERT INTO withdrawn_experience(experience_id) {OWNED}
+                  ON CONFLICT(experience_id) DO NOTHING""", (actor,))
     c.execute(f"""UPDATE experience SET payload=?,change_note=CASE WHEN parent_id IS NULL THEN NULL ELSE '' END
-                 WHERE id IN ({OWNED})""", (json.dumps(dict(title="Withdrawn activity",description="",steps=[],
-                 materials=[],safety="",category="game",minutes=0,min_players=0,max_players=0,setting="either",mood="")), actor))
+                 WHERE id IN ({OWNED})""", (WITHDRAWN_PAYLOAD, actor))
     for table in ("experience_owner","household_saved","household_completed","household_trial_video",
                   "play_session","journey_courier"):
         c.execute(f"DELETE FROM {table} WHERE household_id=?", (actor,))
@@ -82,10 +99,12 @@ def erase(c, actor):
 
 
 class Confirmation(BaseModel):
-    username: str
+    model_config = ConfigDict(extra="forbid")
+    username: str | None = None
+    confirmation: str | None = None
 
 
-def router(store, require):
+def router(store, require, *, managed=False):
     api = APIRouter(prefix="/api/household/data")
 
     @api.get("")
@@ -104,7 +123,11 @@ def router(store, require):
         with store.connection() as c:
             c.execute("BEGIN IMMEDIATE")
             row = c.execute("SELECT username FROM household WHERE id=?", (actor,)).fetchone()
-            if not actor or not row or confirmation.username != row[0]:
+            if not row:
+                raise HTTPException(401, "Sign in to your household.")
+            if managed and confirmation.confirmation != "DELETE":
+                raise HTTPException(400, "Type DELETE to confirm.")
+            if not managed and confirmation.username != row[0]:
                 raise HTTPException(400, "Enter the signed-in household username to confirm.")
             erase(c, actor)
         return {"deleted": True}

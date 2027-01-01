@@ -66,7 +66,19 @@ export function homecomingController({request,node,button,art,show,current,detai
       }else if(refreshed.first_play){
         const played=refreshed.first_play,copy=node('div');
         copy.append(node('strong','Another family played your rule!'),node('p',played.title));
-        banner.append(decoration(),copy,button('Open your activity',()=>detail(played.id),'secondary'));
+        async function acknowledge(openActivity){
+          await request(api+'/first-play/'+encodeURIComponent(played.id)+'/seen','POST');
+          if(epoch!==bannerEpoch||seq!==current())return;
+          banner.hidden=true;
+          banner.replaceChildren();
+          if(openActivity)await detail(played.id);
+          else {
+            document.querySelector('#main').focus({preventScroll:true});
+            await refreshBanner();
+          }
+        }
+        banner.append(decoration(),copy,button('Open your activity',()=>acknowledge(true),'secondary'),
+          button('Dismiss',()=>acknowledge(false),'quiet'));
         banner.hidden=false;
       }
     }catch{

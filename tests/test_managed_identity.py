@@ -227,6 +227,12 @@ def test_managed_signin_browser_with_synthetic_flow(setup, role):
                 expect(page.locator("#household-admin")).to_be_hidden()
             else:
                 expect(page.locator("#discover")).to_be_visible()
+                expect(page.locator("#household-nav .house-name")).to_have_text("Your household")
+                page.goto("https://localhost/account")
+                expect(page.locator("#account-title")).to_have_text("Your household")
+                page.get_by_text("Delete household", exact=True).click()
+                expect(page.get_by_label("Type DELETE to confirm")).to_be_visible()
+                expect(page.locator("#privacy")).to_contain_text("journeys that depend on them")
             assert exchanges == [("POST", None)]
             assert external_requests == []
             if role == "household":
@@ -329,8 +335,12 @@ def test_return_to_typed_rule_after_twenty_minutes(setup, monkeypatch):
 def test_deleted_household_stays_removed_after_roster_bootstrap(setup):
     client, token, _, account, store, _ = setup
     assert exchange(client, "household", token()).is_success
-    assert client.request("DELETE", "/api/household/data", json={"username":account["username"]},
-                          headers={"X-Household-Context":account["id"]}).is_success
+    path = "/api/household/data"
+    headers = {"X-Household-Context": account["id"]}
+    assert client.request("DELETE", path, json={"username":account["username"]}, headers=headers).status_code == 400
+    assert client.request("DELETE", path, json={"confirmation":"delete"}, headers=headers).status_code == 400
+    assert client.request("DELETE", path, json={"confirmation":"DELETE"}).status_code == 409
+    assert client.request("DELETE", path, json={"confirmation":"DELETE"}, headers=headers).is_success
     managed_identity.configured_identity(store).provision_roster_households()
     assert exchange(client, "household", token()).status_code == 403
     assert exchange(client, "household", token("other-adult")).is_success

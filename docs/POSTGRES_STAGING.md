@@ -26,3 +26,9 @@ The Blueprint creates one web process and a dedicated PostgreSQL database with e
 Supply UNORDINARY_IDENTITY_ROSTER_JSON via Render's manual secret environment settings using the roster format in BETA_AUTH.md. Only include approved testers. Keep emails, tokens, passwords, and live roster entries out of Git. The public health endpoint checks database readiness. The catalog and moderation endpoints require the appropriate session. Uploads are disabled.
 
 Test the live HTTPS origin on an iPhone and an Android phone: open a household email link, load Discover, record and save an activity, sign out, sign back in, and verify persistence. Check a second household cannot see the first household's records. Confirm the household cannot load the moderation queue and the administrator can load it after MFA. For family invitations, complete privacy and safeguarding review, verified account recovery, and backup restoration against the target environment. The free Render database is suitable for a disposable rehearsal: it expires after 30 days and has no managed backups.
+
+## Pilot interest and visitor checks
+
+Interest requests expire 30 days after signup. The app removes expired addresses on startup, hourly while running, and before adding or exporting requests. To handle an early removal, verify the request with the adult and use **Remove a pilot email** in the admin dashboard. Remove the address from any coordinator-held CSV copies as well.
+
+For an external GET to the staging health endpoint, the response header `X-Unordinary-Visitor-Network` reports whether the Cloudflare visitor address reached the web process. It contains no address. If it reports `missing`, check the public ingress before opening sign-in or the interest form. Those endpoints require a valid edge address on Render.

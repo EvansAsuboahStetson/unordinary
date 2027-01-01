@@ -142,12 +142,12 @@ def invite(c,code,actor):
 
 
 def turns(c,actor):
-    rows=c.execute('''SELECT j.id,j.tip,d.draft_id FROM journey j
+    rows=c.execute('''SELECT j.id,j.revision,j.tip,d.draft_id FROM journey j
                       JOIN journey_handoff h ON h.journey_id=j.id
                       JOIN visible_experience e ON e.id=j.tip
                       LEFT JOIN journey_draft d ON j.id=d.journey_id
                       WHERE j.receiver=? AND j.pending IS NULL AND h.deadline>?''',(actor,now())).fetchall()
-    return [dict(id=r['id'],parent=r['tip'],draft=bool(r['draft_id']),
+    return [dict(id=r['id'],revision=r['revision'],parent=r['tip'],draft=bool(r['draft_id']),
                  played=played(c,actor,r['tip'])) for r in rows]
 
 

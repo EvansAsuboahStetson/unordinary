@@ -174,3 +174,18 @@ $('#refresh').addEventListener('click',load);
 $('#prev').addEventListener('click',()=>{if(page>0){page--;load();}});
 $('#next').addEventListener('click',()=>{page++;load();});
 identityConfig().then(config=>{provider=config.provider;return load();}).catch(error=>notice(error.message,true));
+
+const removal = document.querySelector('#remove-interest');
+removal.addEventListener('submit', async event => {
+  event.preventDefault();
+  const email = removal.elements.email.value.trim();
+  if (!window.confirm('Remove ' + email + ' from the pilot interest list?')) return;
+  const status = removal.querySelector('[role=status]');
+  try {
+    await api('/pilot-interest/remove', 'POST', {email});
+    removal.reset();
+    status.textContent = 'The address has been removed from the list.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});

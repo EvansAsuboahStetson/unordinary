@@ -257,7 +257,7 @@ class ManagedIdentity:
 
         @api.get("/api/household/session")
         def session(request: Request):
-            return {"enabled": True, "household": self.identify(request),
+            return {"enabled": True, "provider": "descope", "household": self.identify(request),
                     "video_uploads_enabled": uploads_enabled}
 
         @api.post("/api/household/logout")

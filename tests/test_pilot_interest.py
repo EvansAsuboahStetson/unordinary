@@ -33,3 +33,21 @@ def test_interest_quota_leaves_room_for_other_families(tmp_path, monkeypatch):
     with Store(db).connection() as conn:
         rows = conn.execute("SELECT email FROM pilot_interest ORDER BY email")
         assert [row["email"] for row in rows] == ["one@example.org", "two@example.org"]
+
+
+def test_interest_retention_and_admin_removal(tmp_path, monkeypatch):
+    from app.store import Store
+    monkeypatch.setenv("UNORDINARY_ADMIN_PASSWORD", "synthetic-admin-password")
+    db = tmp_path / "interest.db"
+    path = "/api/admin/pilot-interest/remove"
+    with TestClient(create_app(db)) as client:
+        for name in ("old", "remove", "keep"):
+            assert client.post("/api/pilot-interest", json={"email": name+"@example.org", "adult": True}).is_success
+        with Store(db).connection() as conn:
+            conn.execute("UPDATE pilot_interest SET requested_at=? WHERE email=?", ("2020-01-01 00:00:00", "old@example.org"))
+        email = {"email": "Remove@example.org"}
+        assert client.post(path, json=email).status_code == 401
+        assert client.post("/api/admin/login", json={"password":"synthetic-admin-password"}).is_success
+        assert client.post(path, json=email).is_success
+        rows = client.get("/api/admin/pilot-interest.csv").text.splitlines()
+        assert len(rows) == 2 and rows[1].startswith("keep@example.org,")

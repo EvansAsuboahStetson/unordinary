@@ -15,9 +15,9 @@ Count each receiving household once for the third target. A child asking for ano
 
 ## When a received rule gets played
 
-After **Played it**, the recipient can tick **Let the other family know we played** and save the session. The journal and the anonymous play acknowledgement are saved together. Leaving the box clear saves the journal privately. A stopped session never offers the checkbox. Recipients can still share a completed play later from Journeys.
+After **Played it**, the recipient can tick **Let the other family know we played** and save the session. The journal saves first. If sharing fails, the recipient can retry the acknowledgement separately. Leaving the box clear saves the journal privately. A stopped session never offers the checkbox. Recipients can still share a completed play later from Journeys.
 
-When the original version is played and shared, its creator sees **Another family played your rule!** on returning to Discover, with a link to the activity. The notice is available before a recipient writes or submits a variation. An unread Homecoming takes priority. Approval of the first reinvention moves the journey on to the Homecoming reveal.
+When the original version is played and shared, its creator sees **Another family played your rule!** on returning to Discover, with a link to the activity. The notice is available before a recipient writes or submits a variation. Opening or dismissing the notice clears it across the household’s devices. An unread Homecoming takes priority. Approval of the first reinvention moves the journey on to the Homecoming reveal.
 
 ## First pilot improvements
 
