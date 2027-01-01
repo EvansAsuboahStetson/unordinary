@@ -321,3 +321,14 @@ def test_return_to_typed_rule_after_twenty_minutes(setup, monkeypatch):
         assert client.put("/api/household/drafts/"+draft["id"], json={
             "version":1, "step":0, "fields":{"title":"Another household"}}).status_code == 404
         browser.close()
+
+
+def test_deleted_household_stays_removed_after_roster_bootstrap(setup):
+    client, token, _, account, store, _ = setup
+    assert exchange(client, "household", token()).is_success
+    assert client.request("DELETE", "/api/household/data", json={"username":account["username"]},
+                          headers={"X-Household-Context":account["id"]}).is_success
+    managed_identity.configured_identity(store).provision_roster_households()
+    assert exchange(client, "household", token()).status_code == 403
+    assert exchange(client, "household", token("other-adult")).is_success
+    assert client.get("/api/household/data").json()["household"]["id"] == "other-home"

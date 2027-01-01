@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import pilot
+from . import pilot, privacy
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
 from .managed_identity import configured_identity
@@ -43,6 +43,8 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     @asynccontextmanager
     async def lifespan(app):
         store.initialize()
+        with store.connection() as c:
+            c.execute(privacy.SCHEMA)
         with store.connection() as conn:
             conn.execute(pilot.SCHEMA)
         if external_host:
@@ -152,6 +154,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
     def admin_page(): return FileResponse(STATIC/'admin.html')
     @app.get("/join")
     def join_page(): return FileResponse(STATIC/"join.html")
+    app.include_router(privacy.router(store,sessions.require))
     app.include_router(pilot.router(store))
     app.include_router(catalog_routes)
     app.include_router(sessions.router(uploads_enabled=uploads_enabled))

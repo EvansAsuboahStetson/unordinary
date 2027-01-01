@@ -27,3 +27,9 @@ The administrator verifies the adult manager in person before issuing a code fro
 - Only an authenticated administrator may issue a code over HTTP. A trusted local operator with database access may call the same issuance function. Disable both HTTP operations in legacy mode.
 - Keep one digest per household for 15 minutes. A replacement nullifies the previous code. Keep codes out of URLs, logs and account listings. A wrong username, invalid code, replay or expiry gets the same rejection. Do not change credentials at issuance.
 - Consume the code, replace the salted password hash and revoke that household's sessions in one write transaction. A concurrent login must recheck the credential version before saving a session. Keep ownership, private media, saved activities and journal history unchanged. Require a normal sign-in afterward.
+
+### Exporting or deleting a household
+
+An adult can open Account and select **Download household data** for a JSON archive. It includes private draft text, play notes, activity submissions, preferences, stamps, and stored household clips (base64). Session credentials and reset codes are excluded. The archive is a private download; anyone with access to that file can read it.
+
+**Delete household** requires typing the current household username. It removes the application's household account and private records, revokes its sessions, and withdraws its activities. Other households keep their own records. Anonymous structural references preserve their journal and journey history; an activity withdrawn from a shared journey can no longer be played there. A fingerprint prevents the staging roster from automatically recreating the account after restart. Deletion covers the Unordinary application database. Downloaded files, the external identity provider account and independently collected pilot-interest contacts are outside its scope.

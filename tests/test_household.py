@@ -867,3 +867,40 @@ def test_replacement_code_is_capped_by_remaining_handoff(client,monkeypatch):
     monkeypatch.setattr(travel,'now',lambda:route['deadline'])
     assert client.post(url+'/share-play',json={'revision':route['revision']}).status_code==409
     assert not client.get(JOURNEYS).json()[0]['play_shared']
+
+
+def test_export_and_delete_isolate_two_households(client):
+    c = client
+    url = '/api/household/data'
+    assert c.get(url).status_code == 401
+    admin_login(c)
+    for name in ('privacy-one', 'privacy-two'):
+        provision(c, name)
+    login(c, 'privacy-one')
+    source = make(c)
+    admin_login(c)
+    review(c, source, 'approve')
+    assert c.post('/api/household/journeys/start/'+source).is_success
+    for name in ('privacy-one', 'privacy-two'):
+        account = login(c, name)
+        note = 'A private rule from '+name
+        assert c.put('/api/household/drafts/'+str(uuid.uuid4()), json={
+            'version':0, 'step':0, 'fields':{'change_note':note}}).is_success
+        assert c.post('/api/experiences/'+source+'/plays', json={
+            'id':str(uuid.uuid4()),'outcome':'completed','reflection':note}).is_success
+        assert c.put('/api/experiences/'+source+'/saved').is_success
+        archive = c.get(url).json()
+        assert archive['creation_draft'][0]['payload']['fields']['change_note'] == note
+        assert archive['play_session'][0]['reflection'] == note
+        assert archive['household']['id'] == account['id']
+        assert 'password_hash' not in archive['household']
+    before = archive
+    account = login(c, 'privacy-one')
+    headers = {'X-Household-Context':account['id']}
+    assert c.request('DELETE',url,json={'username':'privacy-two'},headers=headers).status_code == 400
+    assert c.request('DELETE',url,json={'username':'privacy-one'},headers=headers).is_success
+    assert c.get(url).status_code == 401
+    assert c.post('/api/household/login',json={'username':'privacy-one','password':PASSWORD}).status_code == 401
+    login(c,'privacy-two')
+    assert c.get(url).json() == before
+    assert c.get('/api/experiences/'+source).status_code == 404

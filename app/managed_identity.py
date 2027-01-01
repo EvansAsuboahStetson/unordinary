@@ -17,7 +17,7 @@ from descope import AuthException, DescopeClient
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from . import household, ownership, security
+from . import privacy, household, ownership, security
 
 
 class Member(BaseModel):
@@ -114,6 +114,8 @@ class ManagedIdentity:
                 if member.role != "household":
                     continue
                 if conn.execute("SELECT 1 FROM household WHERE id=?", (member.actor,)).fetchone():
+                    continue
+                if conn.execute("SELECT 1 FROM removed_household WHERE fingerprint=?", (privacy.fingerprint(member.actor),)).fetchone():
                     continue
                 label = "household-" + sha256(member.actor.encode()).hexdigest()[:12]
                 password_hash = household.hash_password(secrets.token_urlsafe(32))

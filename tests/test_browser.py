@@ -1203,3 +1203,20 @@ def test_disabled_video_controls(browser_page, live_server):
     expect(page.get_by_label("Experience name")).to_be_visible()
     expect(page.locator("#create-video-file")).to_be_hidden()
     expect(page.locator("#create-video-file")).to_be_disabled()
+
+
+def test_account_data_download_and_delete(creator):
+    import json
+    p = creator
+    from urllib.parse import urljoin
+    p.goto(urljoin(p.url,'/account'))
+    p.get_by_role('button',name='Download household data').wait_for()
+    with p.expect_download() as download:
+        p.get_by_role('button',name='Download household data').click()
+    archive=json.loads(Path(download.value.path()).read_text())
+    username=archive['household']['username']
+    p.get_by_text('Delete household',exact=True).click()
+    p.get_by_label('Confirm your household username').fill(username)
+    p.get_by_role('button',name='Permanently delete household').click()
+    expect(p.get_by_role('button',name='Download household data')).to_be_hidden()
+    assert p.request.get(p.url.split('/account')[0]+'/api/household/data').status==401
