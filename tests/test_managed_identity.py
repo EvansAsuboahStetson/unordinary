@@ -26,6 +26,7 @@ def setup(tmp_path, monkeypatch):
     issuer = "https://console.descope.com/v1/apps/" + project
     roster.write_text(json.dumps({"issuer": issuer, "members": [
         {"role": "household", "subject": "adult", "actor": account["id"], "adult_confirmed": True},
+        {"role": "household", "subject": "other-adult", "actor": "other-home", "adult_confirmed": True},
         {"role": "admin", "subject": "moderator", "actor": "operator-a", "adult_confirmed": True},
     ]}))
     for key, value in {
@@ -256,3 +257,67 @@ def test_staging_roster_bootstrap_is_retriable_and_scoped(setup, monkeypatch):
     with store.connection() as conn:
         assert conn.execute("SELECT count(*) FROM household_security_event WHERE household_id=?",
                             ("new-phone-household",)).fetchone()[0] == 1
+
+
+def test_return_to_typed_rule_after_twenty_minutes(setup, monkeypatch):
+    import os
+    from types import SimpleNamespace
+    from playwright.sync_api import sync_playwright, expect
+
+    client, token, _, first, store, _ = setup
+    managed_identity.configured_identity(store).provision_roster_households()
+    other_token = token("other-adult")
+    assert exchange(client, "household", token()).is_success
+    cookie = client.cookies.get(managed_identity.COOKIE["household"])
+    now = int(time.time())
+    rule = "Give the smallest tower two rolls."
+
+    # Use the real managed app for each browser request. Advance only its grant clock.
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        page = browser.new_page()
+        def serve(route):
+            req = route.request
+            headers = {k:v for k,v in req.headers.items()
+                       if k in ("content-type", "x-household-context", "origin")}
+            res = client.request(req.method, req.url, headers=headers, content=req.post_data_buffer)
+            route.fulfill(status=res.status_code, content_type=res.headers.get("content-type"), body=res.content)
+        page.route("https://localhost/**", serve)
+        page.goto("https://localhost/?experience=cup-kingdom")
+        page.get_by_role("button", name="Did you change a rule?").click()
+        field = page.get_by_label("What rule did your kid change?")
+        field.fill(rule)
+        monkeypatch.setattr(managed_identity, "time", SimpleNamespace(
+            time=lambda: now+1200, monotonic=time.monotonic))
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(field).to_have_value(rule)
+        assert client.get("/api/household/session").json()["household"]["id"] == first["id"]
+        page.get_by_role("button", name="Save our version").click()
+        expect(page.get_by_text("You made it your own.")).to_be_visible()
+        draft, = client.get("/api/household/drafts").json()
+        assert draft["fields"]["change_note"] == rule
+        # The DB grant also survives creating a fresh application instance.
+        from starlette.requests import Request
+        req = Request({"type":"http", "headers":[(b"cookie", (
+            managed_identity.COOKIE["household"]+"="+cookie).encode())]})
+        assert managed_identity.configured_identity(store).identify(req)["id"] == first["id"]
+        monkeypatch.setattr(managed_identity, "time", time)
+        page.goto("https://localhost/?experience=cup-kingdom")
+        page.get_by_role("button", name="Did you change a rule?").click()
+        field.fill("A second unfinished rule.")
+        client.cookies.clear()
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(page.get_by_text("Sign in again to continue")).to_be_visible()
+        expect(field).to_be_hidden()
+        assert exchange(client, "household", token()).is_success
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(field).to_be_visible()
+        expect(field).to_have_value("A second unfinished rule.")
+        assert exchange(client, "household", other_token).is_success
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(page.get_by_text("Household changed", exact=True)).to_be_visible()
+        expect(page.get_by_text(rule, exact=True)).to_be_hidden()
+        assert client.get("/api/household/drafts").json() == []
+        assert client.put("/api/household/drafts/"+draft["id"], json={
+            "version":1, "step":0, "fields":{"title":"Another household"}}).status_code == 404
+        browser.close()
