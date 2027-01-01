@@ -889,9 +889,15 @@ def test_guided_original_save_retry_and_return(creator,account_server):
 
 def test_guided_detail_entry_and_discard(creator):
     p=creator
+    p.get_by_role('button',name='My collection').click()
+    p.get_by_role('button',name='Homecomings',exact=True).click()
+    p.get_by_role('button',name='Go to my ideas').click()
+    expect(p.get_by_role('button',name='My ideas',exact=True)).to_have_attribute('aria-pressed','true')
     p.locator('nav [data-page=discover]').click()
     p.locator('#cards [data-open-id=cup-kingdom]').click()
-    p.get_by_role('button',name='Reinvent this').click()
+    expect(p.get_by_role('button',name='Send to another household')).to_have_count(0)
+    p.get_by_role('button',name='Did you change a rule?').click()
+    p.get_by_role('button',name='Open full editor').click()
     expect(p.locator('#remix-source')).to_contain_text('Reinventing Cup Kingdom')
     p.get_by_label('Rules',exact=True).check()
     p.locator('#idea-name').fill('Practice round')
@@ -908,19 +914,33 @@ def test_travel_between_adults(creator,account_server):
     p=creator
     api=p.request
     base=account_server+'/api'
-    data={'title':'Paper Post','description':'Send a paper note through a pretend town.',
-          'category':'game','setting':'indoors','mood':'playful','minutes':10,'min_players':2,'max_players':4,
-          'materials':['paper'],'steps':['Fold a paper note.','Pass the note across the table.'],
-          'safety':'Use a stable table and supervise play.'}
-    root=api.post(base+'/experiences',data=data).json()['id']
+    p.goto(account_server+'/?experience=cup-kingdom')
+    p.get_by_role('button',name='Played it').click()
+    p.get_by_role('button',name='Save play session').click()
+    p.get_by_label('What rule did your kid change?').fill('Each player gets two rolls.')
+    p.get_by_role('button',name='Save our version').click()
+    p.get_by_role('button',name='Develop our version').click()
+    p.get_by_label('Rules',exact=True).check()
+    p.locator('#idea-name').fill('Two-Roll Cup Kingdom')
+    p.locator('#idea-next').click()
+    p.locator('#idea-next').click()
+    p.locator('textarea[name=steps]').fill('Build a small cup tower.\nGive each player two rolls to topple it.')
+    p.locator('#idea-next').click()
+    p.locator('#trial-worked').click()
+    p.locator('#submission [type=submit]').click()
+    expect(p.locator('#submit-status')).to_contain_text('Saved for review')
     assert api.post(base+'/admin/login',data={'password':ADMIN_TEST_PASSWORD}).ok
-    checks=dict(version=0,action='approve',privacy_checked=True,safety_checked=True,video_checked=True)
+    submission=next(x for x in api.get(base+'/admin/submissions').json() if x['title']=='Two-Roll Cup Kingdom')
+    root=submission['id']
+    checks=dict(version=0,action='approve',privacy_checked=True,safety_checked=True,video_checked=True,
+                relationship_checked=True,trial_checked=True,source_token=submission['origin']['source_token'])
     assert api.post(base+'/admin/submissions/'+root+'/decision',data=checks).ok
+    data=api.get(base+'/experiences/'+root).json()
     password=secrets.token_urlsafe(20)
     receiver='travel-'+secrets.token_hex(3)
     assert api.post(base+'/admin/households',data={'username':receiver,'password':password,'adult_confirmed':True}).ok
     p.goto(account_server+'/?experience='+root)
-    p.get_by_role('button',name='Start a journey').click()
+    p.get_by_role('button',name='Send to another household').click()
     code=p.get_by_label('One-use invitation code').input_value()
     assert len(code)==24 and code not in p.url
     for width in (320,390):
@@ -969,7 +989,7 @@ def test_travel_between_adults(creator,account_server):
     p.get_by_role('button',name='Save play session').click()
     expect(p.locator('#play-status')).to_contain_text('Ready to reinvent')
     p.get_by_role('button',name='We changed something').click()
-    note='Deliver each letter using only gestures.'
+    note='Roll with the other hand on the second turn.'
     line=p.locator('.quick-version textarea')
     line.fill('   ')
     p.get_by_role('button',name='Save our version').click()
@@ -1005,13 +1025,13 @@ def test_travel_between_adults(creator,account_server):
     p.get_by_role('button',name='Resume',exact=True).click()
     p.set_viewport_size({'width':390,'height':900})
     p.get_by_label('Rules',exact=True).check()
-    p.locator('#idea-name').fill('The Silent Post')
+    p.locator('#idea-name').fill('Switch-Hand Cup Kingdom')
     p.locator('.cover-field summary').click()
     p.get_by_label('Postcard',exact=True).check()
     expect(p.locator('#preview-art')).to_have_attribute('src','/static/art/future-postcard.svg')
     p.locator('#idea-next').click()
     p.locator('#idea-next').click()
-    p.locator('textarea[name=steps]').fill('Fold a paper note.\nPass it using only silent signals.')
+    p.locator('textarea[name=steps]').fill('Build a small cup tower.\nRoll twice, switching hands for the second roll.')
     expect(p.locator('textarea[name=change_note]')).to_have_value(note)
     p.locator('#idea-next').click()
     p.locator('#trial-worked').click()
@@ -1033,7 +1053,7 @@ def test_travel_between_adults(creator,account_server):
         expect(waiting).not_to_contain_text(note)
         if folder:=os.getenv('PILOT_REVIEW'):
             page.screenshot(path=Path(folder)/'milestones.png')
-        expect(waiting).not_to_contain_text('The Silent Post')
+        expect(waiting).not_to_contain_text('Switch-Hand Cup Kingdom')
         expect(waiting.locator('.route-preview-stop')).to_have_count(1)
         expect(waiting.locator('progress')).to_have_count(0)
         if folder:=os.getenv('JOURNAL_REVIEW'):
@@ -1044,14 +1064,14 @@ def test_travel_between_adults(creator,account_server):
     assert api.post(base+'/admin/submissions/'+item['id']+'/decision',data=checks).ok
     p.get_by_role('button',name='My collection').click()
     journey=p.locator('.route-card')
-    expect(journey.locator('.route-preview')).to_contain_text('The Silent Post')
+    expect(journey.locator('.route-preview')).to_contain_text('Switch-Hand Cup Kingdom')
     expect(journey.locator('.route-history')).to_have_attribute('open','')
     expect(journey.locator('.route-stops li')).to_have_count(2)
     expect(journey.locator('.route-preview-stop')).to_have_count(2)
     expect(journey.locator('.journey-moments')).to_contain_text(note)
     expect(journey).not_to_contain_text('Played together')
     expect(journey.locator('.route-milestone')).to_contain_text('3')
-    journey.locator('.route-preview').get_by_role('button',name='The Silent Post').click()
+    journey.locator('.route-preview').get_by_role('button',name='Switch-Hand Cup Kingdom').click()
     expect(p.locator('nav [data-page=workshop]')).to_have_attribute('aria-current','page')
     history_url='**/api/household/journeys/*/stops?offset=0'
     p.route(history_url,lambda route:route.fulfill(status=503,json={'detail':'Please retry.'}))
@@ -1060,7 +1080,7 @@ def test_travel_between_adults(creator,account_server):
     p.unroute(history_url)
     journey.get_by_role('button',name='Retry history').click()
     expect(journey.locator('.route-stops li')).to_have_count(2)
-    expect(journey.locator('.route-stops')).to_contain_text('The Silent Post')
+    expect(journey.locator('.route-stops')).to_contain_text('Switch-Hand Cup Kingdom')
     journey.locator('.route-history summary').click()
     p.get_by_role('button',name='Library',exact=True).click()
     expect(p.get_by_role('region',name='Private experience journal')).to_be_visible()
@@ -1072,7 +1092,7 @@ def test_travel_between_adults(creator,account_server):
     expect(p.get_by_role('button',name='Open private drafts')).to_be_visible()
     expect(p.get_by_role('region',name='Private experience journal')).to_have_count(0)
     p.get_by_role('button',name='Journeys',exact=True).click()
-    expect(p.locator('.route-card')).to_contain_text('The Silent Post')
+    expect(p.locator('.route-card')).to_contain_text('Switch-Hand Cup Kingdom')
     for width in (320,1200):
         p.set_viewport_size({'width':width,'height':930})
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -1099,7 +1119,7 @@ def test_travel_between_adults(creator,account_server):
     expect(reveal.get_by_role('heading',name='Your rule',exact=True)).to_be_visible()
     expect(reveal.get_by_role('heading',name='Their twist',exact=True)).to_be_visible()
     expect(reveal.locator('.homecoming-story li')).to_have_count(2)
-    expect(reveal.locator('.homecoming-compare')).to_contain_text('The Silent Post')
+    expect(reveal.locator('.homecoming-compare')).to_contain_text('Switch-Hand Cup Kingdom')
     expect(reveal.locator('.homecoming-changed').first).to_be_visible()
     expect(reveal.locator('.homecoming-full-comparison')).not_to_have_attribute('open','')
     expect(reveal.locator('.homecoming-full-comparison').get_by_text('Safety',exact=True)).to_be_hidden()
@@ -1112,7 +1132,7 @@ def test_travel_between_adults(creator,account_server):
         p.set_viewport_size({'width':width,'height':930})
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
     reveal.get_by_role('button',name='Play the new version').click()
-    expect(p.locator('#detail h1')).to_have_text('The Silent Post')
+    expect(p.locator('#detail h1')).to_have_text('Switch-Hand Cup Kingdom')
     expect(p.locator('#detail .art').first).to_have_attribute('src','/static/art/future-postcard.svg')
     p.get_by_role('button',name='Back to Homecoming',exact=True).click()
     expect(reveal).to_be_visible()
@@ -1177,7 +1197,7 @@ def test_disabled_video_controls(browser_page, live_server):
         json={"enabled": False, "household": None, "video_uploads_enabled": False}
     ))
     page.goto(live_server + "/?experience=cup-kingdom")
-    expect(page.get_by_text("No private video has been added.")).to_be_visible()
+    expect(page.locator(".video-panel")).to_be_hidden()
     expect(page.get_by_role("button", name="Add private video")).to_be_hidden()
     page.get_by_role("button", name="Reinvent this").click()
     expect(page.get_by_label("Experience name")).to_be_visible()

@@ -59,7 +59,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
   function startPanel(x) {
     const panel=node('section',undefined,'travel-start');
     panel.append(node('p','TRAVELING EXPERIENCES','eyebrow'),node('h3','Where could this idea go?'),
-      node('p','Invite another household to play and reinvent this experience. Participants see approved versions and change notes. Your journal and private clips stay private.'));
+      node('p','Another household plays your game and changes a rule, then their approved version comes back for you to play.'));
     const controls=node('div');
     panel.append(controls);
     const existing=node('p');
@@ -71,7 +71,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         controls.querySelector('button').hidden=true;
       }
     }).catch(()=>{ /* The server also prevents duplicate starts. */ });
-    action('Start a journey',controls,async()=>{
+    action('Send to another household',controls,async()=>{
       const result=await request(api+'/start/'+encodeURIComponent(x.id),'POST');
       if (panel.isConnected && !panel.closest('[hidden]')) invitation(controls,result,x.title);
     },'primary');

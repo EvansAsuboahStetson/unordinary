@@ -29,7 +29,7 @@ function pane(label,title,media,url,missing){
   }else section.append(el('p',missing,'dna-no-video'));
   return section;
 }
-export function comparison(item,origin,media,{sourceUrl,remixUrl,onSource,admin=false}){
+export function comparison(item,origin,media,{sourceUrl,remixUrl,onSource,admin=false,showMedia=true}){
   const wrap=el('section',undefined,'dna-comparison');wrap.setAttribute('aria-label','Reinvention comparison');
   const parent=origin?.source;
   const banner=el('div',undefined,'dna-origin');
@@ -37,7 +37,7 @@ export function comparison(item,origin,media,{sourceUrl,remixUrl,onSource,admin=
   if(parent&&onSource){
     const link=el('button',parent.title+' →','dna-source-link');link.type='button';link.addEventListener('click',()=>onSource(parent.id));banner.append(link);
   }else banner.append(el('h3',parent?.title||'Source unavailable'));
-  banner.append(el('p',sourceMessage(origin),'dna-muted'));
+  if(showMedia)banner.append(el('p',sourceMessage(origin),'dna-muted'));
   wrap.append(banner,el('h3','What changed?'),el('p',item.change_note||'No change explanation recorded.'));
   const details=el('details',undefined,'dna-detail');details.open=admin;
   details.append(el('summary','Compare source and reinvention'));
@@ -45,7 +45,7 @@ export function comparison(item,origin,media,{sourceUrl,remixUrl,onSource,admin=
   const sourceLabel=origin?.status==='exact_version'?'Recorded source':'Current source';
   grid.append(pane(sourceLabel,parent?.title||'Source unavailable',origin?.clip,sourceUrl,parent?'No source video available. Read its instructions below.':'Source not visible.'),
               pane('Reinvention',item.title,media,remixUrl,'No demonstration attached.'));
-  details.append(grid);
+  if(showMedia)details.append(grid);
   if(parent){
     const info=el('div',undefined,'dna-source-instructions');info.append(el('h4','Source instructions'),el('p',parent.description),el('p','Materials: '+(parent.materials.join(', ')||'Nothing special')));
     const steps=el('ol');for(const step of parent.steps)steps.append(el('li',step));

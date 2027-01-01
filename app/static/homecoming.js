@@ -1,7 +1,7 @@
 // The creator's private, visibility-checked return story. No copied video or journal data.
 import { milestoneLabel } from './living-ui.mjs';
 const api='/household/homecomings';
-export function homecomingController({request,node,button,art,show,current,detail,workshop}){
+export function homecomingController({request,node,button,art,show,current,detail,workshop,myIdeas}){
   const banner=document.querySelector('#homecoming-banner'),page=document.querySelector('#homecoming');
   let bannerEpoch=0;
   const path=id=>api+'/'+encodeURIComponent(id);
@@ -83,7 +83,7 @@ export function homecomingController({request,node,button,art,show,current,detai
         if(offset===0)list.replaceChildren();
         list.querySelector('.homecoming-more')?.remove();
         list.append(...items.map(invite));
-        if(offset===0&&!items.length)list.append(node('p','Send an idea on a journey. When it inspires a new way to play, a little surprise will appear here.','empty'));
+        if(offset===0&&!items.length)list.append(node('p','Imagine your two-roll cup game comes back with a new rule: switch hands for the second roll. Send one of your approved ideas to see what another household changes.','empty'),button('Go to my ideas',myIdeas,'quiet'));
         offset+=items.length;
         if(items.length===25){const more=node('div',undefined,'homecoming-more');more.append(button('Load more Homecomings',load,'quiet'));list.append(more);}
       }catch(error){
