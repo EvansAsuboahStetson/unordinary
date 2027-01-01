@@ -53,7 +53,7 @@ export function homecomingController({request,node,button,art,show,current,detai
     const epoch=++bannerEpoch,seq=current();
     banner.hidden=true;banner.replaceChildren();
     try{
-      await request(api+'/refresh','POST');
+      const refreshed=await request(api+'/refresh','POST');
       const unread=await request(api+'?unread=true');
       if(epoch!==bannerEpoch||seq!==current())return;
       if(unread.length){
@@ -62,6 +62,11 @@ export function homecomingController({request,node,button,art,show,current,detai
         const reveal=button('See what it became',()=>open(item.id),'primary');
         reveal.setAttribute('aria-label','See what it became: '+item.title+' — '+milestoneLabel(item));
         banner.append(decoration(),copy,reveal);
+        banner.hidden=false;
+      }else if(refreshed.first_play){
+        const played=refreshed.first_play,copy=node('div');
+        copy.append(node('strong','Another family played your rule!'),node('p',played.title));
+        banner.append(decoration(),copy,button('Open your activity',()=>detail(played.id),'secondary'));
         banner.hidden=false;
       }
     }catch{

@@ -1,4 +1,25 @@
-# Phase 5.11 · First pilot improvements
+# Five-household pilot
+
+## Four-week check
+
+The coordinator lines up a recipient before each handoff and follows up manually. Use the [handoff log](pilot-handoff-log.csv) for the exchange dates and replay question. At the end of week four, tally the following from voluntary adult check-ins. Keep household tallies under pilot aliases and record counts only.
+
+| Question | Pilot target |
+| --- | --- |
+| How many households played at least four activities? | 3 of 5 |
+| How many rules did families write down? | At least 5 |
+| How many distinct households played another family’s version? | At least 2 |
+| Did a child ask to play again? | At least 1 yes |
+
+Count each receiving household once for the third target. A child asking for another round counts for the fourth, even if the family does not open the app again. An unanswered check-in stays unknown. These are targets to test with families.
+
+## When a received rule gets played
+
+After **Played it**, the recipient can tick **Let the other family know we played** and save the session. The journal and the anonymous play acknowledgement are saved together. Leaving the box clear saves the journal privately. A stopped session never offers the checkbox. Recipients can still share a completed play later from Journeys.
+
+When the original version is played and shared, its creator sees **Another family played your rule!** on returning to Discover, with a link to the activity. The notice is available before a recipient writes or submits a variation. An unread Homecoming takes priority. Approval of the first reinvention moves the journey on to the Homecoming reveal.
+
+## First pilot improvements
 
 ## Acceptance criteria
 

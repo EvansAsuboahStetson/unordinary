@@ -387,6 +387,8 @@ function playForm(id,title,turn,onSaved){
       outcome=value;
       for(const other of choices.children)other.setAttribute('aria-pressed',String(other===choice));
       form.hidden=false;
+      shareOption.hidden=!turn || value!=='completed';
+      if(shareOption.hidden)shareCheck.checked=false;
       message.textContent='';
       reflection.focus();
     },value==='completed'?'primary':'secondary');
@@ -398,13 +400,19 @@ function playForm(id,title,turn,onSaved){
   reflection.maxLength=300;reflection.rows=3;reflection.placeholder='What worked? Would you play again? No identifying details.';
   reflectionLabel.append(reflection);
   const submit=node('button','Save play session','primary');submit.type='submit';
-  form.append(reflectionLabel,submit);
+  const shareOption=node('div'),shareLabel=node('label',undefined,'play-share-label'),shareCheck=node('input');
+  shareCheck.type='checkbox';
+  shareLabel.append(shareCheck,'Let the other family know we played');
+  shareOption.append(shareLabel,node('small','Families on this journey can see that it was played. Your name and reflection stay private.'));
+  shareOption.hidden=true;
+  form.append(reflectionLabel,shareOption,submit);
   section.append(node('h2','After you play'),choices,form,message);
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(busy||!outcome)return;
     const payload={id:key,outcome,reflection:reflection.value};
-    busy=true;submit.disabled=true;reflection.disabled=true;
+    if(turn && outcome==='completed' && shareCheck.checked)payload.share_with_journey=turn.id;
+    busy=true;submit.disabled=true;reflection.disabled=true;shareCheck.disabled=true;
     for(const choice of choices.children)choice.disabled=true;
     message.textContent='Saving session…';
     try{
@@ -412,6 +420,7 @@ function playForm(id,title,turn,onSaved){
       key=crypto.randomUUID();form.reset();form.hidden=true;outcome=null;
       for(const choice of choices.children)choice.setAttribute('aria-pressed','false');
       message.textContent='Play session saved to your private journal.';
+      if(payload.share_with_journey)message.textContent+=' The other family can now see that you played.';
       const completed=payload.outcome==='completed';
       if(turn&&completed){turn.played=true;message.textContent+=' Ready to reinvent for this journey.';}
       else if(completed)message.textContent+=' You made time to play together.';
@@ -419,7 +428,7 @@ function playForm(id,title,turn,onSaved){
       message.tabIndex=-1;message.focus();
     }catch(error){message.textContent=error.message+' Retry the same session to avoid duplicate records.';}
     finally{
-      busy=false;submit.disabled=false;reflection.disabled=false;
+      busy=false;submit.disabled=false;reflection.disabled=false;shareCheck.disabled=false;
       for(const choice of choices.children)choice.disabled=false;
     }
   });
@@ -621,6 +630,11 @@ $('#submission').addEventListener('submit',e=>{
   });
 });
 const homecomings=homecomingController({request,node,button,art,show,detail,workshop:()=>workshop('homecomings'),myIdeas:()=>workshop('ideas'),current:()=>navigation});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && householdMode && $('#discover')?.hidden===false){
+    void homecomings.refreshBanner();
+  }
+});
 const trips=traveling({request,node,button,art,detail,workshop:()=>workshop('journeys'),openIdeas:()=>workshop('ideas'),openCreate,guide,
   current:()=>navigation});
 let collectionSection='journeys';

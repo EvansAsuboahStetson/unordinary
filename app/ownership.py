@@ -112,10 +112,13 @@ class Play(BaseModel):
     model_config=ConfigDict(extra='forbid')
     id: uuid.UUID
     outcome: Literal['completed','stopped']
+    share_with_journey: uuid.UUID | None = None
     reflection: Annotated[str,StringConstraints(strip_whitespace=True,max_length=300)]=''
 
 def record_play(store,actor,id,data):
     if actor is None: raise HTTPException(403,'Sign in to a household to record play sessions.')
+    if data.share_with_journey and data.outcome != 'completed':
+        raise HTTPException(422, 'Only a completed play can be shared with a journey.')
     with store.connection() as conn:
         conn.execute('BEGIN IMMEDIATE')
         key=str(data.id)
@@ -123,17 +126,22 @@ def record_play(store,actor,id,data):
         if old:
             if (old['experience_id'],old['outcome'],old['reflection'])!=(id,data.outcome,data.reflection):
                 raise HTTPException(409,'This play-session ID is already used.')
-            return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=old['created_at'])
-        if not conn.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone():
-            raise HTTPException(404,'Activity is not available.')
-        if conn.execute('SELECT count(*) FROM play_session WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_PLAYS:
-            raise HTTPException(429,'This household has reached its local play journal limit.')
-        conn.execute('INSERT INTO play_session(household_id,id,experience_id,outcome,reflection) VALUES(?,?,?,?,?)',
-                     (actor,key,id,data.outcome,data.reflection))
-        if data.outcome=='completed':
-            conn.execute('INSERT OR IGNORE INTO household_completed(household_id,experience_id) VALUES(?,?)',(actor,id))
-        row=conn.execute('SELECT created_at FROM play_session WHERE household_id=? AND id=?',(actor,key)).fetchone()
-        return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=row['created_at'])
+            created_at = old['created_at']
+        else:
+            if not conn.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone():
+                raise HTTPException(404,'Activity is not available.')
+            if conn.execute('SELECT count(*) FROM play_session WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_PLAYS:
+                raise HTTPException(429,'This household has reached its local play journal limit.')
+            conn.execute('INSERT INTO play_session(household_id,id,experience_id,outcome,reflection) VALUES(?,?,?,?,?)',
+                         (actor,key,id,data.outcome,data.reflection))
+            if data.outcome=='completed':
+                conn.execute('INSERT OR IGNORE INTO household_completed(household_id,experience_id) VALUES(?,?)',(actor,id))
+            created_at=conn.execute('SELECT created_at FROM play_session WHERE household_id=? AND id=?',(actor,key)).fetchone()[0]
+        if data.share_with_journey:
+            from . import travel
+            travel.check_turn(conn, str(data.share_with_journey), actor, id)
+            conn.execute('INSERT OR IGNORE INTO journey_play_ack(experience_id) VALUES(?)', (id,))
+        return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=created_at)
 
 def last_note(store,actor,id):
     if actor is None:
