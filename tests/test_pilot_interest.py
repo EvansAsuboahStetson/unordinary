@@ -12,3 +12,24 @@ def test_public_requests_private_export(tmp_path, monkeypatch):
             assert c.post("/api/pilot-interest",json={"email":email,"adult":adult}).status_code == expected
         assert c.post("/api/admin/login",json={"password":"synthetic-admin-password"}).is_success
         assert c.get("/api/admin/pilot-interest.csv").text.count("one@example.org") == 1
+
+
+def test_interest_quota_leaves_room_for_other_families(tmp_path, monkeypatch):
+    from app import pilot
+    monkeypatch.setattr(pilot, "INTEREST_PER_NETWORK", 1)
+    db = tmp_path / "interest.db"
+
+    def submit(client, email):
+        return client.post("/api/pilot-interest", json={"email": email, "adult": True})
+
+    with TestClient(create_app(db), client=("192.0.2.1", 5000)) as first:
+        assert submit(first, "one@example.org").status_code == 200
+        assert submit(first, "one@example.org").status_code == 200
+    with TestClient(create_app(db), client=("192.0.2.1", 5001)) as returning:
+        assert submit(returning, "extra@example.org").status_code == 429
+    with TestClient(create_app(db), client=("192.0.2.2", 5000)) as second:
+        assert submit(second, "two@example.org").status_code == 200
+    from app.store import Store
+    with Store(db).connection() as conn:
+        rows = conn.execute("SELECT email FROM pilot_interest ORDER BY email")
+        assert [row["email"] for row in rows] == ["one@example.org", "two@example.org"]

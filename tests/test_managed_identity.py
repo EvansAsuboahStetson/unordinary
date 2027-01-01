@@ -154,6 +154,9 @@ def test_exchange_budget_precedes_sdk_and_is_separate_by_role(setup, monkeypatch
     assert exchange(client, "household", token("uninvited")).status_code == 403
     assert exchange(client, "household", token()).status_code == 429
     assert exchange(client, "admin", token("moderator", amr=["mfa"])).status_code == 200
+    with TestClient(client.app, base_url="https://localhost", client=("192.0.2.2", 50000)) as family:
+        assert exchange(family, "household", token()).status_code == 200
+
 
 
 def test_managed_signin_page_isolates_provider_permissions(setup):

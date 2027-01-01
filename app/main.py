@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import pilot, privacy
+from . import pilot, privacy, visitor_limits
 from .domain import Discovery, Submission, Remix
 from .store import Store, NotFound
 from .managed_identity import configured_identity
@@ -47,6 +47,7 @@ def create_app(db_path: Path | None = None, *, household_auth: bool | None = Non
             c.execute(privacy.SCHEMA)
         with store.connection() as conn:
             conn.execute(pilot.SCHEMA)
+            visitor_limits.initialize(conn)
         if external_host:
             managed.provision_roster_households()
         video.initialize(store)
