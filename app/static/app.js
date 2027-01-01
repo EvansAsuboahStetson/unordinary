@@ -74,7 +74,8 @@ function card(x, pending=false, discover=false){
     const state=x.review_status||'pending',videoBox=node('div');videoBox.hidden=true;
     content.append(node('p',(reviewLabels[state]||state)+(state==='approved'?(x.published?' · In Explore':' · Hidden by ancestor'):' · Not published'),'meta'));
     if(x.review_reason)content.append(node('p','Review note: '+x.review_reason));
-    content.append(button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox);
+    if(uploadsEnabled)content.append(button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox);
+    else content.append(videoPanel(x));
     if(['needs_changes','unpublished'].includes(state))content.append(button('Edit and resubmit',async()=>openCreate(x,true)));
     if(state==='approved'&&x.published)content.append(button('View approved experience',()=>detail(x.id),'quiet'));
     if(state!=='approved')content.append(button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){const seq=navigation;await request('/submissions/'+encodeURIComponent(x.id),'DELETE');if(seq===navigation)await workshop('ideas');}}));
@@ -314,8 +315,8 @@ async function detail(id,origin,trigger){
   overview.append(art(x),title,node('p',x.description),memory);
   body.append(ready);
   const quick=node('div');
-  let canCapture=householdMode&&(turn?turn.played:isDone);
-  const reinvent=button(turn?'Reinvent for this journey':'Reinvent this',async()=>{
+  let canCapture=householdMode&&(!turn||turn.played);
+  const reinvent=button(turn?'Reinvent for this journey':householdMode?'Did you change a rule?':'Reinvent this',async()=>{
     if(turn?.draft)return guide.landing();
     if(canCapture){
       if(!quick.firstChild)quick.append(guide.capture(x,turn,()=>seq===navigation,()=>workshop('journeys')));
@@ -356,8 +357,8 @@ async function detail(id,origin,trigger){
   const videoArea=node('div');
   overview.append(suitabilityDetails(x));
   body.append(quick,actions,share,status);
-  body.append(videoArea);
   if(householdMode && work.published.some(item=>item.id===id)) body.append(trips.startPanel(x));
+  body.append(videoArea);
   const lineage=node('details',undefined,'lineage');lineage.append(node('summary','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected,origin))));body.append(lineage);layout.append(overview,body);$('#detail').replaceChildren(back,layout);syncSaveButtons();
   if(!x.parent_id){videoArea.append(videoPanel(x));return;}
   videoArea.append(node('p','Loading source and reinvention…','dna-muted'));
@@ -366,7 +367,7 @@ async function detail(id,origin,trigger){
     if(seq!==navigation)return;
     const source=context.origin;
     const clipUrl=(experience,clip)=>clip?'/api/local/videos/'+encodeURIComponent(experience)+'/content?version_id='+encodeURIComponent(clip.version_id):null;
-    videoArea.replaceChildren(comparison(x,source,context.clip,{sourceUrl:clipUrl(source?.parent_id,source?.clip),remixUrl:clipUrl(id,context.clip),onSource:selected=>guard(()=>detail(selected,origin))}));
+    videoArea.replaceChildren(comparison(x,source,context.clip,{showMedia:uploadsEnabled||Boolean(source?.clip||context.clip),sourceUrl:clipUrl(source?.parent_id,source?.clip),remixUrl:clipUrl(id,context.clip),onSource:selected=>guard(()=>detail(selected,origin))}));
   }catch(error){
     if(seq!==navigation)return;
     const original=line.find(v=>v.id===x.parent_id);
@@ -619,7 +620,7 @@ $('#submission').addEventListener('submit',e=>{
     }
   });
 });
-const homecomings=homecomingController({request,node,button,art,show,detail,workshop:()=>workshop('homecomings'),current:()=>navigation});
+const homecomings=homecomingController({request,node,button,art,show,detail,workshop:()=>workshop('homecomings'),myIdeas:()=>workshop('ideas'),current:()=>navigation});
 const trips=traveling({request,node,button,art,detail,workshop:()=>workshop('journeys'),openIdeas:()=>workshop('ideas'),openCreate,guide,
   current:()=>navigation});
 let collectionSection='journeys';

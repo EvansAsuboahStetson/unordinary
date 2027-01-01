@@ -37,10 +37,11 @@ export async function uploadVideo(id, file, confirmed){
 export function videoPanel(experience) {
   const expectedKind=experience.status==='editorial'?'tried':experience.parent_id?'remix':'demonstration';
   const root=el('section',undefined,'video-panel');
+  root.hidden=!uploadsEnabled;
   root.setAttribute('aria-label','Private video demonstration');
   const url='/api/local/videos/'+encodeURIComponent(experience.id);
   const heading=el('div',undefined,'video-heading');
-  heading.append(el('p','WATCH · TRY · REINVENT','eyebrow'),el('h3',titles[expectedKind]),el('span','Private to this device','video-private'));
+  heading.append(el('p','WATCH · TRY · REINVENT','eyebrow'),el('h3',titles[expectedKind]),el('span','Your household can watch. A moderator can also see a clip attached to a submission they review.','video-private'));
   const status=el('p','Loading video…','video-status'); status.setAttribute('role','status');
   const view=el('div',undefined,'video-view');
   const editor=el('div',undefined,'video-editor'); editor.hidden=true;
@@ -82,6 +83,7 @@ export function videoPanel(experience) {
   });
   consent.addEventListener('change',sync);
   function render(){
+    root.hidden=!uploadsEnabled&&!data?.video;
     const previous=view.querySelector('video'); if(previous){previous.pause();previous.removeAttribute('src');previous.load();}
     view.replaceChildren(); editor.hidden=true; retry.hidden=true;add.hidden=!uploadsEnabled||!data||data.editable===false;remove.hidden=!data?.video||(data.editable===false&&!data.withdrawable);
     remove.textContent=data?.withdrawable?'Withdraw private video':'Remove video';
