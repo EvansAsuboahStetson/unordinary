@@ -184,7 +184,19 @@ export function homecomingController({request,node,button,art,show,current,detai
     }
     const ending=node('section',undefined,'homecoming-ending');
     ending.append(node('p',heading(item),'homecoming-celebration-title'),node('p',contextLine(item)),node('h2','Make a new memory with it.'),node('p',item.tried_final?'You have logged a completed play session for this experience.':'Try the evolved activity offline, and record a play session when you are done.'));
-    ending.append(button('Try the evolved experience',()=>view(item.final.id),'primary'));
+    let firstReturn;
+    if(item.kind==='inspired'){
+      firstReturn=node('section',undefined,'homecoming-section');
+      const pair=node('div',undefined,'homecoming-pair');
+      for(const [label,rule] of [['Your rule',item.original.description],['Their twist',item.stops.find(stop=>stop.position===1)?.change||item.final.description]]){
+        const cell=node('div');
+        cell.append(node('h2',label),node('p',rule));
+        pair.append(cell);
+      }
+      firstReturn.append(pair,button('Play the new version',()=>view(item.final.id),'primary'));
+    }else{
+      ending.append(button('Play the new version',()=>view(item.final.id),'primary'));
+    }
     const status=node('p');status.setAttribute('role','status');
     let saved=item.saved;
     const save=button(saved?'Remove keepsake':'Save private keepsake',async()=>{
@@ -195,7 +207,7 @@ export function homecomingController({request,node,button,art,show,current,detai
       }catch(error){status.textContent=error.message;}
     });
     ending.append(save,node('p','Your keepsake links to approved versions. If an activity is withdrawn, its story is no longer available.','homecoming-muted'),status);
-    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,story,comparison(item),ending);
+    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,...(firstReturn?[firstReturn]:[]),story,comparison(item),ending);
     title.focus({preventScroll:true});
     if(item.unread){
       const notice=node('p');notice.setAttribute('role','status');heroCopy.append(notice);

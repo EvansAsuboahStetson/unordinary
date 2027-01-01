@@ -335,7 +335,12 @@ async function detail(id,origin,trigger){
       if(!completed)return;
       status.textContent='';
       canCapture=true;
-      reinvent.textContent=turn?.draft?'Open private drafts':'We changed something';
+      if(!turn){
+        if(!quick.firstChild)quick.append(guide.capture(x,null,()=>seq===navigation,()=>workshop('journeys')));
+        reinvent.hidden=true;
+        return;
+      }
+      reinvent.textContent=turn.draft?'Open private drafts':'We changed something';
       reinvent.className='primary';
     }));
   }else{
