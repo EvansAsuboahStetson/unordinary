@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3, json, uuid
+from . import postgres, privacy
 from fastapi import HTTPException
 from .domain import Submission, Remix, Discovery, matches
 from .seed import SEEDS, EDITORIAL_SUITABILITY
@@ -22,9 +23,15 @@ MAX_HOUSEHOLD_SUBMISSIONS=200
 class NotFound(Exception): pass
 
 class Store:
-    def __init__(self, path: Path): self.path=path
+    def __init__(self, path: Path | str):
+        self.is_postgres = isinstance(path, str) and path.startswith(('postgresql://', 'postgres://'))
+        self.path = path if self.is_postgres else Path(path)
     @contextmanager
     def connection(self):
+        if self.is_postgres:
+            with postgres.connection(self.path) as conn:
+                yield conn
+            return
         conn=sqlite3.connect(self.path, timeout=10)
         conn.row_factory=sqlite3.Row
         conn.execute('PRAGMA foreign_keys=ON')
@@ -32,6 +39,14 @@ class Store:
             with conn: yield conn
         finally: conn.close()
     def initialize(self):
+        if self.is_postgres:
+            with self.connection() as c:
+                postgres.initialize(c)
+                travel.initialize(c)
+                homecoming.migrate(c)
+                privacy.initialize_withdrawals(c)
+                self.seed_editorial(c)
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as c:
             c.execute('PRAGMA journal_mode=WAL')
@@ -44,9 +59,14 @@ class Store:
             c.execute('BEGIN IMMEDIATE')
             travel.initialize(c)
             homecoming.migrate(c)
-            for s in SEEDS:
-                payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
-                c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
+            privacy.initialize_withdrawals(c)
+            self.seed_editorial(c)
+
+    @staticmethod
+    def seed_editorial(c):
+        for s in SEEDS:
+            payload=Submission.model_validate({k:v for k,v in s.items() if k not in ('id','parent_id','change_note')})
+            c.execute('INSERT OR IGNORE INTO experience(id,parent_id,payload,change_note,status) VALUES(?,?,?,?,?)',(s['id'],s['parent_id'],payload.model_dump_json(exclude_none=True),s['change_note'],'editorial'))
     @staticmethod
     def decode(row):
         payload=json.loads(row['payload'])
@@ -128,7 +148,7 @@ class Store:
         from fastapi import HTTPException
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
-            row=c.execute("SELECT e.id,coalesce(r.state,'pending') AS state FROM experience e LEFT JOIN review r ON r.experience_id=e.id WHERE e.id=? AND e.status='pending'",(id,)).fetchone()
+            row=c.execute("SELECT e.id,coalesce(r.state,'pending') AS state FROM experience e LEFT JOIN review r ON r.experience_id=e.id WHERE e.id=? AND e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience)",(id,)).fetchone()
             if not row: raise NotFound()
             ownership.require_owner(c,actor,id)
             if c.execute('SELECT 1 FROM play_session WHERE experience_id=?',(id,)).fetchone():
@@ -144,7 +164,7 @@ class Store:
         with self.connection() as c:
             c.execute('BEGIN')
             drafts=[]
-            sql="SELECT id FROM experience WHERE status='pending' ORDER BY created_at,id" if actor is None else "SELECT e.id FROM experience e JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND o.household_id=? ORDER BY e.created_at,e.id"
+            sql="SELECT id FROM experience WHERE status='pending' AND id NOT IN (SELECT experience_id FROM withdrawn_experience) ORDER BY created_at,id" if actor is None else "SELECT e.id FROM experience e JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience) AND o.household_id=? ORDER BY e.created_at,e.id"
             args=() if actor is None else (actor,)
             for r in c.execute(sql,args).fetchall():
                 row=moderation.state(c,r['id'])

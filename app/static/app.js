@@ -74,7 +74,8 @@ function card(x, pending=false, discover=false){
     const state=x.review_status||'pending',videoBox=node('div');videoBox.hidden=true;
     content.append(node('p',(reviewLabels[state]||state)+(state==='approved'?(x.published?' · In Explore':' · Hidden by ancestor'):' · Not published'),'meta'));
     if(x.review_reason)content.append(node('p','Review note: '+x.review_reason));
-    content.append(button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox);
+    if(uploadsEnabled)content.append(button('Video demonstration',async()=>{videoBox.hidden=!videoBox.hidden;if(!videoBox.hidden&&!videoBox.hasChildNodes())videoBox.append(videoPanel(x));}),videoBox);
+    else content.append(videoPanel(x));
     if(['needs_changes','unpublished'].includes(state))content.append(button('Edit and resubmit',async()=>openCreate(x,true)));
     if(state==='approved'&&x.published)content.append(button('View approved experience',()=>detail(x.id),'quiet'));
     if(state!=='approved')content.append(button('Discard draft',async()=>{if(window.confirm('Discard this unpublished experience?')){const seq=navigation;await request('/submissions/'+encodeURIComponent(x.id),'DELETE');if(seq===navigation)await workshop('ideas');}}));
@@ -314,8 +315,8 @@ async function detail(id,origin,trigger){
   overview.append(art(x),title,node('p',x.description),memory);
   body.append(ready);
   const quick=node('div');
-  let canCapture=householdMode&&(turn?turn.played:isDone);
-  const reinvent=button(turn?'Reinvent for this journey':'Reinvent this',async()=>{
+  let canCapture=householdMode&&(!turn||turn.played);
+  const reinvent=button(turn?'Reinvent for this journey':householdMode?'Did you change a rule?':'Reinvent this',async()=>{
     if(turn?.draft)return guide.landing();
     if(canCapture){
       if(!quick.firstChild)quick.append(guide.capture(x,turn,()=>seq===navigation,()=>workshop('journeys')));
@@ -335,7 +336,12 @@ async function detail(id,origin,trigger){
       if(!completed)return;
       status.textContent='';
       canCapture=true;
-      reinvent.textContent=turn?.draft?'Open private drafts':'We changed something';
+      if(!turn){
+        if(!quick.firstChild)quick.append(guide.capture(x,null,()=>seq===navigation,()=>workshop('journeys')));
+        reinvent.hidden=true;
+        return;
+      }
+      reinvent.textContent=turn.draft?'Open private drafts':'We changed something';
       reinvent.className='primary';
     }));
   }else{
@@ -349,9 +355,10 @@ async function detail(id,origin,trigger){
   if(turn?.draft)reinvent.textContent='Open private drafts';
   actions.append(reinvent,save,button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));
   const videoArea=node('div');
-  body.append(quick,actions,share,status,suitabilityDetails(x));
-  body.append(videoArea);
+  overview.append(suitabilityDetails(x));
+  body.append(quick,actions,share,status);
   if(householdMode && work.published.some(item=>item.id===id)) body.append(trips.startPanel(x));
+  body.append(videoArea);
   const lineage=node('details',undefined,'lineage');lineage.append(node('summary','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected,origin))));body.append(lineage);layout.append(overview,body);$('#detail').replaceChildren(back,layout);syncSaveButtons();
   if(!x.parent_id){videoArea.append(videoPanel(x));return;}
   videoArea.append(node('p','Loading source and reinvention…','dna-muted'));
@@ -360,7 +367,7 @@ async function detail(id,origin,trigger){
     if(seq!==navigation)return;
     const source=context.origin;
     const clipUrl=(experience,clip)=>clip?'/api/local/videos/'+encodeURIComponent(experience)+'/content?version_id='+encodeURIComponent(clip.version_id):null;
-    videoArea.replaceChildren(comparison(x,source,context.clip,{sourceUrl:clipUrl(source?.parent_id,source?.clip),remixUrl:clipUrl(id,context.clip),onSource:selected=>guard(()=>detail(selected,origin))}));
+    videoArea.replaceChildren(comparison(x,source,context.clip,{showMedia:uploadsEnabled||Boolean(source?.clip||context.clip),sourceUrl:clipUrl(source?.parent_id,source?.clip),remixUrl:clipUrl(id,context.clip),onSource:selected=>guard(()=>detail(selected,origin))}));
   }catch(error){
     if(seq!==navigation)return;
     const original=line.find(v=>v.id===x.parent_id);
@@ -380,6 +387,8 @@ function playForm(id,title,turn,onSaved){
       outcome=value;
       for(const other of choices.children)other.setAttribute('aria-pressed',String(other===choice));
       form.hidden=false;
+      shareOption.hidden=!turn || value!=='completed';
+      if(shareOption.hidden)shareCheck.checked=false;
       message.textContent='';
       reflection.focus();
     },value==='completed'?'primary':'secondary');
@@ -391,13 +400,31 @@ function playForm(id,title,turn,onSaved){
   reflection.maxLength=300;reflection.rows=3;reflection.placeholder='What worked? Would you play again? No identifying details.';
   reflectionLabel.append(reflection);
   const submit=node('button','Save play session','primary');submit.type='submit';
-  form.append(reflectionLabel,submit);
-  section.append(node('h2','After you play'),choices,form,message);
+  const shareOption=node('div'),shareLabel=node('label',undefined,'play-share-label'),shareCheck=node('input');
+  shareCheck.type='checkbox';
+  shareLabel.append(shareCheck,'Let the other family know we played');
+  shareOption.append(shareLabel,node('small','Families on this journey can see that it was played. Your name and reflection stay private.'));
+  shareOption.hidden=true;
+  form.append(reflectionLabel,shareOption,submit);
+  const shareStatus=node('div');
+  shareStatus.setAttribute('role','status');
+  async function shareMilestone(){
+    shareStatus.textContent='Sharing the play milestone…';
+    try{
+      await request('/household/journeys/'+encodeURIComponent(turn.id)+'/share-play','POST',{revision:turn.revision});
+      shareStatus.textContent='The other family can now see that you played.';
+    }catch(error){
+      shareStatus.replaceChildren(node('p','Your play is saved. Sharing the milestone could not be confirmed. '+error.message),
+        button('Retry sharing milestone',shareMilestone,'secondary'));
+    }
+  }
+  section.append(node('h2','After you play'),choices,form,message,shareStatus);
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(busy||!outcome)return;
     const payload={id:key,outcome,reflection:reflection.value};
-    busy=true;submit.disabled=true;reflection.disabled=true;
+    const shouldShare=turn && outcome==='completed' && shareCheck.checked;
+    busy=true;submit.disabled=true;reflection.disabled=true;shareCheck.disabled=true;
     for(const choice of choices.children)choice.disabled=true;
     message.textContent='Saving session…';
     try{
@@ -410,9 +437,10 @@ function playForm(id,title,turn,onSaved){
       else if(completed)message.textContent+=' You made time to play together.';
       onSaved(saved.reflection,completed);
       message.tabIndex=-1;message.focus();
+      if(shouldShare)await shareMilestone();
     }catch(error){message.textContent=error.message+' Retry the same session to avoid duplicate records.';}
     finally{
-      busy=false;submit.disabled=false;reflection.disabled=false;
+      busy=false;submit.disabled=false;reflection.disabled=false;shareCheck.disabled=false;
       for(const choice of choices.children)choice.disabled=false;
     }
   });
@@ -613,7 +641,12 @@ $('#submission').addEventListener('submit',e=>{
     }
   });
 });
-const homecomings=homecomingController({request,node,button,art,show,detail,workshop:()=>workshop('homecomings'),current:()=>navigation});
+const homecomings=homecomingController({request,node,button,art,show,detail,workshop:()=>workshop('homecomings'),myIdeas:()=>workshop('ideas'),current:()=>navigation});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && householdMode && $('#discover')?.hidden===false){
+    void homecomings.refreshBanner();
+  }
+});
 const trips=traveling({request,node,button,art,detail,workshop:()=>workshop('journeys'),openIdeas:()=>workshop('ideas'),openCreate,guide,
   current:()=>navigation});
 let collectionSection='journeys';
@@ -712,7 +745,7 @@ guard(async()=>{
   bindHousehold(session.household);
   if(householdMode)surpriseEligible=new Set();
   if(householdMode&&!session.household){location.replace('/account');return;}
-  if(session.household){const link=$('#household-nav');const name = session.household.username;
+  if(session.household){const link=$('#household-nav');const name = session.provider==='descope'?'Your household':session.household.username;
     link.replaceChildren(node('span',name.slice(0,1).toUpperCase(),'initial'),node('span',name,'house-name'));
     link.setAttribute('aria-label',name+' · Account');
     link.title = name+' · Account';

@@ -1,0 +1,762 @@
+[
+  {
+    "id": "cup-kingdom",
+    "title": "Cup Kingdom",
+    "minutes": 15,
+    "materials": [
+      "cups",
+      "soft ball"
+    ],
+    "setting": "either",
+    "steps": [
+      "Arrange three empty plastic cups on a clear floor.",
+      "Mark a starting spot a few steps away.",
+      "Take turns gently rolling the soft ball toward the cups.",
+      "Reset the towers and invent a new arrangement together."
+    ],
+    "safety": "Use a soft ball, clear the floor and keep throws low. An adult should supervise."
+  },
+  {
+    "id": "seated-kingdom",
+    "title": "Seated Kingdom",
+    "minutes": 10,
+    "materials": [
+      "cups",
+      "soft ball"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Place empty cups on a stable table.",
+      "Sit comfortably around the table.",
+      "Gently roll a soft ball toward the cups, one person at a time.",
+      "Rebuild the towers together after each turn."
+    ],
+    "safety": "Use a stable table, soft ball and an adult nearby; adapt reach and distance."
+  },
+  {
+    "id": "invisible-restaurant",
+    "title": "The Invisible Restaurant",
+    "minutes": 20,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose a chef, a guest and a host; combine roles for two players.",
+      "Invent three imaginary meals and describe their ingredients.",
+      "Take turns ordering and pretending to serve meals.",
+      "Swap roles and invent a new restaurant theme."
+    ],
+    "safety": "Pretend only; no cooking, hot objects or real food preparation required."
+  },
+  {
+    "id": "color-safari",
+    "title": "Color Safari",
+    "minutes": 15,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Pick five colors to look for together.",
+      "Search in an approved, familiar area.",
+      "Point out an object of each color without collecting anything.",
+      "Invent a name for your favorite discovery."
+    ],
+    "safety": "Stay within adult-approved boundaries. Do not approach strangers, roads or private property."
+  },
+  {
+    "id": "story-circle",
+    "title": "The Story Circle",
+    "minutes": 10,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a friendly imaginary character.",
+      "Each player adds one sentence to the story.",
+      "Give the character an unexpected but harmless problem.",
+      "Finish with an ending everyone helps invent."
+    ],
+    "safety": "Keep stories kind and fictional; anyone can pass their turn."
+  },
+  {
+    "id": "paper-city",
+    "title": "Pocket City",
+    "minutes": 25,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw a road, a park and three buildings on paper.",
+      "Invent a place that makes the town welcoming.",
+      "Take turns adding one new location.",
+      "Name the town and describe a day there."
+    ],
+    "safety": "Use ordinary drawing supplies and avoid sharing real home addresses or names."
+  },
+  {
+    "id": "quiet-gallery",
+    "title": "The Quiet Gallery",
+    "minutes": 10,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose three safe everyday objects in your home.",
+      "Observe a detail you had never noticed before.",
+      "Make up a museum title for each object.",
+      "Share the tiny exhibition with your group."
+    ],
+    "safety": "Use only objects an adult has approved; do not move fragile or heavy items."
+  },
+  {
+    "id": "memory-minute",
+    "title": "Memory Minute",
+    "minutes": 5,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a comfortable place to sit.",
+      "Think of one small moment you enjoyed today.",
+      "Share it if you want, or keep it to yourself.",
+      "Choose a time to try the tradition again."
+    ],
+    "safety": "Sharing is optional; never pressure someone to disclose private experiences."
+  },
+  {
+    "id": "cardboard-world",
+    "title": "Cardboard Worlds",
+    "minutes": 30,
+    "materials": [
+      "cardboard",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Choose clean, flat pieces of cardboard.",
+      "Draw a landscape with paths and buildings.",
+      "Arrange the pieces on a table.",
+      "Tell a story about the people or creatures who live there."
+    ],
+    "safety": "Use pre-cut cardboard; no blades, sharp tools or hot glue needed."
+  },
+  {
+    "id": "mirror-makers",
+    "title": "Mirror Makers",
+    "minutes": 10,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose comfortable positions facing one another.",
+      "A leader slowly makes a hand shape or expression.",
+      "Copy it and take turns leading.",
+      "Invent a new three-gesture sequence."
+    ],
+    "safety": "Keep movements gentle and voluntary; no touching or balancing."
+  },
+  {
+    "id": "shape-switch",
+    "title": "Shape Switch",
+    "minutes": 10,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose a simple shape such as a circle.",
+      "Each person shows or describes an object with that shape.",
+      "Switch to another shape and repeat.",
+      "Try a new theme next round."
+    ],
+    "safety": "No speed contest or uncomfortable stretches; adults supervise and anyone may pass."
+  },
+  {
+    "id": "secret-signal",
+    "title": "Secret Signal Studio",
+    "minutes": 15,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Agree on three signals for pretend objects.",
+      "A leader shows a signal and others guess.",
+      "Swap leaders and invent another signal.",
+      "Replay with a new imaginary world."
+    ],
+    "safety": "Keep every signal shared with the adult; no secrets about real people or safety."
+  },
+  {
+    "id": "paper-paths",
+    "title": "Paper Paths",
+    "minutes": 20,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw a path with a start and finish.",
+      "Add a fictional obstacle such as a puddle.",
+      "Describe how a pretend traveler passes it.",
+      "Change an obstacle and try a new route."
+    ],
+    "safety": "Use pencils at the table; all obstacles are imaginary."
+  },
+  {
+    "id": "cup-code",
+    "title": "Cup Code",
+    "minutes": 15,
+    "materials": [
+      "cups"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Set four empty plastic cups on a stable table.",
+      "Arrange them in a short pattern.",
+      "Let a partner study and recreate it.",
+      "Swap roles and make a new pattern."
+    ],
+    "safety": "Use unbreakable cups; avoid tall stacks and keep cups on the table."
+  },
+  {
+    "id": "slow-motion-museum",
+    "title": "Slow-Motion Museum",
+    "minutes": 10,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a comfortable statue pose.",
+      "The curator looks away while the statue changes one detail.",
+      "Guess what changed and swap roles.",
+      "Invent another museum theme."
+    ],
+    "safety": "No prolonged poses, sudden movements or breath holding."
+  },
+  {
+    "id": "word-windows",
+    "title": "Word Windows",
+    "minutes": 15,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Start with an ordinary word such as window.",
+      "Say a related word and explain the connection.",
+      "Continue for five turns, with anyone free to pass.",
+      "Restart from a different word."
+    ],
+    "safety": "Use kind fictional or everyday topics; no personal questions or timed answers."
+  },
+  {
+    "id": "soundless-orchestra",
+    "title": "Soundless Orchestra",
+    "minutes": 10,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose a conductor and three gentle movements.",
+      "The conductor shows a movement and others follow.",
+      "Make a short sequence and swap conductors.",
+      "Invent a different pretend instrument."
+    ],
+    "safety": "No banging, shouting or touching others; keep movements gentle."
+  },
+  {
+    "id": "pattern-pass",
+    "title": "Pattern Pass",
+    "minutes": 10,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "One player chooses a simple gesture.",
+      "The next copies it and adds a small gesture.",
+      "Keep the sequence short and take turns.",
+      "Start a different pattern when everyone wishes."
+    ],
+    "safety": "No elimination or speed rules; keep gestures voluntary and comfortable."
+  },
+  {
+    "id": "chalk-islands",
+    "title": "Chalk Islands",
+    "minutes": 20,
+    "materials": [
+      "chalk"
+    ],
+    "setting": "outdoors",
+    "steps": [
+      "Draw small islands on an adult-approved paved area.",
+      "Name the islands and their imaginary residents.",
+      "Walk slowly or point along a clear route between islands.",
+      "Redraw one island with a new theme."
+    ],
+    "safety": "Use washable chalk on a dry traffic-free surface with permission; no running or hopping."
+  },
+  {
+    "id": "friendly-detective",
+    "title": "Friendly Detective",
+    "minutes": 15,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose an ordinary object in view.",
+      "Describe three clues about shape or color.",
+      "Let other players guess and offer more clues.",
+      "Choose a different object or theme."
+    ],
+    "safety": "Do not search private belongings, identify people or touch fragile objects."
+  },
+  {
+    "id": "rolling-post-office",
+    "title": "Rolling Post Office",
+    "minutes": 20,
+    "materials": [
+      "cups",
+      "soft ball"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Set empty plastic cups on a wide stable table.",
+      "Name each cup as a fictional destination.",
+      "Gently roll a soft ball toward a cup and stop it before the edge.",
+      "Invent a new delivery map."
+    ],
+    "safety": "Use a soft ball and stable table; never throw. An adult retrieves anything that falls."
+  },
+  {
+    "id": "folded-worlds",
+    "title": "Folded Worlds",
+    "minutes": 20,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Fold a sheet into broad shapes or leave it flat.",
+      "Draw a landscape around the shapes.",
+      "Name a creature that lives there.",
+      "Make a different landscape next time."
+    ],
+    "safety": "Use paper and ordinary pencils only; no scissors, glue or tiny pieces."
+  },
+  {
+    "id": "creature-combine",
+    "title": "Creature Combine",
+    "minutes": 20,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Choose two fictional creatures and one feature from each.",
+      "Sketch or describe a friendly creature combining them.",
+      "Give it a habitat and imaginary skill.",
+      "Swap a feature and change the story."
+    ],
+    "safety": "Keep characters fictional and kind; never compare real people's bodies."
+  },
+  {
+    "id": "cloud-architects",
+    "title": "Cloud Architects",
+    "minutes": 15,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Sit comfortably and imagine a cloud building.",
+      "Invent an entrance and a room with a playful purpose.",
+      "Describe another room or imaginary visitor.",
+      "Replay with a cloud library or new theme."
+    ],
+    "safety": "Imagination only; no climbing or looking directly at the sun."
+  },
+  {
+    "id": "tiny-theater",
+    "title": "Tiny Theater",
+    "minutes": 25,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw a background and two characters on a large sheet.",
+      "Invent a harmless problem for the characters.",
+      "Tell how they solve it together.",
+      "Replay with another ending."
+    ],
+    "safety": "Use full sheets; no cutting, staples or sharp props."
+  },
+  {
+    "id": "pattern-garden",
+    "title": "Pattern Garden",
+    "minutes": 20,
+    "materials": [
+      "chalk"
+    ],
+    "setting": "outdoors",
+    "steps": [
+      "Choose a permitted flat outdoor area.",
+      "Draw simple shapes as imaginary flowers.",
+      "Add a different repeating pattern for the next row.",
+      "Change the garden theme another time."
+    ],
+    "safety": "Use washable chalk on a dry traffic-free surface; keep dust away from faces."
+  },
+  {
+    "id": "cardboard-constellations",
+    "title": "Cardboard Constellations",
+    "minutes": 25,
+    "materials": [
+      "cardboard",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Ask an adult for a flat pre-cut piece of cardboard.",
+      "Draw large stars and connect them with lines.",
+      "Name the pretend constellations and tell a story.",
+      "Add a different constellation next time."
+    ],
+    "safety": "Use pre-cut cardboard with smooth edges; no tools or glue."
+  },
+  {
+    "id": "imaginary-invention-lab",
+    "title": "Imaginary Invention Lab",
+    "minutes": 20,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose a fictional problem, such as a dragon losing its hat.",
+      "Describe a pretend invention that might help.",
+      "Add features and explain why they belong.",
+      "Reinvent it with a different purpose."
+    ],
+    "safety": "Keep inventions fictional; do not build or test electrical or mechanical objects."
+  },
+  {
+    "id": "make-believe-map",
+    "title": "Make-Believe Map",
+    "minutes": 30,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw an imaginary island or planet.",
+      "Add three pretend landmarks and name them.",
+      "Invent a harmless quest between landmarks.",
+      "Create another route or setting next time."
+    ],
+    "safety": "Do not draw real addresses, schools or routes; no real travel required."
+  },
+  {
+    "id": "museum-of-lines",
+    "title": "Museum of Lines",
+    "minutes": 10,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw one simple line on paper.",
+      "Add another line to turn it into an imaginary object.",
+      "Give the drawing a title if you like.",
+      "Make another from a different kind of line."
+    ],
+    "safety": "Use large sheets and ordinary pencils with supervision; no cutting."
+  },
+  {
+    "id": "make-a-language",
+    "title": "Make a Language",
+    "minutes": 20,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Choose three objects or imaginary creatures.",
+      "Invent a friendly word for each.",
+      "Tell a short pretend story using the words.",
+      "Add a word or change a meaning next time."
+    ],
+    "safety": "Keep language fictional, kind and understandable to the adult; no secret messages."
+  },
+  {
+    "id": "shape-stories",
+    "title": "Shape Stories",
+    "minutes": 15,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw a few large shapes.",
+      "Imagine one shape as a character.",
+      "Add a setting and describe what happens.",
+      "Pick another shape or ending when you replay."
+    ],
+    "safety": "Use large sheets and pencils with adult supervision; keep stories friendly."
+  },
+  {
+    "id": "texture-trail",
+    "title": "Texture Trail",
+    "minutes": 15,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a familiar adult-approved area.",
+      "Look for three visible textures, such as striped or bumpy.",
+      "Describe them without touching unfamiliar surfaces.",
+      "Repeat with another texture theme."
+    ],
+    "safety": "Stay in the approved area with an adult; do not touch unfamiliar plants or belongings."
+  },
+  {
+    "id": "window-expedition",
+    "title": "Window Expedition",
+    "minutes": 10,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Sit at a comfortable distance from a closed window.",
+      "Notice a color, shape and gentle movement.",
+      "Imagine them as a fictional landscape.",
+      "Try another time of day and invent a new landscape."
+    ],
+    "safety": "Keep windows closed; stay away from ledges and direct sunlight; do not identify people."
+  },
+  {
+    "id": "shadow-safari",
+    "title": "Shadow Safari",
+    "minutes": 15,
+    "materials": [],
+    "setting": "outdoors",
+    "steps": [
+      "Choose a shaded familiar area with an adult.",
+      "Notice three shadows on the ground or wall.",
+      "Describe and name the shapes.",
+      "Return another time and compare them."
+    ],
+    "safety": "Never look at the sun; stay away from traffic and walk slowly with the adult."
+  },
+  {
+    "id": "sound-map",
+    "title": "Sound Map",
+    "minutes": 10,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a quiet adult-approved place.",
+      "Notice an ordinary sound or visible movement.",
+      "Give it an imaginary landmark name.",
+      "Repeat another day with new observations."
+    ],
+    "safety": "Avoid loud sounds; no recording conversations; stop if uncomfortable."
+  },
+  {
+    "id": "tiny-viewfinder",
+    "title": "Tiny Viewfinder",
+    "minutes": 15,
+    "materials": [
+      "cardboard"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Ask an adult for a flat pre-cut piece of cardboard.",
+      "Hold it beside a nearby approved object as a pretend picture frame.",
+      "Choose a detail and describe a tiny fictional scene.",
+      "Change the theme and choose another object."
+    ],
+    "safety": "Use smooth pre-cut cardboard; do not cut it, cover vision or touch fragile objects."
+  },
+  {
+    "id": "cloud-name-walk",
+    "title": "Cloud Name Walk",
+    "minutes": 20,
+    "materials": [],
+    "setting": "outdoors",
+    "steps": [
+      "Choose a familiar adult-approved place with a clear path.",
+      "Walk slowly and pause in a shaded spot.",
+      "Notice a cloud away from the sun and name its fictional shape.",
+      "Choose a new theme next time."
+    ],
+    "safety": "Stay away from roads, never look toward the sun and stop in unsuitable weather."
+  },
+  {
+    "id": "doorway-expedition",
+    "title": "Doorway Expedition",
+    "minutes": 15,
+    "materials": [],
+    "setting": "indoors",
+    "steps": [
+      "Agree with an adult on two safe familiar rooms.",
+      "Walk slowly to each room and invent a fictional name.",
+      "Describe a visible object as part of the imaginary world.",
+      "Replay with a different world."
+    ],
+    "safety": "Stay in approved rooms; avoid stairs, kitchens and private belongings; keep paths clear."
+  },
+  {
+    "id": "alphabet-lookout",
+    "title": "Alphabet Lookout",
+    "minutes": 15,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a familiar place and three simple letters.",
+      "Look for objects in view starting with those letters.",
+      "Describe them without collecting anything.",
+      "Choose new letters or a theme."
+    ],
+    "safety": "Stay in the adult-approved area; no roads, strangers or private belongings."
+  },
+  {
+    "id": "nature-patterns",
+    "title": "Nature's Patterns",
+    "minutes": 20,
+    "materials": [],
+    "setting": "outdoors",
+    "steps": [
+      "Choose a safe familiar area with an adult.",
+      "Look for a repeating pattern in a tree or path.",
+      "Describe patterns without touching or collecting anything.",
+      "Revisit and notice a new pattern another day."
+    ],
+    "safety": "Stay away from roads and water; do not touch wildlife or unfamiliar plants."
+  },
+  {
+    "id": "familiar-place-reimagined",
+    "title": "Familiar Place Reimagined",
+    "minutes": 20,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose an adult-approved familiar space.",
+      "Notice three objects from a comfortable spot.",
+      "Imagine a new fictional use for each without moving it.",
+      "Replay with a different fictional theme."
+    ],
+    "safety": "Do not move furniture, touch fragile objects or leave the approved area."
+  },
+  {
+    "id": "future-postcard",
+    "title": "Future Postcard",
+    "minutes": 15,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Draw a place a fictional character might visit.",
+      "Tell a short greeting from that imaginary place.",
+      "Give the postcard a title and keep it privately if desired.",
+      "Choose a different fictional destination another day."
+    ],
+    "safety": "No real addresses, contacts or travel plans; keep drawings private."
+  },
+  {
+    "id": "opening-gesture",
+    "title": "Opening Gesture",
+    "minutes": 5,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a comfortable greeting such as a wave.",
+      "Invite anyone who wants to offer their own greeting.",
+      "Repeat before a shared activity if everyone agrees.",
+      "Try a new greeting when desired."
+    ],
+    "safety": "Participation and eye contact are optional; no touching or forced gestures."
+  },
+  {
+    "id": "question-cup",
+    "title": "Question Cup",
+    "minutes": 15,
+    "materials": [
+      "cups",
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Write harmless imaginary questions on large sheets.",
+      "Place folded sheets in a clean plastic cup.",
+      "Choose a question and answer or pass.",
+      "Replace the questions with a new fictional theme."
+    ],
+    "safety": "No personal questions, secret disclosures or small paper scraps; adult checks prompts."
+  },
+  {
+    "id": "season-sketch",
+    "title": "Season Sketch",
+    "minutes": 15,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Choose two colors or shapes that remind you of the season.",
+      "Draw a small fictional scene.",
+      "Give it a title if you like.",
+      "Make another sketch and compare the colors."
+    ],
+    "safety": "Use ordinary drawing supplies; avoid real names or locations; sharing is optional."
+  },
+  {
+    "id": "weekly-tale",
+    "title": "The Weekly Tale",
+    "minutes": 15,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Choose a friendly fictional character and setting.",
+      "Invent a harmless challenge.",
+      "Tell a short ending together, with anyone free to pass.",
+      "At the next gathering, choose a new challenge."
+    ],
+    "safety": "Keep stories kind and fictional; avoid upsetting topics and stop if requested."
+  },
+  {
+    "id": "table-flag",
+    "title": "Table Flag",
+    "minutes": 20,
+    "materials": [
+      "paper",
+      "pencils"
+    ],
+    "setting": "indoors",
+    "steps": [
+      "Choose two shapes for an imaginary team.",
+      "Draw a paper symbol with those shapes.",
+      "Name the imaginary team and a friendly motto.",
+      "Create a new symbol before a future activity."
+    ],
+    "safety": "Use paper and pencils only; avoid real names, identifying symbols or exclusionary messages."
+  },
+  {
+    "id": "kind-idea",
+    "title": "One Kind Idea",
+    "minutes": 5,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Sit somewhere comfortable and think of a fictional character.",
+      "Imagine a simple kind action the character could choose.",
+      "Share the idea if you wish or keep it private.",
+      "Choose another fictional character next time."
+    ],
+    "safety": "No required disclosure, promises, contact with strangers or pressure to act."
+  },
+  {
+    "id": "tomorrows-quest",
+    "title": "Tomorrow's Tiny Quest",
+    "minutes": 10,
+    "materials": [],
+    "setting": "either",
+    "steps": [
+      "Think of a fictional theme, such as friendly robots.",
+      "Choose a safe activity idea for next time.",
+      "Agree that anyone may change or skip the idea.",
+      "At the next gathering, try it or invent a new one."
+    ],
+    "safety": "Only suggest adult-approved low-risk activities; no dares, deadlines or obligations."
+  }
+]

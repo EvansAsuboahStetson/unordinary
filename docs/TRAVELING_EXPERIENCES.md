@@ -37,3 +37,13 @@ Final local run passed 143 Python tests including the browser walkthrough and th
 ## Phase 5.7 — Living Experiences
 
 [Living Experiences](LIVING_EXPERIENCES.md) replaces the terminal Homecoming, 12-reinvention cap and original handoff lifecycle. Milestones are independent, steward and receiver are separate, and expired handoffs can be recovered. The current journey remains linear; branching is deferred.
+
+### Five-household pilot handoffs
+
+The coordinator asks a participating adult to receive the next turn before the sender creates a code. Confirm a backup household if the first adult becomes unavailable. An approved household variation of an editorial activity can be the starting game. The coordinator handles pairing privately through the pilot’s existing adult contact channel.
+
+Aim for the first approved change within seven days of the originating household being ready. Keep one row per journey in the coordinator’s private pilot log. Record the journey identifier and dates for ready, recipient confirmed, invitation accepted, play completed, submitted for review, and approved. Leave future dates blank. At the weekly check-in, record which stage is waiting and whether the coordinator needs to find a new recipient or follow up on review. Keep invitation codes, contact details and child names out of this log.
+
+At the first Homecoming, ask the originating adult whether their child asked to play the returned version and whether they played it. Record yes, no, or unknown for each. Opening the reveal alone does not answer either question.
+
+Households can choose **Did you change a rule?** on an activity and save one sentence immediately. Saving creates a private draft linked to the source. For a received journey, a completed play is still required before capturing the change. **Share link** opens an existing activity. **Send to another household** starts an invitation from an eligible approved idea.

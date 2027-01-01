@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: unordinary-staging
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: codex/postgres-phone-staging
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    dockerCommand: python -m uvicorn app.main:app --host 0.0.0.0 --port 10000 --no-access-log
+    envVars:
+      - key: UNORDINARY_ENV
+        value: staging
+      - key: UNORDINARY_AUTH_PROVIDER
+        value: descope
+      - key: UNORDINARY_HOUSEHOLD_AUTH
+        value: "1"
+      - key: UNORDINARY_PRIVATE_CATALOG
+        value: "1"
+      - key: UNORDINARY_VIDEO_UPLOADS
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: unordinary-staging-db
+          property: connectionString
+      - key: DESCOPE_PROJECT_ID
+        value: P3OEAsb0Svmf8uRqUTODaVd3CwI7
+      - key: DESCOPE_ISSUER
+        value: https://api.descope.com/v1/apps/P3OEAsb0Svmf8uRqUTODaVd3CwI7
+      - key: DESCOPE_HOUSEHOLD_FLOW
+        value: household-email
+      - key: DESCOPE_ADMIN_FLOW
+        value: admin-mfa
+      - key: UNORDINARY_IDENTITY_ROSTER_JSON
+        sync: false
+
+databases:
+  - name: unordinary-staging-db
+    plan: free
+    postgresMajorVersion: "16"
+    region: virginia
+    ipAllowList: []

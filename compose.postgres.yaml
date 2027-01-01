@@ -1,0 +1,20 @@
+# Standalone loopback database for running the web process locally.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: unordinary
+      POSTGRES_DB: unordinary
+      POSTGRES_PASSWORD: ${UNORDINARY_PG_PASSWORD:?Set the local PostgreSQL password}
+    ports:
+      - "127.0.0.1:${UNORDINARY_PG_PORT:-55438}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unordinary -d unordinary"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pg-data:

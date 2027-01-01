@@ -1,7 +1,7 @@
 // The creator's private, visibility-checked return story. No copied video or journal data.
 import { milestoneLabel } from './living-ui.mjs';
 const api='/household/homecomings';
-export function homecomingController({request,node,button,art,show,current,detail,workshop}){
+export function homecomingController({request,node,button,art,show,current,detail,workshop,myIdeas}){
   const banner=document.querySelector('#homecoming-banner'),page=document.querySelector('#homecoming');
   let bannerEpoch=0;
   const path=id=>api+'/'+encodeURIComponent(id);
@@ -53,7 +53,7 @@ export function homecomingController({request,node,button,art,show,current,detai
     const epoch=++bannerEpoch,seq=current();
     banner.hidden=true;banner.replaceChildren();
     try{
-      await request(api+'/refresh','POST');
+      const refreshed=await request(api+'/refresh','POST');
       const unread=await request(api+'?unread=true');
       if(epoch!==bannerEpoch||seq!==current())return;
       if(unread.length){
@@ -62,6 +62,23 @@ export function homecomingController({request,node,button,art,show,current,detai
         const reveal=button('See what it became',()=>open(item.id),'primary');
         reveal.setAttribute('aria-label','See what it became: '+item.title+' — '+milestoneLabel(item));
         banner.append(decoration(),copy,reveal);
+        banner.hidden=false;
+      }else if(refreshed.first_play){
+        const played=refreshed.first_play,copy=node('div');
+        copy.append(node('strong','Another family played your rule!'),node('p',played.title));
+        async function acknowledge(openActivity){
+          await request(api+'/first-play/'+encodeURIComponent(played.id)+'/seen','POST');
+          if(epoch!==bannerEpoch||seq!==current())return;
+          banner.hidden=true;
+          banner.replaceChildren();
+          if(openActivity)await detail(played.id);
+          else {
+            document.querySelector('#main').focus({preventScroll:true});
+            await refreshBanner();
+          }
+        }
+        banner.append(decoration(),copy,button('Open your activity',()=>acknowledge(true),'secondary'),
+          button('Dismiss',()=>acknowledge(false),'quiet'));
         banner.hidden=false;
       }
     }catch{
@@ -83,7 +100,7 @@ export function homecomingController({request,node,button,art,show,current,detai
         if(offset===0)list.replaceChildren();
         list.querySelector('.homecoming-more')?.remove();
         list.append(...items.map(invite));
-        if(offset===0&&!items.length)list.append(node('p','Send an idea on a journey. When it inspires a new way to play, a little surprise will appear here.','empty'));
+        if(offset===0&&!items.length)list.append(node('p','Imagine your two-roll cup game comes back with a new rule: switch hands for the second roll. Send one of your approved ideas to see what another household changes.','empty'),button('Go to my ideas',myIdeas,'quiet'));
         offset+=items.length;
         if(items.length===25){const more=node('div',undefined,'homecoming-more');more.append(button('Load more Homecomings',load,'quiet'));list.append(more);}
       }catch(error){
@@ -164,6 +181,7 @@ export function homecomingController({request,node,button,art,show,current,detai
         const cell=node('li');
         cell.style.setProperty('--order',Math.min(stop.position,5));
         cell.append(node('span',String(stop.position+1),'homecoming-number'),node('p',stop.position===0?'Your original':stop.position===item.reinventions?'At this milestone':'A new variation','eyebrow'),node('h3',stop.title));
+        if(stop.country)cell.append(node('p',new Intl.DisplayNames(undefined,{type:'region'}).of(stop.country),'eyebrow'));
         if(stop.change)cell.append(node('p',stop.change));
         const openActivity=button('Open activity',()=>view(stop.id),'quiet');
         openActivity.setAttribute('aria-label','Open activity: '+stop.title);
@@ -171,7 +189,7 @@ export function homecomingController({request,node,button,art,show,current,detai
       }
     }
     appendStops(item.stops);
-    const story=node('section',undefined,'homecoming-section');story.append(node('h2','The journey so far'),route);
+    const story=node('section',undefined,'homecoming-section');story.append(node('h2','Game Passport'),route);
     let nextOffset=item.next_offset;
     if(nextOffset!==null){
       const more=button('Load more stops',async()=>{
@@ -183,7 +201,19 @@ export function homecomingController({request,node,button,art,show,current,detai
     }
     const ending=node('section',undefined,'homecoming-ending');
     ending.append(node('p',heading(item),'homecoming-celebration-title'),node('p',contextLine(item)),node('h2','Make a new memory with it.'),node('p',item.tried_final?'You have logged a completed play session for this experience.':'Try the evolved activity offline, and record a play session when you are done.'));
-    ending.append(button('Try the evolved experience',()=>view(item.final.id),'primary'));
+    let firstReturn;
+    if(item.kind==='inspired'){
+      firstReturn=node('section',undefined,'homecoming-section');
+      const pair=node('div',undefined,'homecoming-pair');
+      for(const [label,rule] of [['Your rule',item.original.description],['Their twist',item.stops.find(stop=>stop.position===1)?.change||item.final.description]]){
+        const cell=node('div');
+        cell.append(node('h2',label),node('p',rule));
+        pair.append(cell);
+      }
+      firstReturn.append(pair,button('Play the new version',()=>view(item.final.id),'primary'));
+    }else{
+      ending.append(button('Play the new version',()=>view(item.final.id),'primary'));
+    }
     const status=node('p');status.setAttribute('role','status');
     let saved=item.saved;
     const save=button(saved?'Remove keepsake':'Save private keepsake',async()=>{
@@ -194,7 +224,7 @@ export function homecomingController({request,node,button,art,show,current,detai
       }catch(error){status.textContent=error.message;}
     });
     ending.append(save,node('p','Your keepsake links to approved versions. If an activity is withdrawn, its story is no longer available.','homecoming-muted'),status);
-    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,story,comparison(item),ending);
+    page.replaceChildren(button('← Back to Homecomings',workshop,'quiet'),hero,...(firstReturn?[firstReturn]:[]),story,comparison(item),ending);
     title.focus({preventScroll:true});
     if(item.unread){
       const notice=node('p');notice.setAttribute('role','status');heroCopy.append(notice);

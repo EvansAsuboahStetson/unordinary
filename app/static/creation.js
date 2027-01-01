@@ -385,7 +385,7 @@ export function creationGuide({request,editor,node,button,art,show,openCreate,fo
   // A quick version is a normal private draft, never a submission or play test.
   function capture(x,turn,current,journeys){
     const panel=node('section',undefined,'quick-version');
-    const form=node('form'),label=node('label','What did you change?'),line=node('textarea');
+    const form=node('form'),label=node('label',turn?'What did you change?':'What rule did your kid change?'),line=node('textarea');
     line.rows=2;line.maxLength=300;line.required=true;
     line.placeholder='We changed one rule…';
     label.append(line);

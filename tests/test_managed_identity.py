@@ -23,9 +23,10 @@ def setup(tmp_path, monkeypatch):
                                                               adult_confirmed=True))
     roster = tmp_path / "map.json"
     project = "P" + "A" * 27
-    issuer = "https://api.descope.com/" + project
+    issuer = "https://console.descope.com/v1/apps/" + project
     roster.write_text(json.dumps({"issuer": issuer, "members": [
         {"role": "household", "subject": "adult", "actor": account["id"], "adult_confirmed": True},
+        {"role": "household", "subject": "other-adult", "actor": "other-home", "adult_confirmed": True},
         {"role": "admin", "subject": "moderator", "actor": "operator-a", "adult_confirmed": True},
     ]}))
     for key, value in {
@@ -153,6 +154,9 @@ def test_exchange_budget_precedes_sdk_and_is_separate_by_role(setup, monkeypatch
     assert exchange(client, "household", token("uninvited")).status_code == 403
     assert exchange(client, "household", token()).status_code == 429
     assert exchange(client, "admin", token("moderator", amr=["mfa"])).status_code == 200
+    with TestClient(client.app, base_url="https://localhost", client=("192.0.2.2", 50000)) as family:
+        assert exchange(family, "household", token()).status_code == 200
+
 
 
 def test_managed_signin_page_isolates_provider_permissions(setup):
@@ -223,6 +227,12 @@ def test_managed_signin_browser_with_synthetic_flow(setup, role):
                 expect(page.locator("#household-admin")).to_be_hidden()
             else:
                 expect(page.locator("#discover")).to_be_visible()
+                expect(page.locator("#household-nav .house-name")).to_have_text("Your household")
+                page.goto("https://localhost/account")
+                expect(page.locator("#account-title")).to_have_text("Your household")
+                page.get_by_text("Delete household", exact=True).click()
+                expect(page.get_by_label("Type DELETE to confirm")).to_be_visible()
+                expect(page.locator("#privacy")).to_contain_text("journeys that depend on them")
             assert exchanges == [("POST", None)]
             assert external_requests == []
             if role == "household":
@@ -238,3 +248,100 @@ def test_managed_signin_browser_with_synthetic_flow(setup, role):
                 assert len(exchanges) == 1
         finally:
             browser.close()
+
+
+def test_staging_roster_bootstrap_is_retriable_and_scoped(setup, monkeypatch):
+    _, _, _, _, store, roster_path = setup
+    roster = json.loads(roster_path.read_text())
+    roster["members"][0]["actor"] = "new-phone-household"
+    monkeypatch.setenv("UNORDINARY_IDENTITY_ROSTER_JSON", json.dumps(roster))
+    with pytest.raises(RuntimeError, match="exactly one"):
+        managed_identity.configured_identity(store)
+    monkeypatch.delenv("UNORDINARY_IDENTITY_MAP")
+    managed = managed_identity.configured_identity(store)
+    managed.provision_roster_households()
+    managed.provision_roster_households()
+    assert managed.account("new-phone-household") is not None
+    assert managed.account("operator-a") is None
+    with store.connection() as conn:
+        assert conn.execute("SELECT count(*) FROM household_security_event WHERE household_id=?",
+                            ("new-phone-household",)).fetchone()[0] == 1
+
+
+def test_return_to_typed_rule_after_twenty_minutes(setup, monkeypatch):
+    import os
+    from types import SimpleNamespace
+    from playwright.sync_api import sync_playwright, expect
+
+    client, token, _, first, store, _ = setup
+    managed_identity.configured_identity(store).provision_roster_households()
+    other_token = token("other-adult")
+    assert exchange(client, "household", token()).is_success
+    cookie = client.cookies.get(managed_identity.COOKIE["household"])
+    now = int(time.time())
+    rule = "Give the smallest tower two rolls."
+
+    # Use the real managed app for each browser request. Advance only its grant clock.
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        page = browser.new_page()
+        def serve(route):
+            req = route.request
+            headers = {k:v for k,v in req.headers.items()
+                       if k in ("content-type", "x-household-context", "origin")}
+            res = client.request(req.method, req.url, headers=headers, content=req.post_data_buffer)
+            route.fulfill(status=res.status_code, content_type=res.headers.get("content-type"), body=res.content)
+        page.route("https://localhost/**", serve)
+        page.goto("https://localhost/?experience=cup-kingdom")
+        page.get_by_role("button", name="Did you change a rule?").click()
+        field = page.get_by_label("What rule did your kid change?")
+        field.fill(rule)
+        monkeypatch.setattr(managed_identity, "time", SimpleNamespace(
+            time=lambda: now+1200, monotonic=time.monotonic))
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(field).to_have_value(rule)
+        assert client.get("/api/household/session").json()["household"]["id"] == first["id"]
+        page.get_by_role("button", name="Save our version").click()
+        expect(page.get_by_text("You made it your own.")).to_be_visible()
+        draft, = client.get("/api/household/drafts").json()
+        assert draft["fields"]["change_note"] == rule
+        # The DB grant also survives creating a fresh application instance.
+        from starlette.requests import Request
+        req = Request({"type":"http", "headers":[(b"cookie", (
+            managed_identity.COOKIE["household"]+"="+cookie).encode())]})
+        assert managed_identity.configured_identity(store).identify(req)["id"] == first["id"]
+        monkeypatch.setattr(managed_identity, "time", time)
+        page.goto("https://localhost/?experience=cup-kingdom")
+        page.get_by_role("button", name="Did you change a rule?").click()
+        field.fill("A second unfinished rule.")
+        client.cookies.clear()
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(page.get_by_text("Sign in again to continue")).to_be_visible()
+        expect(field).to_be_hidden()
+        assert exchange(client, "household", token()).is_success
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(field).to_be_visible()
+        expect(field).to_have_value("A second unfinished rule.")
+        assert exchange(client, "household", other_token).is_success
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(page.get_by_text("Household changed", exact=True)).to_be_visible()
+        expect(page.get_by_text(rule, exact=True)).to_be_hidden()
+        assert client.get("/api/household/drafts").json() == []
+        assert client.put("/api/household/drafts/"+draft["id"], json={
+            "version":1, "step":0, "fields":{"title":"Another household"}}).status_code == 404
+        browser.close()
+
+
+def test_deleted_household_stays_removed_after_roster_bootstrap(setup):
+    client, token, _, account, store, _ = setup
+    assert exchange(client, "household", token()).is_success
+    path = "/api/household/data"
+    headers = {"X-Household-Context": account["id"]}
+    assert client.request("DELETE", path, json={"username":account["username"]}, headers=headers).status_code == 400
+    assert client.request("DELETE", path, json={"confirmation":"delete"}, headers=headers).status_code == 400
+    assert client.request("DELETE", path, json={"confirmation":"DELETE"}).status_code == 409
+    assert client.request("DELETE", path, json={"confirmation":"DELETE"}, headers=headers).is_success
+    managed_identity.configured_identity(store).provision_roster_households()
+    assert exchange(client, "household", token()).status_code == 403
+    assert exchange(client, "household", token("other-adult")).is_success
+    assert client.get("/api/household/data").json()["household"]["id"] == "other-home"

@@ -72,3 +72,19 @@ Household tests exercise the three-household return, creator-only access, termin
 ## Living Experiences (Phase 5.7)
 
 The updated household suite replaces terminal-return assumptions with recurring milestone and continued-travel assertions, tests old-receipt migration, anniversary idempotence and leap-day behavior, private draft detachment, expiry, renewal, pending review protection, invitation reassignment and pagination beyond the former cap. The long-chain test uses synthetic approved fixture history and a real guided approval for the 25th reinvention. The browser test expects the first inspiration notice while the next invitation remains open. Full CI and independent review are still release gates.
+
+## PostgreSQL runtime checks
+
+Start the local cluster as described in [PostgreSQL staging](POSTGRES_STAGING.md). With the same virtual environment and local database connection settings, run:
+
+```sh
+UNORDINARY_TEST_POSTGRES_URL="$DATABASE_URL" python -m pytest -q tests/test_postgres_runtime.py
+```
+
+The runtime tests create and drop randomly named test databases within the loopback PostgreSQL cluster. They exercise the normal web startup, two-household isolation, denial of admin routes, private journal and bookmark persistence after restart, and underlying PostgreSQL row counts. The ordinary test suite continues to exercise the historical SQLite upgrade paths. To run both suites together, set `UNORDINARY_TEST_POSTGRES_URL` for the full pytest invocation. CI also verifies import and restore against its separate disposable database.
+
+The following matrix also runs the existing catalog, moderation, video, household, draft, travel, Homecoming, and personalization regressions against PostgreSQL. It requires FFmpeg, a loopback-only `UNORDINARY_TEST_POSTGRES_URL` with permission to create databases, and the test dependencies. Each test uses disposable data. Two tests explicitly open a SQLite file and run only in the ordinary suite.
+
+```sh
+python -m pytest -q --postgres-feature-matrix tests/test_admin.py tests/test_api.py tests/test_browse.py tests/test_household.py tests/test_personalization.py tests/test_video.py
+```

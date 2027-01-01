@@ -17,6 +17,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
       try {await fn();} catch(e) {error.textContent=e.message;}
     },style);
     area.append(control,error);
+    return control;
   }
 
   function deadline(seconds){
@@ -58,7 +59,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
   function startPanel(x) {
     const panel=node('section',undefined,'travel-start');
     panel.append(node('p','TRAVELING EXPERIENCES','eyebrow'),node('h3','Where could this idea go?'),
-      node('p','Invite another household to play and reinvent this experience. Participants see approved versions and change notes. Your journal and private clips stay private.'));
+      node('p','Another household plays your game and changes a rule, then their approved version comes back for you to play.'));
     const controls=node('div');
     panel.append(controls);
     const existing=node('p');
@@ -70,7 +71,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         controls.querySelector('button').hidden=true;
       }
     }).catch(()=>{ /* The server also prevents duplicate starts. */ });
-    action('Start a journey',controls,async()=>{
+    action('Send to another household',controls,async()=>{
       const result=await request(api+'/start/'+encodeURIComponent(x.id),'POST');
       if (panel.isConnected && !panel.closest('[hidden]')) invitation(controls,result,x.title);
     },'primary');
@@ -172,8 +173,8 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
     if(item.state==='draft')moment('Your version is saved','Only your household can see this draft.');
     if(moments.childElementCount)card.append(moments);
     const history=node('details',undefined,'route-history');
-    const summary=node('summary','View journey');
-    summary.setAttribute('aria-label','View journey: '+item.stops[0].title);
+    const summary=node('summary','Game Passport');
+    summary.setAttribute('aria-label','Game Passport: '+item.stops[0].title);
     history.append(summary);
     const route=node('ol',undefined,'route-stops');
     route.setAttribute('aria-label','Journey stops in order');
@@ -186,6 +187,39 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         const li=node('li');
         li.append(node('small',stop.position?'Reinvention '+stop.position:'Original'),button(stop.title,()=>detail(stop.id),'quiet'));
         if(stop.change)li.append(node('p',stop.change));
+        const regions=new Intl.DisplayNames(undefined,{type:'region'});
+        const destination=node('p','','stamp-destination');
+        function showCountry(code){
+          destination.replaceChildren();
+          if(!code)return;
+          const flag=node('span',Array.from(code,letter=>String.fromCodePoint(127397+letter.charCodeAt(0))).join(''));
+          flag.setAttribute('aria-hidden','true');
+          destination.append(flag,regions.of(code));
+        }
+        showCountry(stop.country);
+        li.append(destination);
+        if(stop.id===item.own_stamp){
+          const edit=action('Edit stamp country',li,async()=>{
+            if(li.querySelector('select'))return;
+            const codes=await request(api+'/passport-countries');
+            const select=node('select');
+            select.setAttribute('aria-label','Country for this stamp (optional)');
+            select.add(new Option('Leave country blank',''));
+            for(const code of codes)select.add(new Option(regions.of(code),code));
+            select.value=stop.country||'';
+            if(li.querySelector('select'))return;
+            const editor=node('div',undefined,'stamp-editor');
+            const label=node('label','Country for this stamp (optional)');
+            label.append(select);editor.append(label);li.append(editor);
+            edit.hidden=true;
+            const close=()=>{editor.remove();edit.hidden=false;edit.focus();};
+            action('Save country',editor,async()=>{
+              const saved=await request(api+'/'+item.id+'/passport/'+encodeURIComponent(stop.id),'PUT',{country:select.value});
+              stop.country=saved.country;showCountry(stop.country);close();
+            });
+            editor.append(button('Cancel',close,'quiet'));select.focus();
+          });
+        }
         route.append(li);
       }
     }
@@ -205,6 +239,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
         }
       }finally{loading=false;}
     }
+    history.open=Boolean(item.reinventions);
     history.addEventListener('toggle',()=>{if(history.open&&!route.childNodes.length)void loadHistory();});
     const area=node('div',undefined,'travel-actions');
     card.append(area,history);
@@ -229,6 +264,7 @@ export function traveling({request,node,button,art,detail,workshop,openIdeas,ope
       action('Open activity',area,()=>detail(tip.id),'primary');
     }
     if (item.state==='reinvent') {
+      area.append(node('p','Describe what you changed in your reinvention. Once approved, it becomes your household’s passport stamp.'));
       action('Reinvent for this journey',area,async()=>{
         const seq=current(),id=encodeURIComponent(tip.id);
         const [source,context]=await Promise.all([request('/experiences/'+id),request('/local/experiences/'+id+'/origin')]);

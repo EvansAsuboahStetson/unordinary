@@ -89,7 +89,7 @@ def claim_legacy(conn,actor):
         raise HTTPException(409,'The old workspace has already been assigned.')
     conn.execute('INSERT INTO legacy_claim(singleton,household_id) VALUES(1,?)',(actor,))
     conn.execute("""INSERT OR IGNORE INTO experience_owner(experience_id,household_id)
-        SELECT id,? FROM experience WHERE status='pending'""",(actor,))
+        SELECT id,? FROM experience WHERE status='pending' AND id NOT IN (SELECT experience_id FROM withdrawn_experience)""",(actor,))
     for table in ('saved','completed'):
         conn.execute(f'INSERT OR IGNORE INTO household_{table}(household_id,experience_id) SELECT ?,experience_id FROM {table}',(actor,))
         conn.execute(f'DELETE FROM {table}')
@@ -103,7 +103,7 @@ def claim_legacy(conn,actor):
 
 def legacy_status(conn):
     return {'claimed':bool(conn.execute('SELECT 1 FROM legacy_claim').fetchone()),
-            'unassigned_drafts':conn.execute("SELECT count(*) FROM experience e LEFT JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND o.experience_id IS NULL").fetchone()[0],
+            'unassigned_drafts':conn.execute("SELECT count(*) FROM experience e LEFT JOIN experience_owner o ON o.experience_id=e.id WHERE e.status='pending' AND e.id NOT IN (SELECT experience_id FROM withdrawn_experience) AND o.experience_id IS NULL").fetchone()[0],
             'saved':conn.execute('SELECT count(*) FROM saved').fetchone()[0],
             'completed':conn.execute('SELECT count(*) FROM completed').fetchone()[0],
             'editorial_clips':conn.execute("SELECT count(*) FROM video v JOIN experience e ON e.id=v.experience_id WHERE e.status='editorial'").fetchone()[0]}
@@ -112,6 +112,7 @@ class Play(BaseModel):
     model_config=ConfigDict(extra='forbid')
     id: uuid.UUID
     outcome: Literal['completed','stopped']
+    share_with_journey: uuid.UUID | None = None
     reflection: Annotated[str,StringConstraints(strip_whitespace=True,max_length=300)]=''
 
 def record_play(store,actor,id,data):
@@ -123,17 +124,31 @@ def record_play(store,actor,id,data):
         if old:
             if (old['experience_id'],old['outcome'],old['reflection'])!=(id,data.outcome,data.reflection):
                 raise HTTPException(409,'This play-session ID is already used.')
-            return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=old['created_at'])
-        if not conn.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone():
-            raise HTTPException(404,'Activity is not available.')
-        if conn.execute('SELECT count(*) FROM play_session WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_PLAYS:
-            raise HTTPException(429,'This household has reached its local play journal limit.')
-        conn.execute('INSERT INTO play_session(household_id,id,experience_id,outcome,reflection) VALUES(?,?,?,?,?)',
-                     (actor,key,id,data.outcome,data.reflection))
-        if data.outcome=='completed':
-            conn.execute('INSERT OR IGNORE INTO household_completed(household_id,experience_id) VALUES(?,?)',(actor,id))
-        row=conn.execute('SELECT created_at FROM play_session WHERE household_id=? AND id=?',(actor,key)).fetchone()
-        return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=row['created_at'])
+            created_at = old['created_at']
+        else:
+            if not conn.execute('SELECT 1 FROM visible_experience WHERE id=?',(id,)).fetchone():
+                raise HTTPException(404,'Activity is not available.')
+            if conn.execute('SELECT count(*) FROM play_session WHERE household_id=?',(actor,)).fetchone()[0]>=MAX_HOUSEHOLD_PLAYS:
+                raise HTTPException(429,'This household has reached its local play journal limit.')
+            conn.execute('INSERT INTO play_session(household_id,id,experience_id,outcome,reflection) VALUES(?,?,?,?,?)',
+                         (actor,key,id,data.outcome,data.reflection))
+            if data.outcome=='completed':
+                conn.execute('INSERT OR IGNORE INTO household_completed(household_id,experience_id) VALUES(?,?)',(actor,id))
+            created_at=conn.execute('SELECT created_at FROM play_session WHERE household_id=? AND id=?',(actor,key)).fetchone()[0]
+    # Older clients send both intents in one request. Commit the private journal
+    # first so a changed turn can only prevent the optional acknowledgement.
+    if data.share_with_journey:
+        from . import travel
+        if data.outcome != 'completed':
+            raise HTTPException(422, 'Private play saved. Only a completed play can be shared.')
+        try:
+            with store.connection() as conn:
+                conn.execute('BEGIN IMMEDIATE')
+                travel.check_turn(conn, str(data.share_with_journey), actor, id)
+                conn.execute('INSERT OR IGNORE INTO journey_play_ack(experience_id) VALUES(?)', (id,))
+        except HTTPException as exc:
+            raise HTTPException(exc.status_code, 'Private play saved. The journey milestone could not be shared.') from exc
+    return dict(id=key,experience_id=id,outcome=data.outcome,reflection=data.reflection,created_at=created_at)
 
 def last_note(store,actor,id):
     if actor is None:
@@ -157,7 +172,7 @@ def journal(store,actor,limit=50,offset=0):
         entries=[dict(id=r['id'],experience_id=r['experience_id'],outcome=r['outcome'],reflection=r['reflection'],
                       created_at=r['created_at'],title=json.loads(r['payload'])['title'] if r['visible_id'] else 'Unavailable activity',
                       available=bool(r['visible_id'])) for r in rows]
-        stats=conn.execute("""SELECT count(*) AS sessions, coalesce(sum(outcome='completed'),0) AS completed,
+        stats=conn.execute("""SELECT count(*) AS sessions, count(CASE WHEN outcome='completed' THEN 1 END) AS completed,
             count(DISTINCT CASE WHEN outcome='completed' THEN substr(created_at,1,10) END) AS completed_days
             FROM play_session WHERE household_id=?""",(actor,)).fetchone()
         return dict(entries=entries,stats=dict(stats))

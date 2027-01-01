@@ -188,6 +188,7 @@ def test_personal_editorial_source_only_available_for_exact_linked_version(clien
     source=client.get('/api/local/experiences/'+child+'/origin').json()['origin']
     assert source['status']=='source_private' and source['clip'] is None
 
+@pytest.mark.sqlite_file
 def test_legacy_claim_preserves_records_and_does_not_invent_play_dates(tmp_path,monkeypatch,clip):
     db=tmp_path/'legacy.sqlite'
     monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD',ADMIN)
@@ -568,11 +569,20 @@ def test_living_homecoming_milestones_do_not_end_travel(client):
     provision(c,'fourth-home')
     child,route=approved_turn(c,invite,root,'second-home','First traveler')
     assert route['state']=='ready'
+    stamp=url+'/passport/'+child
+    assert c.put(stamp,json={'country':'Precise address'}).status_code==422
+    assert c.put(stamp,json={'country':'GH'}).is_success
+    assert c.put(stamp,json={'country':''}).is_success
+    assert c.put(stamp,json={'country':'JP'}).is_success
     assert c.get(HOMECOMINGS).json()==[]
     login(c,'first-home')
     first=c.get(HOMECOMINGS).json()[0]
     assert first['kind']=='inspired' and first['reinventions']==1 and first['unread']
     path=HOMECOMINGS+'/'+first['id']
+    assert c.put(stamp,json={'country':'CA'}).status_code==404
+    stops=c.get(path).json()['stops']
+    assert [s['country'] for s in stops]==[None,'JP']
+    assert stops[1]['change']
     assert c.post(path+'/seen').is_success
     assert c.put(path+'/keepsake').is_success
     login(c,'second-home')
@@ -852,8 +862,138 @@ def test_replacement_code_is_capped_by_remaining_handoff(client,monkeypatch):
     assert replacement['expires']==stamp+travel.TURN_SECONDS
     login(client,'second-home')
     route=client.post(JOURNEYS+'/accept',json={'code':replacement['code']}).json()
-    assert client.post('/api/experiences/'+route['stops'][0]['id']+'/plays',
-                       json={'id':str(uuid.uuid4()),'outcome':'completed'}).is_success
+    path = '/api/experiences/'+route['stops'][0]['id']+'/plays'
+    play = {'id':str(uuid.uuid4()),'outcome':'completed','reflection':'Played before the turn expired'}
     monkeypatch.setattr(travel,'now',lambda:route['deadline'])
+    response = client.post(path, json={**play, 'share_with_journey':invite['id']})
+    assert response.status_code == 409 and 'Private play saved' in response.json()['detail']
+    assert client.post(path, json=play).is_success
+    entries = client.get('/api/plays').json()['entries']
+    assert len(entries) == 1 and entries[0]['reflection'] == play['reflection']
     assert client.post(url+'/share-play',json={'revision':route['revision']}).status_code==409
     assert not client.get(JOURNEYS).json()[0]['play_shared']
+
+
+def test_export_and_delete_isolate_two_households(client):
+    c = client
+    url = '/api/household/data'
+    assert c.get(url).status_code == 401
+    admin_login(c)
+    for name in ('privacy-one', 'privacy-two'):
+        provision(c, name)
+    login(c, 'privacy-one')
+    source = make(c)
+    admin_login(c)
+    review(c, source, 'approve')
+    assert c.post('/api/household/journeys/start/'+source).is_success
+    for name in ('privacy-one', 'privacy-two'):
+        account = login(c, name)
+        note = 'A private rule from '+name
+        assert c.put('/api/household/drafts/'+str(uuid.uuid4()), json={
+            'version':0, 'step':0, 'fields':{'change_note':note}}).is_success
+        assert c.post('/api/experiences/'+source+'/plays', json={
+            'id':str(uuid.uuid4()),'outcome':'completed','reflection':note}).is_success
+        assert c.put('/api/experiences/'+source+'/saved').is_success
+        archive = c.get(url).json()
+        assert archive['creation_draft'][0]['payload']['fields']['change_note'] == note
+        assert archive['play_session'][0]['reflection'] == note
+        assert archive['household']['id'] == account['id']
+        assert 'password_hash' not in archive['household']
+    before = archive
+    account = login(c, 'privacy-one')
+    headers = {'X-Household-Context':account['id']}
+    assert c.request('DELETE',url,json={'username':'privacy-two'},headers=headers).status_code == 400
+    assert c.request('DELETE',url,json={'username':'privacy-one'},headers=headers).is_success
+    assert c.get(url).status_code == 401
+    assert c.post('/api/household/login',json={'username':'privacy-one','password':PASSWORD}).status_code == 401
+    login(c,'privacy-two')
+    assert c.get(url).json() == before
+    assert c.get('/api/experiences/'+source).status_code == 404
+    admin_login(c)
+    assert source not in {row['id'] for row in c.get('/api/admin/submissions').json()}
+    assert c.post('/api/admin/submissions/'+source+'/decision',json={
+        'action':'approve', 'version':2, **CHECKS}).status_code == 404
+
+
+def test_first_play_discover_notice_is_only_for_visible_origin_and_its_creator(client):
+    c=client
+    root,invite=travel_setup(c)
+    refresh='/api/household/homecomings/refresh'
+    assert c.post(refresh).json()['first_play'] is None
+    seen='/api/household/homecomings/first-play/'+root+'/seen'
+    assert c.post(seen).status_code==404
+    login(c,'second-home')
+    route=c.post(JOURNEYS+'/accept',json={'code':invite['code']}).json()
+    assert c.post('/api/experiences/'+root+'/plays',json={
+        'id':str(uuid.uuid4()),'outcome':'completed','reflection':'Private family note'
+    }).is_success
+    assert c.post(JOURNEYS+'/'+invite['id']+'/share-play',json={'revision':route['revision']}).is_success
+    assert c.post(refresh).json()['first_play'] is None
+    login(c,'third-home')
+    assert c.post(refresh).json()['first_play'] is None
+    assert c.post(seen).status_code==404
+    login(c,'first-home')
+    assert c.post(refresh).json()['first_play']=={'id':root,'title':c.get('/api/experiences/'+root).json()['title']}
+    assert c.post(seen).is_success and c.post(seen).is_success
+    login(c,'first-home')
+    assert c.post(refresh).json()['first_play'] is None
+    assert c.get('/api/household/data').json()['first_play_seen'][0]['experience_id']==root
+    admin_login(c)
+    review(c,root,'unpublish','Withdraw test activity')
+    assert c.post(refresh).json()['first_play'] is None
+
+
+def test_save_play_with_journey_notice(client):
+    root, invite = travel_setup(client)
+    path = '/api/experiences/' + root + '/plays'
+    play = {'id': str(uuid.uuid4()), 'outcome': 'completed', 'reflection': 'Private family note',
+            'share_with_journey': invite['id']}
+    login(client, 'second-home')
+    assert client.post(JOURNEYS + '/accept', json={'code': invite['code']}).is_success
+    stopped = {**play, 'id': str(uuid.uuid4()), 'outcome': 'stopped'}
+    assert client.post(path, json=stopped).status_code == 422
+    assert client.get('/api/plays').json()['entries'][0]['outcome'] == 'stopped'
+    login(client, 'third-home')
+    assert client.post(path, json=play).status_code == 404
+    assert client.get('/api/plays').json()['entries'][0]['reflection'] == play['reflection']
+    login(client, 'first-home')
+    assert not client.get(JOURNEYS).json()[0]['play_shared']
+    login(client, 'second-home')
+    assert client.post(path, json=play).status_code == 201
+    assert client.post(path, json=play).status_code == 201
+    assert len(client.get('/api/plays').json()['entries']) == 2
+    login(client, 'first-home')
+    route = client.get(JOURNEYS).json()[0]
+    assert route['play_shared'] and route['reinventions'] == 0
+    assert play['reflection'] not in str(route) and 'second-home' not in str(route)
+
+
+def test_previous_withdrawals_repaired_on_restart(tmp_path, monkeypatch):
+    from app.privacy import WITHDRAWN_PAYLOAD
+    from app.store import Store
+
+    path = tmp_path / 'previous-withdrawal.db'
+    monkeypatch.setenv('UNORDINARY_ADMIN_PASSWORD', ADMIN)
+    with TestClient(create_app(path, household_auth=True)) as c:
+        admin_login(c)
+        provision(c, 'withdraw-one')
+        provision(c, 'withdraw-two')
+        login(c, 'withdraw-one')
+        root = make(c)
+        admin_login(c)
+        review(c, root, 'approve')
+        login(c, 'withdraw-two')
+        child = make(c, DATA | {'change_note': 'Add a second turn.'}, parent=root)
+        admin_login(c)
+        review(c, child, 'approve')
+    with Store(path).connection() as db:
+        # Reproduce stored data from before the withdrawal marker existed.
+        db.execute("DELETE FROM experience_owner WHERE experience_id=?", (root,))
+        db.execute("UPDATE experience SET payload=? WHERE id=?", (WITHDRAWN_PAYLOAD, root))
+    with TestClient(create_app(path, household_auth=True)) as c:
+        admin_login(c)
+        assert c.get('/api/experiences/'+root).status_code == 404
+        assert c.get('/api/experiences/'+child).status_code == 404
+        assert {row['id'] for row in c.get('/api/admin/submissions').json()} == {child}
+        assert c.post('/api/admin/submissions/'+root+'/decision',json={
+            'action':'approve', 'version':2, **CHECKS}).status_code == 404

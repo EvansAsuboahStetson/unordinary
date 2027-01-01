@@ -1,0 +1,32 @@
+main>section:not(.hero){padding:clamp(36px,6vw,76px) 0;border-top:1px solid #d6cebd}section>p{max-width:66ch}.secondary{display:inline-block;margin:12px}.strip,.picks{display:grid;gap:16px;align-items:start}.strip{grid-template-columns:repeat(3,1fr)}.picks{grid-template-columns:repeat(2,1fr)}.strip article,.pick{min-width:0;padding:16px;background:#fffdf7;border:1px solid #dad3bf;border-radius:12px}.strip img{display:block;width:100%;border-radius:6px}.strip h3,.pick strong{font-size:1.4rem;line-height:1.1;margin:14px 0 8px}.strip p{margin:0}.pick summary{display:grid;grid-template-columns:76px 1fr;align-items:center;column-gap:14px;cursor:pointer}.pick img{width:76px;grid-row:span 2}.pick strong{margin:0}.pick span{font-size:.95rem}.pick[open]{border-color:#507052}.pick ol{padding-left:22px}.pick li{margin:8px 0}#surprise{margin-top:18px}.previews{margin-top:22px}.previews img{height:320px;object-fit:cover;object-position:top}.closing{text-align:center}.closing p{margin:20px auto}details summary{cursor:pointer}section>details{padding:14px 0;border-bottom:1px solid #ded8c7}footer{text-align:center;padding:22px;background:#e8eadb}@media(max-width:650px){.strip,.picks{grid-template-columns:1fr}.strip:not(.previews) article img{max-height:155px;object-fit:contain}.hero{gap:20px}.previews img{height:360px;object-fit:contain}}
+
+/* Reserve artwork space before deep-link positioning and font loading. */
+.hero figure img{height:auto;aspect-ratio:8/5;object-fit:contain}
+html{scroll-behavior:auto}
+#play{scroll-margin-top:24px}
+.pick summary{position:relative;display:grid;grid-template-columns:1fr 38px;gap:5px}
+.pick summary img{grid-column:1/-1;grid-row:auto;width:100%;height:clamp(145px,17vw,210px);object-fit:contain;background:#f8f1df;border-radius:8px;margin-bottom:10px}
+.pick summary span,.pick summary strong{grid-column:1}
+.pick summary::after{content:'+';grid-column:2;grid-row:2/4;align-self:center;justify-self:end;border:1px solid #96a48f;border-radius:50%;width:32px;height:32px;text-align:center;color:#334e3e;font-size:1.4rem}
+.pick[open] summary::after{content:'−'}
+.pick[open]{background:#fffdf3;box-shadow:0 4px 0 #ddd8c8}
+.shuffle{margin-left:8px;background:#e6eadb;color:#213a27}
+.travel .strip{gap:30px;position:relative}
+.travel article{position:relative;background:#faf2d8;border-radius:16px 16px 24px 5px}
+.travel article:not(:last-child)::after{position:absolute;content:'➜';color:#88442b;right:-28px;top:42%;font-size:24px}
+@media(max-width:650px){.travel article:not(:last-child)::after{top:auto;right:48%;bottom:-34px;transform:rotate(90deg)}.travel .strip article img{max-height:200px}.shuffle{font-size:1rem}}
+
+.play-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.play-actions #surprise,.play-actions .shuffle{margin:0;font-size:1rem;min-height:44px}
+.strip,.picks{gap:18px}.strip article,.pick{padding:16px}
+.strip:not(.previews) article img{height:clamp(145px,17vw,210px);object-fit:contain}
+.preview-open{display:block;width:100%;padding:0;text-align:left;background:#f4efe4;color:inherit;border-radius:8px;overflow:hidden}
+.previews .preview-open img{height:300px;object-fit:cover;object-position:top}
+.preview-open span{display:block;padding:10px 14px;text-decoration:underline}
+#screen-preview{width:min(95vw,520px);max-height:90dvh;border:1px solid #aaa895;border-radius:16px;padding:0;background:#faf7ef;color:inherit}
+#screen-preview::backdrop{background:#17261ed9}
+.viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;padding:12px 16px;background:#faf7ef;border-bottom:1px solid #d6cebd}
+.viewer-bar h2{font-size:1.25rem}.viewer-bar form{padding:0}.viewer-bar button{padding:8px 16px}
+#screen-preview>img{display:block;width:100%;height:auto}
+@media(max-width:380px){.play-actions{display:grid;grid-template-columns:1fr}.play-actions button{width:100%}}
+@media(orientation:landscape) and (max-height:480px) and (max-width:900px){.travel .strip{grid-template-columns:1fr}.travel article{display:grid;grid-template-columns:32% 1fr;gap:4px 18px}.travel article img{grid-row:span 2}.travel article:not(:last-child)::after{top:auto;right:48%;bottom:-34px;transform:rotate(90deg)}}

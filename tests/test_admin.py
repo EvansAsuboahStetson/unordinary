@@ -256,6 +256,7 @@ def test_origin_hidden_when_ancestor_unpublished(client):
     assert current(client,child)['origin']['status']=='source_hidden'
     assert current(client,child)['origin']['source'] is None
 
+@pytest.mark.sqlite_file
 def test_migrates_existing_video_without_inventing_historical_provenance(tmp_path,monkeypatch,source_clip):
     import sqlite3
     db=tmp_path/'old.sqlite'

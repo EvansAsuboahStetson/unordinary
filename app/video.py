@@ -60,6 +60,8 @@ def process_upload(source,target):
 
 def initialize(store):
     library_limits()
+    if store.is_postgres:
+        return  # Included in the PostgreSQL schema migration.
     with store.connection() as conn:
         conn.execute(SCHEMA)
         origin.initialize(conn)
@@ -99,7 +101,7 @@ def _generation(conn,id,experience,actor):
 def _bump_generation(conn,id,experience,actor):
     scope=_generation_scope(experience,actor)
     conn.execute("""INSERT INTO video_generation VALUES(?,?,1)
-        ON CONFLICT(experience_id,owner_scope) DO UPDATE SET generation=generation+1""",(id,scope))
+        ON CONFLICT(experience_id,owner_scope) DO UPDATE SET generation=video_generation.generation+1""",(id,scope))
 
 def _metadata(conn,experience_id,actor):
     experience = _experience(conn, experience_id)

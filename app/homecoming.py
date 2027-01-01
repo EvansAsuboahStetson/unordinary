@@ -32,6 +32,11 @@ PAGE_SIZE=25
 
 
 def migrate(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS first_play_seen (
+        household_id TEXT NOT NULL REFERENCES household(id) ON DELETE CASCADE,
+        experience_id TEXT NOT NULL REFERENCES journey_play_ack(experience_id) ON DELETE CASCADE,
+        PRIMARY KEY(household_id,experience_id)
+    )""")
     # Preserve the original receipt ID and its exact position, even after a
     # journey has advanced. Repeated initialization cannot alter this receipt.
     c.execute("""INSERT OR IGNORE INTO homecoming_event
@@ -127,15 +132,15 @@ def summary(row):
 
 
 def page(c,row,offset):
-    stops=c.execute('''SELECT s.position,e.id,e.payload,e.change_note
-                        FROM journey_stop s JOIN visible_experience e ON e.id=s.experience_id
+    stops=c.execute('''SELECT s.position,e.id,e.payload,e.change_note,p.country
+                        FROM journey_stop s LEFT JOIN passport_country p ON p.experience_id=s.experience_id JOIN visible_experience e ON e.id=s.experience_id
                         WHERE s.journey_id=? AND s.position BETWEEN ? AND ?
                         ORDER BY s.position LIMIT ?''',
                     (row['journey_id'],offset,row['position'],PAGE_SIZE)).fetchall()
     expected=max(0,min(PAGE_SIZE,row['position']-offset+1))
     if len(stops)!=expected:unavailable()
     return {'stops':[dict(position=s['position'],id=s['id'],title=json.loads(s['payload'])['title'],
-                            change=s['change_note'] if s['position'] else None) for s in stops],
+                            country=s['country'],change=s['change_note'] if s['position'] else None) for s in stops],
             'next_offset':offset+len(stops) if offset+len(stops)<=row['position'] else None}
 
 
@@ -150,6 +155,16 @@ def detail(c,store,row,actor):
     return summary(row)|page(c,row,0)|dict(original=public(row['root']),final=public(row['tip']),tried_final=tried)
 
 
+# Only the originator can receive the early notice, while the original is still current.
+FIRST_PLAY = """SELECT e.id,e.payload FROM journey_stop s
+    JOIN journey j ON j.id=s.journey_id AND j.root=s.experience_id AND j.tip=j.root
+    JOIN experience_owner o ON o.experience_id=j.root AND o.household_id=s.household_id
+    JOIN visible_experience e ON e.id=j.root
+    JOIN journey_play_ack a ON a.experience_id=e.id
+    JOIN journey_handoff h ON h.journey_id=j.id
+    WHERE s.position=0 AND s.household_id=?"""
+
+
 def router(store,require):
     api=APIRouter(prefix='/api/household/homecomings')
 
@@ -162,6 +177,22 @@ def router(store,require):
         with store.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             refresh(c,actor)
+            played = c.execute(FIRST_PLAY + """
+                AND NOT EXISTS (SELECT 1 FROM first_play_seen seen
+                    WHERE seen.household_id=s.household_id AND seen.experience_id=e.id)
+                ORDER BY h.started_at DESC,j.id LIMIT 1""", (actor,)).fetchone()
+            return {'ok':True, 'first_play': {
+                'id':played['id'], 'title':json.loads(played['payload'])['title']
+            } if played else None}
+
+    @api.post('/first-play/{root}/seen')
+    def mark_first_play_seen(root:UUID,actor=Depends(adult)):
+        with store.connection() as c:
+            c.execute('BEGIN IMMEDIATE')
+            if not c.execute(FIRST_PLAY+' AND e.id=?',(actor,str(root))).fetchone():
+                unavailable()
+            c.execute('INSERT OR IGNORE INTO first_play_seen(household_id,experience_id) VALUES(?,?)',
+                      (actor,str(root)))
             return {'ok':True}
 
     @api.get('')

@@ -8,7 +8,7 @@ from threading import Lock
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from . import moderation, video, origin, household, ownership
+from . import pilot, moderation, video, origin, household, ownership
 
 COOKIE='unordinary_admin'
 TTL=8*60*60
@@ -60,6 +60,18 @@ def router(store,password,household_auth=False,*,managed=None):
     sessions=AdminSessions(None if managed else password)
     require_admin = managed.require_admin if managed else sessions.require
     api=APIRouter(prefix='/api/admin')
+    @api.get("/pilot-interest.csv")
+    def export_interest(role=Depends(require_admin)):
+        from .pilot import export
+        return export(store)
+
+    @api.post("/pilot-interest/remove")
+    def remove_interest(data:pilot.InterestEmail, role=Depends(require_admin)):
+        with store.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("DELETE FROM pilot_interest WHERE email=?", (data.email.lower(),))
+        return {"removed": True}
+
     @api.post('/login')
     def login(data:Login,response:Response,request:Request):
         if managed: raise HTTPException(403,"Use Descope administrator sign-in.")
