@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS journey_stop (
  household_id TEXT NOT NULL REFERENCES household(id),
  PRIMARY KEY(journey_id,position), UNIQUE(journey_id,household_id)
 );
+CREATE TABLE IF NOT EXISTS passport_country (
+ experience_id TEXT PRIMARY KEY REFERENCES journey_stop(experience_id) ON DELETE CASCADE,
+ country TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS journey_participant ON journey_stop(household_id,journey_id);
 -- One opt-in acknowledgement per approved version. Never copy a journal entry.
 CREATE TABLE IF NOT EXISTS journey_play_ack (
@@ -226,10 +230,10 @@ def decision(c,item,action):
 
 
 def stops_page(c,key,start,limit=PAGE_SIZE):
-    rows=c.execute("""SELECT s.position,s.experience_id,e.payload,e.change_note FROM journey_stop s
+    rows=c.execute("""SELECT s.position,s.experience_id,e.payload,e.change_note,p.country FROM journey_stop s LEFT JOIN passport_country p ON p.experience_id=s.experience_id
                       JOIN visible_experience e ON e.id=s.experience_id
                       WHERE s.journey_id=? AND s.position>=? ORDER BY s.position LIMIT ?""",(key,start,limit))
-    return [dict(position=r[0],id=r[1],title=json.loads(r[2])['title'],change=r[3] if r[0] else None)
+    return [dict(position=r[0],id=r[1],title=json.loads(r[2])['title'],country=r[4],change=r[3] if r[0] else None)
             for r in rows]
 
 
@@ -261,12 +265,20 @@ def summary(c,row,actor):
     elif not row['receiver'] and row['steward']==actor:
         state='expired-steward' if expired else 'invited' if row['digest'] and row['expires']>now() else 'ready'
     acknowledged=bool(c.execute('SELECT 1 FROM journey_play_ack WHERE experience_id=?',(row['tip'],)).fetchone())
-    return result|{'accepted':bool(row['receiver']),'play_shared':acknowledged,
+    own=c.execute('SELECT experience_id FROM journey_stop WHERE journey_id=? AND household_id=?',(key,actor)).fetchone()
+    return result|{'own_stamp':own[0] if own else None,'accepted':bool(row['receiver']),'play_shared':acknowledged,
         'invite_expires':row['expires'] if state=='invited' else None,'state':state,'stops':stops,'reinventions':count-1,'households':count,
         'has_earlier_stops':start>1,'deadline':row['deadline'] if row['receiver']==actor or
          (not row['receiver'] and row['steward']==actor) else None,
         'can_renew':row['receiver']==actor and not expired and not row['pending'] and not row['renewed'],
         'can_recover':bool(recoverable(row,actor)),'is_steward':row['steward']==actor}
+
+
+COUNTRIES = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split()
+
+
+class PassportCountry(BaseModel):
+    country: str = Field(max_length=2)
 
 
 def router(store,require):
@@ -276,6 +288,25 @@ def router(store,require):
         if not actor:
             raise HTTPException(401,'Sign in to a household.')
         return actor
+
+    @api.get('/passport-countries')
+    def countries(actor=Depends(adult)):
+        return COUNTRIES
+
+    @api.put('/{key}/passport/{experience}')
+    def country(key:UUID,experience:str,data:PassportCountry,actor=Depends(adult)):
+        if data.country and data.country not in COUNTRIES:
+            raise HTTPException(422,'Choose a country from the list.')
+        with store.connection() as c:
+            c.execute('BEGIN IMMEDIATE')
+            stop=c.execute("""SELECT 1 FROM journey_stop s JOIN visible_experience e ON e.id=s.experience_id
+                              WHERE s.journey_id=? AND s.experience_id=? AND s.household_id=?""",
+                           (str(key),experience,actor)).fetchone()
+            if not stop:unavailable()
+            c.execute('DELETE FROM passport_country WHERE experience_id=?',(experience,))
+            if data.country:
+                c.execute('INSERT INTO passport_country VALUES(?,?)',(experience,data.country))
+            return {'country':data.country}
 
     @api.get('')
     def listing(actor=Depends(adult)):

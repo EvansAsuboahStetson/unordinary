@@ -569,11 +569,20 @@ def test_living_homecoming_milestones_do_not_end_travel(client):
     provision(c,'fourth-home')
     child,route=approved_turn(c,invite,root,'second-home','First traveler')
     assert route['state']=='ready'
+    stamp=url+'/passport/'+child
+    assert c.put(stamp,json={'country':'Precise address'}).status_code==422
+    assert c.put(stamp,json={'country':'GH'}).is_success
+    assert c.put(stamp,json={'country':''}).is_success
+    assert c.put(stamp,json={'country':'JP'}).is_success
     assert c.get(HOMECOMINGS).json()==[]
     login(c,'first-home')
     first=c.get(HOMECOMINGS).json()[0]
     assert first['kind']=='inspired' and first['reinventions']==1 and first['unread']
     path=HOMECOMINGS+'/'+first['id']
+    assert c.put(stamp,json={'country':'CA'}).status_code==404
+    stops=c.get(path).json()['stops']
+    assert [s['country'] for s in stops]==[None,'JP']
+    assert stops[1]['change']
     assert c.post(path+'/seen').is_success
     assert c.put(path+'/keepsake').is_success
     login(c,'second-home')

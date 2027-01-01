@@ -127,15 +127,15 @@ def summary(row):
 
 
 def page(c,row,offset):
-    stops=c.execute('''SELECT s.position,e.id,e.payload,e.change_note
-                        FROM journey_stop s JOIN visible_experience e ON e.id=s.experience_id
+    stops=c.execute('''SELECT s.position,e.id,e.payload,e.change_note,p.country
+                        FROM journey_stop s LEFT JOIN passport_country p ON p.experience_id=s.experience_id JOIN visible_experience e ON e.id=s.experience_id
                         WHERE s.journey_id=? AND s.position BETWEEN ? AND ?
                         ORDER BY s.position LIMIT ?''',
                     (row['journey_id'],offset,row['position'],PAGE_SIZE)).fetchall()
     expected=max(0,min(PAGE_SIZE,row['position']-offset+1))
     if len(stops)!=expected:unavailable()
     return {'stops':[dict(position=s['position'],id=s['id'],title=json.loads(s['payload'])['title'],
-                            change=s['change_note'] if s['position'] else None) for s in stops],
+                            country=s['country'],change=s['change_note'] if s['position'] else None) for s in stops],
             'next_offset':offset+len(stops) if offset+len(stops)<=row['position'] else None}
 
 
