@@ -21,7 +21,7 @@ For the Descope phone rehearsal, use the same dedicated project, flows, and exac
 
 ## Render staging
 
-The Blueprint creates one web process and a dedicated PostgreSQL database with external database connections disabled. Keep the service at one process and instance because the existing session grants are in memory. Restarting the service requires signing in again. Households and saves persist in PostgreSQL.
+The Blueprint creates one web process and a dedicated PostgreSQL database with external database connections disabled. Managed household sessions persist in PostgreSQL across restarts and last up to seven days. Admin grants are process-local and require sign-in after a restart.
 
 Supply UNORDINARY_IDENTITY_ROSTER_JSON via Render's manual secret environment settings using the roster format in BETA_AUTH.md. Only include approved testers. Keep emails, tokens, passwords, and live roster entries out of Git. The public health endpoint checks database readiness. The catalog and moderation endpoints require the appropriate session. Uploads are disabled.
 

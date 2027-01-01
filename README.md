@@ -1,6 +1,8 @@
 # Unordinary — Make everyday life a little less ordinary
 
-A working mobile-first **local pilot** of a real-world activity discovery and remix platform. The audience for this build is an adult running activities with their household; it is not a public children's social network.
+A mobile-first **household pilot** of a real-world activity discovery and remix platform. The audience for this build is an adult running activities with their household; it is not a public children's social network.
+
+The [five-household pilot guide](docs/PILOT_CORE.md) describes the handoff and week-four targets. The [Render staging guide](docs/POSTGRES_STAGING.md) covers the invite-only phone rehearsal.
 
 ## Run locally
 
@@ -17,7 +19,7 @@ Open http://127.0.0.1:8080. The app seeds fifty fictional editorial activities a
 
 With Docker Compose installed, run `docker compose up --build` and open the same address. Compose builds a web image without FFmpeg and a separate media worker with no network, database mount or administrator credential. Host-only runs do not process uploaded video unless a trusted operator explicitly starts and configures a worker; in-process encoding is test-only. Docker binds host port 8080 to loopback and forwards to container port 8000. The image runs as a non-root user and normalizes copied application permissions so a restrictive host umask cannot prevent Python imports. If a previous image fails with PermissionError on /app/app/main.py, pull the latest main and rebuild with `docker compose up -d --build --force-recreate`. Verify with `curl -fsS http://127.0.0.1:8080/api/health`. Do not remove the database volume.
 
-**Do not expose this pilot to other users or the public internet.** The default adult-managed local pilot separates private creator workspaces with household sign-in and ownership checks. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
+**Keep the local Compose deployment on loopback.** The default adult-managed local pilot separates private creator workspaces with household sign-in and ownership checks. The separate admin endpoints require a password-authenticated administrator session. Host/origin checks remain defense-in-depth, not household authentication. The submission screen asks adults not to include identifying information; this is a procedural safeguard, not automated privacy enforcement. Approval publishes to this local workspace only.
 
 ## Admin moderation (v0.3)
 
@@ -59,7 +61,7 @@ See [personalized discovery specification](docs/PERSONALIZED_DISCOVERY.md). Cata
 
 ## Local security hardening (v0.6.1)
 
-The local pilot now binds browser private API requests to the household initially displayed, bounds small API bodies and upload intake, limits per-household submissions/play records/video storage, and redacts validation input. Owners can withdraw a reviewed clip without changing its approved text; replacement remains locked. Existing account and catalog data are preserved. See [scope and residual risks](docs/LOCAL_HARDENING.md). Full media-parser isolation, HTTPS hostname isolation, production identity/MFA, retention and data export/deletion are still release gates.
+The local pilot now binds browser private API requests to the household initially displayed, bounds small API bodies and upload intake, limits per-household submissions/play records/video storage, and redacts validation input. Owners can withdraw a reviewed clip without changing its approved text; replacement remains locked. Existing account and catalog data are preserved. See [scope and residual risks](docs/LOCAL_HARDENING.md). Households can export and delete their app data. See the staging guide for the remaining pilot release gates.
 
 ## Isolated media processing (v0.6.2)
 
@@ -139,7 +141,7 @@ Approved traveling reinventions celebrate milestones without ending travel. The 
 
 ## Private beta foundation (development rehearsal)
 
-The application still runs on loopback. The beta foundation adds private catalog access, an upload switch, managed sign-in rehearsal, and data recovery tooling. Use a separate Compose project and synthetic records for rehearsals. The existing household database stays in its original volume. Hosted environments deliberately refuse startup pending the release gates.
+The application still runs on loopback. The beta foundation adds private catalog access, an upload switch, managed sign-in rehearsal, and data recovery tooling. Use a separate Compose project and synthetic records for rehearsals. The existing household database stays in its original volume. The web app also supports the guarded Render staging configuration described below.
 
 - [Environment separation](docs/ARCHITECTURE.md)
 - [Descope identity and invitation gates](docs/BETA_AUTH.md)

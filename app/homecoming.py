@@ -162,7 +162,18 @@ def router(store,require):
         with store.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             refresh(c,actor)
-            return {'ok':True}
+            # Show the first play while the originating family waits for a twist.
+            played = c.execute("""SELECT e.id,e.payload FROM journey_stop s
+                JOIN journey j ON j.id=s.journey_id AND j.root=s.experience_id AND j.tip=j.root
+                JOIN experience_owner o ON o.experience_id=j.root AND o.household_id=s.household_id
+                JOIN visible_experience e ON e.id=j.root
+                JOIN journey_play_ack a ON a.experience_id=e.id
+                JOIN journey_handoff h ON h.journey_id=j.id
+                WHERE s.position=0 AND s.household_id=?
+                ORDER BY h.started_at DESC,j.id LIMIT 1""", (actor,)).fetchone()
+            return {'ok':True, 'first_play': {
+                'id':played['id'], 'title':json.loads(played['payload'])['title']
+            } if played else None}
 
     @api.get('')
     def listing(offset:int=Query(0,ge=0,le=2**31-1),unread:bool=False,actor=Depends(adult)):

@@ -904,3 +904,47 @@ def test_export_and_delete_isolate_two_households(client):
     login(c,'privacy-two')
     assert c.get(url).json() == before
     assert c.get('/api/experiences/'+source).status_code == 404
+
+
+def test_first_play_discover_notice_is_only_for_visible_origin_and_its_creator(client):
+    c=client
+    root,invite=travel_setup(c)
+    refresh='/api/household/homecomings/refresh'
+    assert c.post(refresh).json()['first_play'] is None
+    login(c,'second-home')
+    route=c.post(JOURNEYS+'/accept',json={'code':invite['code']}).json()
+    assert c.post('/api/experiences/'+root+'/plays',json={
+        'id':str(uuid.uuid4()),'outcome':'completed','reflection':'Private family note'
+    }).is_success
+    assert c.post(JOURNEYS+'/'+invite['id']+'/share-play',json={'revision':route['revision']}).is_success
+    assert c.post(refresh).json()['first_play'] is None
+    login(c,'third-home')
+    assert c.post(refresh).json()['first_play'] is None
+    login(c,'first-home')
+    assert c.post(refresh).json()['first_play']=={'id':root,'title':c.get('/api/experiences/'+root).json()['title']}
+    admin_login(c)
+    review(c,root,'unpublish','Withdraw test activity')
+    assert c.post(refresh).json()['first_play'] is None
+
+
+def test_save_play_with_journey_notice(client):
+    root, invite = travel_setup(client)
+    path = '/api/experiences/' + root + '/plays'
+    play = {'id': str(uuid.uuid4()), 'outcome': 'completed', 'reflection': 'Private family note',
+            'share_with_journey': invite['id']}
+    login(client, 'second-home')
+    assert client.post(JOURNEYS + '/accept', json={'code': invite['code']}).is_success
+    assert client.post(path, json={**play, 'outcome': 'stopped'}).status_code == 422
+    login(client, 'third-home')
+    assert client.post(path, json=play).status_code == 404
+    assert not client.get('/api/plays').json()['entries']
+    login(client, 'first-home')
+    assert not client.get(JOURNEYS).json()[0]['play_shared']
+    login(client, 'second-home')
+    assert client.post(path, json=play).status_code == 201
+    assert client.post(path, json=play).status_code == 201
+    assert len(client.get('/api/plays').json()['entries']) == 1
+    login(client, 'first-home')
+    route = client.get(JOURNEYS).json()[0]
+    assert route['play_shared'] and route['reinventions'] == 0
+    assert play['reflection'] not in str(route) and 'second-home' not in str(route)
