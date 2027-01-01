@@ -85,3 +85,39 @@
 .quick-version [role=status]:empty{display:none}
 .quick-version .draft-change,.draft-change{font-size:16px;font-weight:650;overflow-wrap:anywhere}
 .quick-version .quiet{padding:8px}
+
+/* Activity summary and guidance share a column beside the play sequence. */
+#detail .play-overview > .suitability-details {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 18px;
+  gap: 8px;
+}
+#detail .suitability-details > *,
+#detail .ready > :first-child {
+  margin: 0;
+}
+#detail .share:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+#detail .share > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+#detail .share label {
+  min-width: 0;
+}
+#detail .share input,
+#detail .share button {
+  height: 46px;
+  box-sizing: border-box;
+}
+@media (max-width: 540px) {
+  #detail .share:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #detail .share button { justify-self: start; }
+}

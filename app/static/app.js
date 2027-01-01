@@ -349,7 +349,8 @@ async function detail(id,origin,trigger){
   if(turn?.draft)reinvent.textContent='Open private drafts';
   actions.append(reinvent,save,button('Share link',async()=>{share.hidden=!share.hidden;if(!share.hidden)link.focus();}));
   const videoArea=node('div');
-  body.append(quick,actions,share,status,suitabilityDetails(x));
+  overview.append(suitabilityDetails(x));
+  body.append(quick,actions,share,status);
   body.append(videoArea);
   if(householdMode && work.published.some(item=>item.id===id)) body.append(trips.startPanel(x));
   const lineage=node('details',undefined,'lineage');lineage.append(node('summary','Experience DNA'),node('p','Original activities and approved remixes. Unreviewed submissions stay private.'));lineage.append(familyTree(line,id,selected=>guard(()=>detail(selected,origin))));body.append(lineage);layout.append(overview,body);$('#detail').replaceChildren(back,layout);syncSaveButtons();
